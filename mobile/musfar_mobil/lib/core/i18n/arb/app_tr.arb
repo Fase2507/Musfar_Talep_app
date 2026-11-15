@@ -1,0 +1,15 @@
+{
+  "@@locale": "tr",
+  "appTitle": "Musfar Talep Sistemi",
+  "loginTitle": "Giriş Yap",
+  "loginUsernameLabel": "Kullanıcı Adı",
+  "loginPasswordLabel": "Şifre",
+  "loginSubmit": "Giriş Yap",
+  "loginErrorInvalidCredentials": "Kullanıcı adı veya şifre hatalı.",
+  "loginErrorNetwork": "Sunucuya bağlanılamadı.",
+  "loginErrorServer": "Sunucuda bir hata oluştu.",
+  "loginErrorUnexpected": "Beklenmeyen bir hata oluştu.",
+  "homeTitle": "Ana Sayfa",
+  "homeWelcome": "Giriş başarılı.",
+  "logout": "Çıkış Yap"
+}

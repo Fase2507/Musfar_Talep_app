@@ -1,0 +1,214 @@
+{
+  "picked": [
+    {
+      "key": "kirtasiye-a4",
+      "id": 5,
+      "baslik": "A4 fotokopi kağıdı 5 koli",
+      "kategori": "KIRTASIYE",
+      "birim": "Muhasebe",
+      "tutar": 1450,
+      "durum": "ONAYLANDI"
+    },
+    {
+      "key": "sarf-yazici-kartus",
+      "id": 1958,
+      "baslik": "Yazıcı kartuju bitti",
+      "kategori": "SARF_MALZEME",
+      "birim": "Yönetim",
+      "tutar": 2000,
+      "durum": "BEKLIYOR"
+    },
+    {
+      "key": "it-keyboard",
+      "id": 1574,
+      "baslik": "Keyboard",
+      "kategori": "IT_EKIPMAN",
+      "birim": "Genel",
+      "tutar": 1500,
+      "durum": "BEKLIYOR"
+    }
+  ],
+  "results": [
+    {
+      "id": 5,
+      "baslik": "A4 fotokopi kağıdı 5 koli",
+      "kategori": "KIRTASIYE",
+      "birim": "Muhasebe",
+      "tutar": 1450,
+      "onceDurum": "ONAYLANDI",
+      "adimlar": [
+        {
+          "adim": "satir-bul",
+          "beklenen": "Talep satırı listede",
+          "gerceklesen": "Bulundu",
+          "sonuc": "PASS"
+        },
+        {
+          "adim": "modal-acilis",
+          "beklenen": "Tedarikçi seçim modalı açılır",
+          "gerceklesen": "Modal açıldı",
+          "sonuc": "PASS",
+          "kanit": "docs/feedback/ux/ek2-kirtasiye-a4-modal-2026-11-14-ek2.png"
+        },
+        {
+          "adim": "tedarikci-listesi",
+          "beklenen": "Liste dolu",
+          "gerceklesen": "15 checkbox",
+          "sonuc": "PASS"
+        },
+        {
+          "adim": "arama-filtre",
+          "beklenen": "Arama alanı çalışır",
+          "gerceklesen": "Arama denendi (görsel kanıt)",
+          "sonuc": "PASS",
+          "kanit": "docs/feedback/ux/ek2-kirtasiye-a4-arama-2026-11-14-ek2.png"
+        },
+        {
+          "adim": "tedarikci-sec",
+          "beklenen": "Tedarikçi seçilebilir",
+          "gerceklesen": "1 tedarikçi seçildi",
+          "sonuc": "PASS",
+          "kanit": "docs/feedback/ux/ek2-kirtasiye-a4-secim-2026-11-14-ek2.png"
+        },
+        {
+          "adim": "sec-ve-baslat",
+          "beklenen": "Hata yok, durum TEKLIF_GONDERILDI olur",
+          "gerceklesen": "API status 200, satinAlmaFormuDurumu=ONAYLANDI",
+          "sonuc": "FAIL",
+          "kanit": "docs/feedback/ux/ek2-kirtasiye-a4-sonrasi-2026-11-14-ek2.png"
+        }
+      ],
+      "secilenTedarikciler": [
+        "1. sıradaki tedarikçi (UI seçimi)"
+      ],
+      "checkboxCount": 15,
+      "sonraDurum": "ONAYLANDI",
+      "apiStatus": 200
+    },
+    {
+      "id": 1958,
+      "baslik": "Yazıcı kartuju bitti",
+      "kategori": "SARF_MALZEME",
+      "birim": "Yönetim",
+      "tutar": 2000,
+      "onceDurum": "BEKLIYOR",
+      "adimlar": [
+        {
+          "adim": "satir-bul",
+          "beklenen": "Talep satırı listede",
+          "gerceklesen": "Bulundu",
+          "sonuc": "PASS"
+        },
+        {
+          "adim": "modal-acilis",
+          "beklenen": "Tedarikçi seçim modalı açılır",
+          "gerceklesen": "Modal açıldı",
+          "sonuc": "PASS",
+          "kanit": "docs/feedback/ux/ek2-sarf-yazici-kartus-modal-2026-11-14-ek2.png"
+        },
+        {
+          "adim": "tedarikci-listesi",
+          "beklenen": "Liste dolu",
+          "gerceklesen": "15 checkbox",
+          "sonuc": "PASS"
+        },
+        {
+          "adim": "arama-filtre",
+          "beklenen": "Arama alanı çalışır",
+          "gerceklesen": "Arama denendi (görsel kanıt)",
+          "sonuc": "PASS",
+          "kanit": "docs/feedback/ux/ek2-sarf-yazici-kartus-arama-2026-11-14-ek2.png"
+        },
+        {
+          "adim": "tedarikci-sec",
+          "beklenen": "Tedarikçi seçilebilir",
+          "gerceklesen": "1 tedarikçi seçildi",
+          "sonuc": "PASS",
+          "kanit": "docs/feedback/ux/ek2-sarf-yazici-kartus-secim-2026-11-14-ek2.png"
+        },
+        {
+          "adim": "sec-ve-baslat",
+          "beklenen": "Hata yok, durum TEKLIF_GONDERILDI olur",
+          "gerceklesen": "API status 200, satinAlmaFormuDurumu=TEKLIF_GONDERILDI",
+          "sonuc": "PASS",
+          "kanit": "docs/feedback/ux/ek2-sarf-yazici-kartus-sonrasi-2026-11-14-ek2.png"
+        }
+      ],
+      "secilenTedarikciler": [
+        "1. sıradaki tedarikçi (UI seçimi)"
+      ],
+      "checkboxCount": 15,
+      "sonraDurum": "TEKLIF_GONDERILDI",
+      "apiStatus": 200
+    },
+    {
+      "id": 1574,
+      "baslik": "Keyboard",
+      "kategori": "IT_EKIPMAN",
+      "birim": "Genel",
+      "tutar": 1500,
+      "onceDurum": "BEKLIYOR",
+      "adimlar": [
+        {
+          "adim": "satir-bul",
+          "beklenen": "Talep satırı listede",
+          "gerceklesen": "Bulundu",
+          "sonuc": "PASS"
+        },
+        {
+          "adim": "modal-acilis",
+          "beklenen": "Tedarikçi seçim modalı açılır",
+          "gerceklesen": "Modal açıldı",
+          "sonuc": "PASS",
+          "kanit": "docs/feedback/ux/ek2-it-keyboard-modal-2026-11-14-ek2.png"
+        },
+        {
+          "adim": "tedarikci-listesi",
+          "beklenen": "Liste dolu",
+          "gerceklesen": "15 checkbox",
+          "sonuc": "PASS"
+        },
+        {
+          "adim": "arama-filtre",
+          "beklenen": "Arama alanı çalışır",
+          "gerceklesen": "Arama denendi (görsel kanıt)",
+          "sonuc": "PASS",
+          "kanit": "docs/feedback/ux/ek2-it-keyboard-arama-2026-11-14-ek2.png"
+        },
+        {
+          "adim": "tedarikci-sec",
+          "beklenen": "Tedarikçi seçilebilir",
+          "gerceklesen": "1 tedarikçi seçildi",
+          "sonuc": "PASS",
+          "kanit": "docs/feedback/ux/ek2-it-keyboard-secim-2026-11-14-ek2.png"
+        },
+        {
+          "adim": "sec-ve-baslat",
+          "beklenen": "Hata yok, durum TEKLIF_GONDERILDI olur",
+          "gerceklesen": "API status 200, satinAlmaFormuDurumu=TEKLIF_GONDERILDI",
+          "sonuc": "PASS",
+          "kanit": "docs/feedback/ux/ek2-it-keyboard-sonrasi-2026-11-14-ek2.png"
+        }
+      ],
+      "secilenTedarikciler": [
+        "1. sıradaki tedarikçi (UI seçimi)"
+      ],
+      "checkboxCount": 15,
+      "sonraDurum": "TEKLIF_GONDERILDI",
+      "apiStatus": 200
+    }
+  ],
+  "teklif": {
+    "aday": {
+      "id": 1958,
+      "baslik": "Yazıcı kartuju bitti",
+      "kategori": "SARF_MALZEME"
+    },
+    "modalShot": "docs/feedback/ux/ek2-teklif-modal-2026-11-14-ek2.png",
+    "doluShot": "docs/feedback/ux/ek2-teklif-dolu-2026-11-14-ek2.png",
+    "sonrasiShot": "docs/feedback/ux/ek2-teklif-sonrasi-2026-11-14-ek2.png",
+    "sonraDurum": "TEKLIF_ALINDI",
+    "teklifFiyati": 1750,
+    "sonuc": "PASS/UNCLEAR"
+  }
+}

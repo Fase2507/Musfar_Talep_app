@@ -1,0 +1,23 @@
+[
+  {
+    "step": "PDF/Form buton taraması",
+    "status": "UNCLEAR",
+    "expected": "Find PDF indir or form oluştur actions",
+    "actual": "[{\"text\":\"PDF İndir\",\"tag\":\"BUTTON\",\"disabled\":false,\"outer\":\"<button type=\\\"button\\\" class=\\\"dugme kucuk ikincil\\\">PDF İndir</button>\"},{\"text\":\"PDF İndir\",\"tag\":\"BUTTON\",\"disabled\":false,\"outer\":\"<button type=\\\"button\\\" class=\\\"dugme kucuk ikincil\\\">PDF İndir</button>\"},{\"text\":\"PDF İndir\",\"tag\":\"BUTTON\",\"disabled\":false,\"outer\":\"<button type=\\\"button\\\" class=\\\"dugme kucuk ikincil\\\">PDF İndir</button>\"},{\"text\":\"Satın Alma Formu Oluştur\",\"tag\":\"BUTTON\",\"disabled\":false,\"outer\":\"<button type=\\\"button\\\" class=\\\"dugme kucuk ikincil\\\">Satın Alma Formu Oluştur</button>\"},{\"text\":\"Teklif Kaydet\",\"tag\":\"BUTTON\",\"disabled\":false,\"outer\":\"<button type=\\\"button\\\" class=\\\"dugme kucuk ikincil\\\">Teklif Kaydet</button>\"}]",
+    "evidence": "16-pazar-initial-list.png"
+  },
+  {
+    "step": "Seç ve Başlat (2. deneme, JS click)",
+    "status": "PASS",
+    "expected": "Can click Seç ve Başlat and flow progresses",
+    "actual": "{\"clicked\":{\"ok\":true,\"text\":\"Seç ve Başlat\",\"rect\":{\"x\":700.265625,\"y\":1219.25,\"width\":134.734375,\"height\":41,\"top\":1219.25,\"right\":835,\"bottom\":1260.25,\"left\":700.265625}},\"hasTeklif\":true,\"sample\":\"M Musfar Talep Talepler Yeni Talep Çöp Kutusu Pazar Araştırması Tedarikçiler Zeynep Kaya Satın Alma • Satın Alma TR EN Çıkış Satın Alma Pazar Araştırması  Onaylanan talepleri pazar araştırması yapın, tedarikçi tekliflerini toplayın ve satın alma formu oluşturun.  Tüm durumlar Beklemede Teklif gönderildi Teklif alındı Amir onayı bekleniyor Onaylandı Reddedildi Teslim edildi Tüm birimler Genel IT Mu\"}",
+    "evidence": "16-pazar-after-start-2.png"
+  },
+  {
+    "step": "Teklif/PDF aksiyon arama",
+    "status": "PASS",
+    "expected": "Find Teklif Kaydet / PDF indir action",
+    "actual": "{\"clicked\":true,\"text\":\"PDF İndir\"}",
+    "evidence": "16-pazar-action-attempt.png"
+  }
+]

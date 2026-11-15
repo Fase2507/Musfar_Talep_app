@@ -1,0 +1,1 @@
+ALTER TABLE oturumlar MODIFY token_hash VARCHAR(64) NOT NULL;

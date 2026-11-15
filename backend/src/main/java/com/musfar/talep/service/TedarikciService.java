@@ -1,0 +1,171 @@
+package com.musfar.talep.service;
+
+import com.musfar.talep.common.ApiException;
+import com.musfar.talep.domain.Tedarikci;
+import com.musfar.talep.dto.TedarikciDto;
+import com.musfar.talep.dto.TedarikciIstegi;
+import com.musfar.talep.dto.TedarikciSecimDto;
+import com.musfar.talep.domain.TalepTedarikci;
+import com.musfar.talep.repo.TalepTedarikciRepository;
+import com.musfar.talep.repo.TedarikciRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+@Service
+public class TedarikciService {
+
+    private final TedarikciRepository tedarikciler;
+    private final TalepTedarikciRepository talepTedarikciler;
+
+    public TedarikciService(TedarikciRepository tedarikciler, TalepTedarikciRepository talepTedarikciler) {
+        this.tedarikciler = tedarikciler;
+        this.talepTedarikciler = talepTedarikciler;
+    }
+
+    public List<TedarikciDto> listele(String sektor, String arama, Boolean aktif) {
+        String temizSektor = sektor == null || sektor.isBlank() ? null : sektor.trim();
+        String sorgu = arama == null || arama.isBlank() ? null : arama.trim().toLowerCase(Locale.ROOT);
+
+        List<Tedarikci> kaynak = Boolean.TRUE.equals(aktif)
+                ? tedarikciler.findByAktifTrueOrderByAdAsc()
+                : Boolean.FALSE.equals(aktif)
+                        ? tedarikciler.findByAktifFalseOrderByAdAsc()
+                        : tedarikciler.findAll();
+
+        return kaynak.stream()
+                .filter(t -> temizSektor == null || t.getSektor().equalsIgnoreCase(temizSektor))
+                .filter(t -> sorgu == null
+                        || t.getAd().toLowerCase(Locale.ROOT).contains(sorgu)
+                        || t.getSektor().toLowerCase(Locale.ROOT).contains(sorgu)
+                        || (t.getYetkiliKisi() != null && t.getYetkiliKisi().toLowerCase(Locale.ROOT).contains(sorgu)))
+                .sorted(Comparator.comparing((Tedarikci t) -> t.getAd(), String.CASE_INSENSITIVE_ORDER))
+                .map(this::dto)
+                .toList();
+    }
+
+    public TedarikciDto getir(Long id) {
+        return dto(bul(id));
+    }
+
+    @Transactional
+    public TedarikciDto olustur(TedarikciIstegi istek) {
+        if (istek == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "istek.gecersiz");
+        }
+        String ad = temiz(istek.ad());
+        String sektor = temiz(istek.sektor());
+        String iletisim = temiz(istek.iletisimBilgisi());
+        if (ad.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "tedarikci.adZorunlu");
+        }
+        if (sektor.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "tedarikci.sektorZorunlu");
+        }
+        if (iletisim.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "tedarikci.iletisimZorunlu");
+        }
+        if (tedarikciler.findByAdIgnoreCase(ad).isPresent()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "tedarikci.zatenVar");
+        }
+
+        Tedarikci tedarikci = new Tedarikci();
+        tedarikci.setAd(ad);
+        tedarikci.setSektor(sektor);
+        tedarikci.setYetkiliKisi(temiz(istek.yetkiliKisi()));
+        tedarikci.setIletisimBilgisi(iletisim);
+        tedarikci.setAktif(true);
+        tedarikci.setOlusturulmaTarihi(LocalDateTime.now());
+        Tedarikci kaydedilen = tedarikciler.saveAndFlush(tedarikci);
+        return dto(kaydedilen);
+    }
+
+    @Transactional
+    public TedarikciDto guncelle(Long id, TedarikciIstegi istek) {
+        Tedarikci mevcut = bul(id);
+
+        String ad = temiz(istek == null ? null : istek.ad());
+        String sektor = temiz(istek == null ? null : istek.sektor());
+        String iletisim = temiz(istek == null ? null : istek.iletisimBilgisi());
+        if (ad.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "tedarikci.adZorunlu");
+        }
+        if (sektor.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "tedarikci.sektorZorunlu");
+        }
+        if (iletisim.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "tedarikci.iletisimZorunlu");
+        }
+        tedarikciler.findByAdIgnoreCaseAndIdNot(ad, id).ifPresent(t -> {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "tedarikci.zatenVar");
+        });
+
+        mevcut.setAd(ad);
+        mevcut.setSektor(sektor);
+        mevcut.setYetkiliKisi(temiz(istek == null ? null : istek.yetkiliKisi()));
+        mevcut.setIletisimBilgisi(iletisim);
+        if (istek != null && istek.aktif() != null) {
+            mevcut.setAktif(istek.aktif());
+        }
+        Tedarikci kaydedilen = tedarikciler.saveAndFlush(mevcut);
+        return dto(kaydedilen);
+    }
+
+    @Transactional
+    public void pasiflestir(Long id) {
+        Tedarikci mevcut = bul(id);
+        mevcut.setAktif(false);
+        tedarikciler.saveAndFlush(mevcut);
+    }
+
+    public List<TedarikciSecimDto> tedarikcileriTalepleGetir(Long talepId) {
+        List<TalepTedarikci> satirlar = talepTedarikciler.findByTalepIdOrderByTeklifIstemeTarihiDesc(talepId);
+        List<Long> idler = satirlar.stream()
+                .map(TalepTedarikci::getTedarikciId)
+                .distinct()
+                .toList();
+        Map<Long, Tedarikci> harita = tedarikciler.findAllById(idler).stream()
+                .collect(Collectors.toMap(Tedarikci::getId, t -> t, (a, b) -> a));
+
+        return satirlar.stream()
+                .map(s -> {
+                    Tedarikci tedarikci = harita.get(s.getTedarikciId());
+                    return new TedarikciSecimDto(
+                            s.getTedarikciId(),
+                            tedarikci == null ? "-" : tedarikci.getAd(),
+                            tedarikci == null ? "-" : tedarikci.getSektor(),
+                            tedarikci == null ? "-" : tedarikci.getIletisimBilgisi(),
+                            s.getTeklifIstemeTarihi()
+                    );
+                })
+                .toList();
+    }
+
+    private TedarikciDto dto(Tedarikci t) {
+        return new TedarikciDto(
+                t.getId(),
+                t.getAd(),
+                t.getSektor(),
+                t.getYetkiliKisi(),
+                t.getIletisimBilgisi(),
+                t.isAktif(),
+                t.getOlusturulmaTarihi()
+        );
+    }
+
+    private Tedarikci bul(Long id) {
+        return tedarikciler.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "tedarikci.bulunamadi"));
+    }
+
+    private static String temiz(String deger) {
+        return deger == null ? "" : deger.trim();
+    }
+}

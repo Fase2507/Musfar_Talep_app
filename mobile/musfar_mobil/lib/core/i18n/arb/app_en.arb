@@ -1,0 +1,15 @@
+{
+  "@@locale": "en",
+  "appTitle": "Musfar Demand System",
+  "loginTitle": "Sign In",
+  "loginUsernameLabel": "Username",
+  "loginPasswordLabel": "Password",
+  "loginSubmit": "Sign In",
+  "loginErrorInvalidCredentials": "Invalid username or password.",
+  "loginErrorNetwork": "Could not reach the server.",
+  "loginErrorServer": "A server error occurred.",
+  "loginErrorUnexpected": "An unexpected error occurred.",
+  "homeTitle": "Home",
+  "homeWelcome": "Login successful.",
+  "logout": "Log Out"
+}

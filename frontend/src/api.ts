@@ -1,0 +1,401 @@
+import i18n from './i18n';
+import type {
+  AmirOnayIstegi,
+  CopKutusuTalebi,
+  Kullanici,
+  PazarArastirmaIstegi,
+  SatinAlmaKuyruguFiltresi,
+  SatinAlmaOzet,
+  Talep,
+  TalepFiltresi,
+  Tedarikci,
+  TedarikciFiltresi,
+  TedarikciIstek,
+  TedarikciSecim,
+  TeklifIstegi,
+} from './types';
+
+export class ApiHatasi extends Error {
+  readonly kod: string;
+  readonly mesaj?: string;
+  readonly durumKodu?: number;
+
+  constructor(kod: string, mesaj?: string, durumKodu?: number) {
+    super(mesaj ?? kod);
+    this.name = 'ApiHatasi';
+    this.kod = kod;
+    this.mesaj = mesaj;
+    this.durumKodu = durumKodu;
+  }
+}
+
+const GECICI_SUNUCU_HATALARI = [500, 502, 503];
+
+interface SunucuHatasi {
+  hata?: string;
+  hataKodu?: string;
+}
+
+function seciliDil(): string {
+  return i18n.resolvedLanguage ?? i18n.language ?? 'tr';
+}
+
+async function hataBilgisi(yanit: Response): Promise<ApiHatasi> {
+  let govde: SunucuHatasi | null = null;
+  const tip = (yanit.headers.get('content-type') ?? '').toLowerCase();
+  if (tip.includes('application/json') || tip.includes('+json') || tip.includes('text/json')) {
+    try {
+      govde = (await yanit.clone().json()) as SunucuHatasi;
+    } catch {
+      govde = null;
+    }
+  }
+  if (!govde) {
+    try {
+      const metin = await yanit.clone().text();
+      const temiz = metin.trim();
+      if (temiz.startsWith('{')) {
+        govde = JSON.parse(temiz) as SunucuHatasi;
+      }
+    } catch {
+      govde = null;
+    }
+  }
+  const kod =
+    govde?.hataKodu ??
+    (GECICI_SUNUCU_HATALARI.includes(yanit.status)
+      ? 'hata.sunucuyaUlasilamadi'
+      : 'hata.istekBasarisiz');
+  return new ApiHatasi(kod, govde?.hata, yanit.status);
+}
+
+async function istek<T>(yol: string, secenekler: RequestInit = {}): Promise<T> {
+  const basliklar = new Headers(secenekler.headers);
+  basliklar.set('Accept-Language', seciliDil());
+  const token = localStorage.getItem('musfar.token');
+  if (token) {
+    basliklar.set('Authorization', `Bearer ${token}`);
+  }
+  let yanit: Response;
+  try {
+    yanit = await fetch(`/api${yol}`, { ...secenekler, headers: basliklar });
+  } catch {
+    throw new ApiHatasi('hata.sunucuyaUlasilamadi');
+  }
+  if (yanit.status === 401) {
+    localStorage.removeItem('musfar.kullanici');
+    localStorage.removeItem('musfar.token');
+    window.dispatchEvent(new Event('musfar:oturum-suresi-doldu'));
+  }
+  if (!yanit.ok) {
+    throw await hataBilgisi(yanit);
+  }
+  if (yanit.status === 204 || yanit.status === 202 || yanit.status === 201) {
+    const govde = await yanit.text();
+    if (!govde) {
+      return undefined as T;
+    }
+    return JSON.parse(govde) as T;
+  }
+  return (await yanit.json()) as T;
+}
+
+function formPenceresiAc(talepId: number | string): void {
+  const url = `/talep/${talepId}/satin-alma-formu?print=1`;
+  const pencere = window.open(url, '_blank', 'noopener,noreferrer');
+  if (!pencere) {
+    throw new ApiHatasi('satinAlmaPazarArastirma.yazdirmaEngellendi');
+  }
+}
+
+export interface GirisYaniti {
+  token: string;
+  sonKullanma: string;
+  kullanici: Kullanici;
+}
+
+export function girisYap(email: string, sifre: string): Promise<GirisYaniti> {
+  return istek<GirisYaniti>('/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, sifre }),
+  });
+}
+
+export function kayitOl(adSoyad: string, email: string, sifre: string, birim: string): Promise<void> {
+  return istek<void>('/auth/kayit', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ adSoyad, email, sifre, birim }),
+  });
+}
+
+export function kayitDogrula(email: string, kod: string): Promise<GirisYaniti> {
+  return istek<GirisYaniti>('/auth/kayit/dogrula', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, kod }),
+  });
+}
+
+export function kayitKodYenile(email: string): Promise<void> {
+  return istek<void>('/auth/kayit/kod-yenile', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+}
+
+export function sifreSifirlaIstek(email: string): Promise<void> {
+  return istek<void>('/auth/sifre-sifirla', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+}
+
+export function sifreSifirlaDogrula(email: string, kod: string, yeniSifre: string): Promise<void> {
+  return istek<void>('/auth/sifre-sifirla/dogrula', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, kod, yeniSifre }),
+  });
+}
+
+export function cikisYap(token: string | null): Promise<void> {
+  return istek<void>('/auth/logout', {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+}
+
+export function talepleriGetir(filtre: TalepFiltresi = {}): Promise<Talep[]> {
+  const parametreler = new URLSearchParams();
+  if (filtre.durum) parametreler.set('durum', filtre.durum);
+  if (filtre.kategori) parametreler.set('kategori', filtre.kategori);
+  if (filtre.arama?.trim()) parametreler.set('arama', filtre.arama.trim());
+  if (filtre.birim) parametreler.set('birim', filtre.birim);
+  if (filtre.talepEdenId !== undefined) parametreler.set('talepEdenId', String(filtre.talepEdenId));
+  const sorgu = parametreler.toString();
+  return istek<Talep[]>(`/talepler${sorgu ? `?${sorgu}` : ''}`);
+}
+
+export function talebiOnayla(
+  id: number | string,
+  not: string,
+): Promise<Talep> {
+  return istek<Talep>(`/talepler/${id}/onayla`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ not }),
+  });
+}
+
+export function talebiReddet(
+  id: number | string,
+  gerekce: string,
+): Promise<Talep> {
+  return istek<Talep>(`/talepler/${id}/reddet`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ gerekce }),
+  });
+}
+
+export function talepGetir(id: number | string): Promise<Talep> {
+  return istek<Talep>(`/talepler/${id}`);
+}
+
+export function talebiSil(id: number | string): Promise<void> {
+  return istek<void>(`/talepler/${id}`, { method: 'DELETE' });
+}
+
+export function silinenTalepleriGetir(arama = ''): Promise<CopKutusuTalebi[]> {
+  const parametreler = new URLSearchParams();
+  if (arama.trim()) parametreler.set('arama', arama.trim());
+  const sorgu = parametreler.toString();
+  return istek<CopKutusuTalebi[]>(`/talepler/cop-kutusu${sorgu ? `?${sorgu}` : ''}`);
+}
+
+export function talebiGeriYukle(id: number | string): Promise<Talep> {
+  return istek<Talep>(`/talepler/${id}/geri-yukle`, { method: 'POST' });
+}
+
+export function talebiKaliciSil(id: number | string): Promise<void> {
+  return istek<void>(`/talepler/${id}/kalici`, { method: 'DELETE' });
+}
+
+export function talepleriKaliciSil(ids: number[]): Promise<void> {
+  return istek<void>(`/talepler/cop-kutusu/toplu-silme`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(ids),
+  });
+}
+
+export function talepleriHepsiniKaliciSil(): Promise<void> {
+  return istek<void>(`/talepler/cop-kutusu/toplu-silme`, { method: 'DELETE' });
+}
+
+export function satinAl(id: number | string): Promise<Talep> {
+  return istek<Talep>(`/talepler/${id}/satin-al`, { method: 'POST' });
+}
+
+export function teslimEt(id: number | string): Promise<Talep> {
+  return istek<Talep>(`/talepler/${id}/teslim-et`, { method: 'POST' });
+}
+
+export function pazarArastirmaBaslat(
+  talepId: number | string,
+  veri: PazarArastirmaIstegi,
+): Promise<Talep> {
+  return istek<Talep>(`/talepler/${talepId}/pazar-arastirma-baslat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(veri),
+  });
+}
+
+export function tedarikcileriGetir(filtre: TedarikciFiltresi = {}): Promise<Tedarikci[]> {
+  const p = new URLSearchParams();
+  if (filtre.sektor?.trim()) p.set('sektor', filtre.sektor.trim());
+  if (filtre.arama?.trim()) p.set('arama', filtre.arama.trim());
+  if (filtre.aktif !== undefined) p.set('aktif', String(filtre.aktif));
+  const s = p.toString();
+  return istek<Tedarikci[]>(`/tedarikciler${s ? `?${s}` : ''}`);
+}
+
+export function tedarikciGetir(id: number | string): Promise<Tedarikci> {
+  return istek<Tedarikci>(`/tedarikciler/${id}`);
+}
+
+export function tedarikciOlustur(veri: TedarikciIstek): Promise<Tedarikci> {
+  return istek<Tedarikci>('/tedarikciler', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(veri),
+  });
+}
+
+export function tedarikciGuncelle(id: number | string, veri: TedarikciIstek): Promise<Tedarikci> {
+  return istek<Tedarikci>(`/tedarikciler/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(veri),
+  });
+}
+
+export function tedarikciPasiflestir(id: number | string): Promise<void> {
+  return istek<void>(`/tedarikciler/${id}`, { method: 'DELETE' });
+}
+
+export function talepTedarikcileri(talepId: number | string): Promise<TedarikciSecim[]> {
+  return istek<TedarikciSecim[]>(`/tedarikciler/talep/${talepId}`);
+}
+
+export function teklifKaydet(
+  talepId: number | string,
+  veri: TeklifIstegi,
+): Promise<Talep> {
+  return istek<Talep>(`/talepler/${talepId}/teklif-kaydet`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(veri),
+  });
+}
+
+export function satinalmaFormuOlustur(talepId: number | string): Promise<Talep> {
+  return istek<Talep>(`/talepler/${talepId}/satinalma-formu-olustur`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  });
+}
+
+export function amirOnay(
+  talepId: number | string,
+  veri: AmirOnayIstegi,
+): Promise<Talep> {
+  return istek<Talep>(`/talepler/${talepId}/amir-onay`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(veri),
+  });
+}
+
+export async function satinalmaFormuIndir(talepId: number | string): Promise<void> {
+  formPenceresiAc(talepId);
+}
+
+export function kuyrukListele(filtre: SatinAlmaKuyruguFiltresi = {}): Promise<Talep[]> {
+  const p = new URLSearchParams();
+  if (filtre.durum) p.set('durum', filtre.durum);
+  if (filtre.birim) p.set('birim', filtre.birim);
+  if (filtre.arama?.trim()) p.set('arama', filtre.arama.trim());
+  const s = p.toString();
+  return istek<Talep[]>(`/satin-alma/kuyruk${s ? `?${s}` : ''}`);
+}
+
+export function kuyrukSirala(siralar: Map<number, number>): Promise<void> {
+  return istek<void>('/satin-alma/kuyruk/sirala', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(Object.fromEntries(siralar)),
+  });
+}
+
+export function satinAlmaOzet(): Promise<SatinAlmaOzet> {
+  return istek<SatinAlmaOzet>('/satin-alma/ozet');
+}
+
+export function talepOlustur(veri: FormData): Promise<Talep> {
+  return istek<Talep>('/talepler', { method: 'POST', body: veri });
+}
+
+export interface KullaniciYaniti2 {
+  id: number;
+  adSoyad: string;
+  email: string;
+  rol: string;
+  rolEtiketi: string;
+  birim: string;
+  aktif?: boolean;
+  olusturulmaTarihi?: string;
+}
+
+export function adminKullanicilariGetir(arama = '', rol = '', aktif?: boolean): Promise<KullaniciYaniti2[]> {
+  const p = new URLSearchParams();
+  if (arama.trim()) p.set('arama', arama.trim());
+  if (rol) p.set('rol', rol);
+  if (aktif !== undefined) p.set('aktif', String(aktif));
+  const s = p.toString();
+  return istek<KullaniciYaniti2[]>(`/admin/kullanicilar${s ? `?${s}` : ''}`);
+}
+
+export function adminKullaniciOlustur(veri: { adSoyad: string; email: string; rol: string; birim: string; sifre?: string }): Promise<KullaniciYaniti2> {
+  return istek<KullaniciYaniti2>('/admin/kullanicilar', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(veri),
+  });
+}
+
+export function adminKullaniciGuncelle(id: number, veri: { adSoyad: string; email: string; rol: string; birim: string }): Promise<KullaniciYaniti2> {
+  return istek<KullaniciYaniti2>(`/admin/kullanicilar/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(veri),
+  });
+}
+
+export function adminKullaniciAktiflestir(id: number): Promise<void> {
+  return istek<void>(`/admin/kullanicilar/${id}/aktiflestir`, { method: 'POST' });
+}
+
+export function adminKullaniciPasiflestir(id: number): Promise<void> {
+  return istek<void>(`/admin/kullanicilar/${id}/pasiflestir`, { method: 'POST' });
+}
+
+export function adminKullaniciSifreSifirla(id: number): Promise<void> {
+  return istek<void>(`/admin/kullanicilar/${id}/sifre-sifirla`, { method: 'POST' });
+}

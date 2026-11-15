@@ -1,0 +1,205 @@
+export type Rol = 'CALISAN' | 'BIRIM_AMIRI' | 'SATIN_ALMA' | 'ADMIN';
+
+export interface Kullanici {
+  id: number;
+  adSoyad: string;
+  email: string;
+  rol: Rol;
+  rolEtiketi: string;
+  birim: string;
+}
+
+export interface Talep {
+  id: number;
+  baslik: string;
+  aciklama: string;
+  kategori: string;
+  kategoriEtiketi: string;
+  durum: string;
+  durumEtiketi: string;
+  talepEdenId: number;
+  talepEdenAd: string;
+  birim: string;
+  tutarTahmini: number | null;
+  fotoUrl: string | null;
+  fotoAdi: string | null;
+  createdAt: string;
+  updatedAt: string;
+  kararVerenId: number | null;
+  kararVerenAd: string | null;
+  kararTarihi: string | null;
+  kararNotu: string | null;
+  redGerekcesi: string | null;
+  satinAlindiMi: boolean;
+  teslimEdildiMi: boolean;
+  satinAlmaTarihi: string | null;
+  teslimTarihi: string | null;
+  satinAlanId: number | null;
+  satinAlanAd: string | null;
+  teslimEdenId: number | null;
+  teslimEdenAd: string | null;
+  onay2Id: number | null;
+  onay2Tarihi: string | null;
+  sira: number | null;
+  miktar?: number;
+  aciliyet?: string;
+  tedarikciButce?: string | null;
+  yorumEksikBilgi?: string | null;
+  mukerrerTalep?: boolean;
+  satinAlmaFormuDurumu?: string | null;
+  tedarikciListesi?: string | null;
+  teklifFiyati?: number | null;
+  teklifTeslimSuresi?: string | null;
+  teklifNotu?: string | null;
+  satinAlmaFormuDokumu?: string | null;
+  amirOnayTarihi?: string | null;
+  amirOnayNotu?: string | null;
+}
+
+export interface SatinAlmaOzet {
+  toplamTutar: number | null;
+  bekleyenSayisi: number;
+  satinAlinanSayisi: number;
+  teslimEdilenSayisi: number;
+}
+
+export interface SatinAlmaKuyruguFiltresi {
+  durum?: string;
+  birim?: string;
+  arama?: string;
+}
+
+export interface CopKutusuTalebi {
+  id: number;
+  baslik: string;
+  aciklama: string;
+  kategori: string;
+  durum: string;
+  talepEdenId: number;
+  talepEdenAd: string;
+  birim: string;
+  tutarTahmini: number | null;
+  fotoUrl: string | null;
+  createdAt: string;
+  silinmeTarihi: string;
+  silenId: number | null;
+  silenAd: string | null;
+}
+
+export interface TalepFiltresi {
+  durum?: string;
+  kategori?: string;
+  arama?: string;
+  birim?: string;
+  talepEdenId?: number;
+}
+
+export const ACILIYET_KODLARI = ['DUSUK', 'ORTA', 'YUKSEK'] as const;
+
+export const DURUM_KODLARI = [
+  'YENI',
+  'ONAY_BEKLIYOR',
+  'ONAYLANDI',
+  'REDDEDILDI',
+  'SATIN_ALINDI',
+  'TESLIM_EDILDI',
+] as const;
+
+export interface Tedarikci {
+  id: number;
+  ad: string;
+  sektor: string;
+  yetkiliKisi: string | null;
+  iletisimBilgisi: string;
+  aktif: boolean;
+  olusturulmaTarihi: string | null;
+}
+
+export interface TedarikciIstek {
+  ad: string;
+  sektor: string;
+  yetkiliKisi: string | null;
+  iletisimBilgisi: string;
+  aktif?: boolean;
+}
+
+export interface TedarikciSecim {
+  id: number;
+  ad: string;
+  sektor: string;
+  iletisimBilgisi: string;
+  teklifIstemeTarihi: string | null;
+}
+
+export interface PazarArastirmaIstegi {
+  tedarikciIdList: number[];
+}
+
+export interface TeklifIstegi {
+  fiyat: number;
+  teslimSuresi: string;
+  not: string;
+}
+
+export interface TedarikciFiltresi {
+  sektor?: string;
+  arama?: string;
+  aktif?: boolean;
+}
+
+export interface AmirOnayIstegi {
+  onay: boolean;
+  gerekce: string;
+}
+
+export const SATIN_ALMA_FORMU_DURUM_KODLARI = [
+  'BEKLIYOR',
+  'TEKLIF_GONDERILDI',
+  'TEKLIF_ALINDI',
+  'AMIR_ONAYI_BEKLIYOR',
+  'ONAYLANDI',
+  'REDDEDILDI',
+  'TESLIM_EDILDI',
+] as const;
+
+export const KATEGORI_KODLARI = [
+  'SARF_MALZEME',
+  'KIRTASIYE',
+  'IT_EKIPMAN',
+  'ATOLYE_IG',
+  'TEMIZLIK',
+  'DIGER',
+] as const;
+
+export function dilKodu(dil: string | undefined): string {
+  return dil?.toLowerCase().startsWith('en') ? 'en-US' : 'tr-TR';
+}
+
+export function tarihBicimle(iso: string | null | undefined, dil: string | undefined): string | null {
+  if (!iso) {
+    return null;
+  }
+  const tarih = new Date(iso);
+  if (Number.isNaN(tarih.getTime())) {
+    return null;
+  }
+  return new Intl.DateTimeFormat(dilKodu(dil), {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(tarih);
+}
+
+export function tutarBicimle(
+  tutar: number | null | undefined,
+  dil: string | undefined,
+): string | null {
+  if (tutar === null || tutar === undefined) {
+    return null;
+  }
+  return new Intl.NumberFormat(dilKodu(dil), {
+    style: 'currency',
+    currency: 'TRY',
+    currencyDisplay: 'narrowSymbol',
+    maximumFractionDigits: 2,
+  }).format(tutar);
+}

@@ -1,0 +1,4 @@
+arb-dir: lib/core/i18n/arb
+template-arb-file: app_tr.arb
+output-dir: lib/core/i18n/generated
+output-localization-file: app_localizations.dart

@@ -1,0 +1,52 @@
+package com.musfar.talep.dto;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+public record TalepYaniti(
+        Long id,
+        String baslik,
+        String aciklama,
+        String kategori,
+        String kategoriEtiketi,
+        String durum,
+        String durumEtiketi,
+        Long talepEdenId,
+        String talepEdenAd,
+        String birim,
+        BigDecimal tutarTahmini,
+        String fotoUrl,
+        String fotoAdi,
+        LocalDateTime createdAt,
+        LocalDateTime updatedAt,
+        Long kararVerenId,
+        String kararVerenAd,
+        LocalDateTime kararTarihi,
+        String kararNotu,
+        String redGerekcesi,
+        Boolean satinAlindiMi,
+        Boolean teslimEdildiMi,
+        LocalDateTime satinAlmaTarihi,
+        LocalDateTime teslimTarihi,
+        Long satinAlanId,
+        String satinAlanAd,
+        Long teslimEdenId,
+        String teslimEdenAd,
+        Long onay2Id,
+        LocalDateTime onay2Tarihi,
+        Integer miktar,
+        String aciliyet,
+        String tedarikciButce,
+        String yorumEksikBilgi,
+        Boolean mukerrerTalep,
+        String hataKodu,
+        String satinAlmaFormuDurumu,
+        String tedarikciListesi,
+        BigDecimal teklifFiyati,
+        String teklifTeslimSuresi,
+        String teklifNotu,
+        String satinAlmaFormuDokumu,
+        LocalDateTime amirOnayTarihi,
+        String amirOnayNotu
+) {
+}

@@ -1,0 +1,16 @@
+INSERT INTO tedarikciler (ad, sektor, yetkili_kisi, iletisim_bilgisi, aktif, olusturulma_tarihi) VALUES
+    ('Kalem Kırtasiye', 'Kırtasiye', 'Nihat Polat', '0535 444 55 66', TRUE, NOW()),
+    ('Tekno Akıllı', 'IT', 'Ayşe Öz', '0532 111 22 33', TRUE, NOW()),
+    ('Temiz Ev', 'Temizlik', 'Seda Kaya', '0216 222 33 44', TRUE, NOW()),
+    ('Mavi Atölye', 'Atölye', 'Murat Demir', '0555 333 44 55', TRUE, NOW()),
+    ('Bilgi Donanım', 'Donanım', 'Mehmet Kaya', '0212 444 11 22', TRUE, NOW()),
+    ('Web Yazılım', 'Yazılım', 'Elif Şahin', '0555 222 33 44', TRUE, NOW()),
+    ('Hızlı Nakliye', 'Nakliye', 'Burak Yılmaz', '0535 111 22 33', TRUE, NOW()),
+    ('Güney Mobilya', 'Mobilya', 'Selin Koç', '0216 555 66 77', TRUE, NOW()),
+    ('Şehir Elektrik', 'Elektrik', 'Hakan Arslan', '0532 777 88 99', TRUE, NOW()),
+    ('Otomatik Yedek', 'Yedek Parça', 'Onur Çelik', '0212 888 99 00', FALSE, NOW()),
+    ('Net Yazılım', 'Yazılım', 'Ceren İnan', '0212 333 44 55', TRUE, NOW()),
+    ('Kuzey Nakliye', 'Nakliye', 'Uğur Şahin', '0555 666 77 88', TRUE, NOW()),
+    ('Anadolu Mobilya', 'Mobilya', 'Derya Yıldız', '0216 444 55 66', TRUE, NOW()),
+    ('Işık Elektrik', 'Elektrik', 'Kerem Aydın', '0532 555 66 77', TRUE, NOW()),
+    ('Doruk Yedek Parça', 'Yedek Parça', 'Gözde Can', '0555 777 88 99', FALSE, NOW());

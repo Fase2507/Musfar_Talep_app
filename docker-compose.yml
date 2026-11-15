@@ -1,0 +1,55 @@
+name: musfar-talep
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: musfar
+      MYSQL_USER: musfar
+      MYSQL_PASSWORD: musfar123
+      MYSQL_ROOT_PASSWORD: root123
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-verisi:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot123"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: musfar
+      DB_USER: musfar
+      DB_PASSWORD: musfar123
+      UPLOADS_DIR: /app/uploads
+      TALEP_LOG_DIR: /app/logs
+    ports:
+      - "8081:8080"
+    volumes:
+      - uploads-verisi:/app/uploads
+      - log-verisi:/app/logs
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  mysql-verisi:
+  uploads-verisi:
+  log-verisi:
