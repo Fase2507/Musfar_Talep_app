@@ -18,4 +18,10 @@ public interface TedarikciRepository extends JpaRepository<Tedarikci, Long> {
 
     @Query("SELECT t FROM Tedarikci t WHERE LOWER(t.ad) = LOWER(?1) AND t.id <> ?2")
     Optional<Tedarikci> findByAdIgnoreCaseAndIdNot(String ad, Long id);
+
+    @Query("SELECT t FROM Tedarikci t WHERE LOWER(t.ePosta) = LOWER(?1)")
+    Optional<Tedarikci> findByEPostaIgnoreCase(String ePosta);
+
+    @Query("SELECT t FROM Tedarikci t WHERE LOWER(t.ePosta) = LOWER(?1) AND t.id <> ?2")
+    Optional<Tedarikci> findByEPostaIgnoreCaseAndIdNot(String ePosta, Long id);
 }

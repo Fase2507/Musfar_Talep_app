@@ -2,7 +2,7 @@
   "@@locale": "en",
   "appTitle": "Musfar Demand System",
   "loginTitle": "Sign In",
-  "loginUsernameLabel": "Username",
+  "loginUsernameLabel": "Email",
   "loginPasswordLabel": "Password",
   "loginSubmit": "Sign In",
   "loginErrorInvalidCredentials": "Invalid username or password.",

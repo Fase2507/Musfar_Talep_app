@@ -31,10 +31,10 @@ class AuthController extends Notifier<AuthState> {
 
   late final AuthRepository _repository;
 
-  Future<void> login(String kullaniciAdi, String sifre) async {
+  Future<void> login(String email, String sifre) async {
     state = const AuthState(status: AuthStatus.submitting);
     try {
-      await _repository.login(kullaniciAdi, sifre);
+      await _repository.login(email, sifre);
       state = const AuthState(status: AuthStatus.authenticated);
     } on AuthException catch (e) {
       state = AuthState(status: AuthStatus.failure, errorKind: e.kind);

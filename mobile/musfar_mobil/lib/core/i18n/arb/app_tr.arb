@@ -2,7 +2,7 @@
   "@@locale": "tr",
   "appTitle": "Musfar Talep Sistemi",
   "loginTitle": "Giriş Yap",
-  "loginUsernameLabel": "Kullanıcı Adı",
+  "loginUsernameLabel": "E-posta",
   "loginPasswordLabel": "Şifre",
   "loginSubmit": "Giriş Yap",
   "loginErrorInvalidCredentials": "Kullanıcı adı veya şifre hatalı.",

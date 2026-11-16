@@ -16,13 +16,13 @@ class AuthRepository {
   final Dio _dio;
   final TokenStore _tokenStore;
 
-  Future<void> login(String kullaniciAdi, String sifre) async {
+  Future<void> login(String email, String sifre) async {
     late final Response<Map<String, dynamic>> response;
     try {
       response = await _dio.post<Map<String, dynamic>>(
         '/api/auth/login',
         data: <String, String>{
-          'kullaniciAdi': kullaniciAdi,
+          'email': email,
           'sifre': sifre,
         },
       );

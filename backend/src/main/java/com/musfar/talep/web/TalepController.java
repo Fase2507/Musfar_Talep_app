@@ -5,12 +5,17 @@ import com.musfar.talep.domain.Aciliyet;
 import com.musfar.talep.domain.Durum;
 import com.musfar.talep.domain.Kategori;
 import com.musfar.talep.domain.Kullanici;
+import com.musfar.talep.dto.AmirFormKararIstegi;
 import com.musfar.talep.dto.AmirOnayIstegi;
 import com.musfar.talep.dto.CopKutusuTalebi;
 import com.musfar.talep.dto.OnayIstegi;
 import com.musfar.talep.dto.PazarArastirmaIstegi;
 import com.musfar.talep.dto.RedIstegi;
+import com.musfar.talep.dto.TalepTedarikciFormuDto;
 import com.musfar.talep.dto.TalepYaniti;
+import com.musfar.talep.dto.TedarikciFormGonderimDto;
+import com.musfar.talep.dto.TedarikciFormGonderimIstegi;
+import com.musfar.talep.dto.TedarikciFormYazismaDto;
 import com.musfar.talep.dto.TeklifIstegi;
 import com.musfar.talep.service.OturumFiltresi;
 import com.musfar.talep.service.TalepService;
@@ -32,6 +37,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 @RestController
@@ -206,5 +212,54 @@ public class TalepController {
                 .contentType(MediaType.APPLICATION_PDF)
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + id + "-satinalma-formu.pdf\"")
                 .body(kaynak);
+    }
+
+    @PostMapping("/{id}/satinalma-formu-gonder")
+    public List<TedarikciFormGonderimDto> satinalmaFormuGonder(@PathVariable Long id,
+                                                               HttpServletRequest request,
+                                                               @RequestBody(required = false) TedarikciFormGonderimIstegi istek) {
+        long kullaniciId = kullaniciId(request, "talep.formGonderimGiris");
+        List<Long> idler = istek == null ? List.of() : istek.tedarikciIdList();
+        return talepServisi.satinalmaFormuGonder(id, kullaniciId, idler);
+    }
+
+    @PostMapping(value = "/{id}/tedarikci-formu-yukle", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public TalepTedarikciFormuDto tedarikciFormuYukle(@PathVariable Long id,
+                                                      HttpServletRequest request,
+                                                      @RequestParam("tedarikciId") Long tedarikciId,
+                                                      @RequestParam("dosya") MultipartFile dosya,
+                                                      @RequestParam(value = "not", required = false) String not) {
+        long kullaniciId = kullaniciId(request, "talep.formYuklemeGiris");
+        return talepServisi.tedarikciFormuYukle(id, kullaniciId, tedarikciId, dosya, not);
+    }
+
+    @GetMapping("/{id}/tedarikci-formlari")
+    public List<TedarikciFormYazismaDto> tedarikciFormlari(@PathVariable Long id, HttpServletRequest request) {
+        long kullaniciId = kullaniciId(request, "talep.yazismaGiris");
+        return talepServisi.tedarikciFormlari(id, kullaniciId);
+    }
+
+    @PostMapping("/{id}/tedarikci-formu/{kayitId}/amir-karar")
+    public TalepTedarikciFormuDto tedarikciFormuAmirKarar(@PathVariable Long id,
+                                                          @PathVariable Long kayitId,
+                                                          HttpServletRequest request,
+                                                          @RequestBody AmirFormKararIstegi istek) {
+        long kullaniciId = kullaniciId(request, "talep.amirKararGiris");
+        return talepServisi.tedarikciFormuAmirKarar(id, kayitId, kullaniciId, istek);
+    }
+
+    @GetMapping("/{id}/tedarikci-formu/{kayitId}/dosya")
+    public ResponseEntity<Resource> tedarikciFormuDosya(@PathVariable Long id,
+                                                        @PathVariable Long kayitId,
+                                                        HttpServletRequest request) {
+        long kullaniciId = kullaniciId(request, "talep.yazismaGiris");
+        TalepService.FormDosyaCevabi cevap = talepServisi.tedarikciFormuDosya(id, kayitId, kullaniciId);
+        String guvenliAd = cevap.dosyaAdi() != null ? cevap.dosyaAdi() : "tedarikci-formu.pdf";
+        String contentDisposition = "attachment; filename*=UTF-8''"
+                + java.net.URLEncoder.encode(guvenliAd, StandardCharsets.UTF_8).replace("+", "%20");
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(cevap.icerikTuru()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, contentDisposition)
+                .body(cevap.kaynak());
     }
 }

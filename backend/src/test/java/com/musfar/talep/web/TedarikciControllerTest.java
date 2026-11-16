@@ -73,7 +73,7 @@ class TedarikciControllerTest {
     @Test
     void listeleBasarili200Doner() throws Exception {
         TedarikciDto dto = new TedarikciDto(1L, "Aksoy Kırtasiye", "Kırtasiye", "Ali Veli",
-                "0555 123 45 67", true, LocalDateTime.now());
+                "0555 123 45 67", null, true, LocalDateTime.now());
         when(tedarikciServisi.listele(null, null, null)).thenReturn(List.of(dto));
 
         mockMvc.perform(get("/api/tedarikciler")
@@ -101,7 +101,7 @@ class TedarikciControllerTest {
 
     @Test
     void olusturGecerliIstekle201Doner() throws Exception {
-        TedarikciDto dto = new TedarikciDto(2L, "Tekno IT", "IT", null, "0212 555 00 00", true, LocalDateTime.now());
+        TedarikciDto dto = new TedarikciDto(2L, "Tekno IT", "IT", null, "0212 555 00 00", null, true, LocalDateTime.now());
         when(tedarikciServisi.olustur(any(TedarikciIstegi.class))).thenReturn(dto);
 
         mockMvc.perform(post("/api/tedarikciler")
@@ -132,7 +132,7 @@ class TedarikciControllerTest {
 
     @Test
     void guncelleBasarili200Doner() throws Exception {
-        TedarikciDto dto = new TedarikciDto(1L, "Guncel", "Temizlik", "Ayşe", "0555 000 00 00", true, LocalDateTime.now());
+        TedarikciDto dto = new TedarikciDto(1L, "Guncel", "Temizlik", "Ayşe", "0555 000 00 00", null, true, LocalDateTime.now());
         when(tedarikciServisi.guncelle(eq(1L), any(TedarikciIstegi.class))).thenReturn(dto);
 
         mockMvc.perform(put("/api/tedarikciler/1")

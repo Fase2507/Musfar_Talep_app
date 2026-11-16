@@ -29,6 +29,9 @@ public class Tedarikci {
     @Column(name = "iletisim_bilgisi", nullable = false, length = 255)
     private String iletisimBilgisi;
 
+    @Column(name = "e_posta", length = 255)
+    private String ePosta;
+
     @Column(nullable = false)
     private boolean aktif = true;
 
@@ -73,6 +76,14 @@ public class Tedarikci {
 
     public void setIletisimBilgisi(String iletisimBilgisi) {
         this.iletisimBilgisi = iletisimBilgisi;
+    }
+
+    public String getEPosta() {
+        return ePosta;
+    }
+
+    public void setEPosta(String ePosta) {
+        this.ePosta = ePosta;
     }
 
     public boolean isAktif() {

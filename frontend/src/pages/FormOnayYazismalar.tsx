@@ -1,0 +1,415 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useKimlik } from '../auth';
+import {
+  kuyrukListele,
+  talepleriGetir,
+  tedarikciFormlariGetir,
+  tedarikciFormuDosyaIndir,
+  tedarikciFormuAmirKarar,
+} from '../api';
+import { DurumEtiketi } from '../components/DurumEtiketi';
+import { hataMetni } from '../hata';
+import { tarihBicimle, tutarBicimle } from '../types';
+import type { Talep, TalepTedarikciFormu, TedarikciFormYazisma } from '../types';
+
+export function FormOnayYazismalar() {
+  const { t, i18n } = useTranslation();
+  const { kullanici } = useKimlik();
+  const dil = i18n.resolvedLanguage ?? i18n.language;
+
+  const yetkiliRol =
+    kullanici?.rol === 'ADMIN' || kullanici?.rol === 'SATIN_ALMA' || kullanici?.rol === 'BIRIM_AMIRI';
+  const amirYetkisi = kullanici?.rol === 'ADMIN' || kullanici?.rol === 'BIRIM_AMIRI';
+  const satinAlmaYetkisi = kullanici?.rol === 'ADMIN' || kullanici?.rol === 'SATIN_ALMA';
+
+  const [talepler, setTalepler] = useState<Talep[]>([]);
+  const [seciliTalepId, setSeciliTalepId] = useState<number | null>(null);
+  const [yazismalar, setYazismalar] = useState<TedarikciFormYazisma[]>([]);
+  const [yukleniyor, setYukleniyor] = useState(true);
+  const [islemde, setIslemde] = useState(false);
+  const [hata, setHata] = useState<unknown>(null);
+  const [bildirim, setBildirim] = useState<string | null>(null);
+  const [kararDialog, setKararDialog] = useState<{
+    kayitId: number;
+    onay: boolean;
+    tedarikciAdi: string;
+    form: TalepTedarikciFormu | null;
+  } | null>(null);
+  const [kararNotu, setKararNotu] = useState('');
+
+  useEffect(() => {
+    if (!kullanici || !yetkiliRol) {
+      return;
+    }
+    (async () => {
+      setYukleniyor(true);
+      setHata(null);
+      try {
+        const liste = kullanici.rol === 'BIRIM_AMIRI'
+          ? await talepleriGetir({ birim: kullanici.birim })
+          : await kuyrukListele({});
+        const ilgili = liste.filter((talep) => {
+          const d = talep.satinAlmaFormuDurumu;
+          return d != null && d !== 'BEKLIYOR';
+        });
+        setTalepler(ilgili);
+        setSeciliTalepId((mevcut) => mevcut ?? ilgili[0]?.id ?? null);
+      } catch (e) {
+        setHata(e);
+      } finally {
+        setYukleniyor(false);
+      }
+    })();
+  }, [kullanici, yetkiliRol]);
+
+  const yazismalariYukle = useCallback(async (talepId: number | null) => {
+    if (talepId == null) {
+      setYazismalar([]);
+      return;
+    }
+    setYukleniyor(true);
+    setHata(null);
+    try {
+      setYazismalar(await tedarikciFormlariGetir(talepId));
+    } catch (e) {
+      setHata(e);
+    } finally {
+      setYukleniyor(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (seciliTalepId != null) {
+      yazismalariYukle(seciliTalepId);
+    }
+  }, [seciliTalepId, yazismalariYukle]);
+
+  const seciliTalep = talepler.find((talep) => talep.id === seciliTalepId) ?? null;
+
+  const kararVer = async () => {
+    if (!kararDialog || !seciliTalepId) {
+      return;
+    }
+    if (!kararDialog.onay && kararNotu.trim().length < 5) {
+      setHata('satinAlmaPazarArastirma.hataGerekceKisa');
+      return;
+    }
+    setIslemde(true);
+    setHata(null);
+    try {
+      await tedarikciFormuAmirKarar(seciliTalepId, kararDialog.kayitId, {
+        onay: kararDialog.onay,
+        not: kararNotu.trim(),
+      });
+      setBildirim(
+        kararDialog.onay
+          ? t('formOnay.kararVerildiOnay')
+          : t('formOnay.kararVerildiRed'),
+      );
+      setKararDialog(null);
+      setKararNotu('');
+      await yazismalariYukle(seciliTalepId);
+    } catch (e) {
+      setHata(e);
+      setKararDialog(null);
+    } finally {
+      setIslemde(false);
+    }
+  };
+
+  const dosyaIndir = async (form: TalepTedarikciFormu) => {
+    if (!seciliTalepId) {
+      return;
+    }
+    setHata(null);
+    try {
+      await tedarikciFormuDosyaIndir(seciliTalepId, form.id, form.dosyaAdi ?? `tedarikci-formu-${form.id}.pdf`);
+    } catch (e) {
+      setHata(e);
+    }
+  };
+
+  if (!kullanici) {
+    return null;
+  }
+  if (!yetkiliRol) {
+    return (
+      <div className="sayfa">
+        <div className="uyari uyari-hata">{t('formOnay.yetkisiz')}</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="sayfa">
+      <div className="sayfa-baslik">
+        <div>
+          <h1>{t('formOnay.baslik')}</h1>
+          <p className="soluk">{t('formOnay.altBaslik')}</p>
+        </div>
+      </div>
+
+      {bildirim && <div className="uyari uyari-basari">{bildirim}</div>}
+      {hata !== null && <div className="uyari uyari-hata">{hataMetni(hata, t)}</div>}
+
+      <div className="filtreler">
+        <select
+          value={seciliTalepId ?? ''}
+          onChange={(e) => setSeciliTalepId(Number(e.target.value))}
+          aria-label={t('formOnay.talepSecimAria')}
+        >
+          <option value="" disabled>
+            {t('formOnay.talepSecim')}
+          </option>
+          {talepler.map((talep) => (
+            <option key={talep.id} value={talep.id}>
+              #{talep.id} — {talep.baslik}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {yukleniyor && <p className="soluk">{t('liste.yukleniyor')}</p>}
+
+      {!yukleniyor && seciliTalepId == null && (
+        <div className="bos-durum">
+          <h2>{t('formOnay.bos')}</h2>
+          <p>{t('formOnay.bosMetin')}</p>
+        </div>
+      )}
+
+      {seciliTalep && (
+        <div className="form-onay-ust">
+          <span className="talep-baslik">{seciliTalep.baslik}</span>
+          <DurumEtiketi durum={seciliTalep.durum} />
+          <span className="soluk">
+            {t('formOnay.formDurumu')}: {t(`satinAlmaFormuDurumu.${seciliTalep.satinAlmaFormuDurumu}`, { defaultValue: seciliTalep.satinAlmaFormuDurumu ?? '' })}
+          </span>
+        </div>
+      )}
+
+      {seciliTalep && yazismalar.length > 0 && (
+        <div className="karsilastirma-sarmal">
+          <h2>{t('formOnay.karsilastirma')}</h2>
+          <div className="tablo-sarmal">
+            <table className="kuyruk-tablo karsilastirma-tablo">
+              <thead>
+                <tr>
+                  <th>{t('formOnay.tabloTedarikci')}</th>
+                  <th>{t('formOnay.tabloTeklifFiyati')}</th>
+                  <th>{t('formOnay.tabloTeslimSuresi')}</th>
+                  <th>{t('formOnay.tabloGelenForm')}</th>
+                  <th>{t('formOnay.tabloFormDurumu')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {yazismalar.map((y) => {
+                  const sonForm = y.formlar[0] ?? null;
+                  return (
+                    <tr key={y.tedarikciId}>
+                      <td>
+                        <strong>{y.tedarikciAdi}</strong>
+                        <span className="soluk yazisma-eposta">{y.ePosta ?? t('formGonderim.ePostaYok')}</span>
+                      </td>
+                      <td>{tutarBicimle(seciliTalep.teklifFiyati ?? null, dil) ?? t('genel.bosDeger')}</td>
+                      <td>{seciliTalep.teklifTeslimSuresi ?? t('genel.bosDeger')}</td>
+                      <td>
+                        {sonForm
+                          ? `${sonForm.dosyaAdi ?? t('formGonderim.dosya')} — ${tarihBicimle(sonForm.yuklenmeTarihi, dil) ?? '-'}`
+                          : t('formOnay.formYok')}
+                      </td>
+                      <td>
+                        {sonForm
+                          ? t(`amirFormDurumu.${sonForm.amirDurumu}`, { defaultValue: sonForm.amirDurumu })
+                          : t('formOnay.henuzFormGelmedi')}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="soluk karsilastirma-not">{t('formOnay.teklifTalepDuzeyi')}</p>
+        </div>
+      )}
+
+      <div className="yazisma-liste">
+        {yazismalar.map((y) => (
+          <div key={y.tedarikciId} className="yazisma-kart">
+            <div className="form-gonderim-baslik">
+              <strong>{y.tedarikciAdi}</strong>
+              <span className="soluk">{y.ePosta ?? t('formGonderim.ePostaYok')}</span>
+            </div>
+
+            <ol className="zaman-cizelgesi">
+              <li className={y.formGonderildiMi ? 'zc-adim zc-tamam' : 'zc-adim zc-hata'}>
+                <strong>{t('formOnay.adimGonderildi')}</strong>
+                {y.formGonderildiMi && (
+                  <span className="soluk">{tarihBicimle(y.formGonderimTarihi, dil) ?? '-'}</span>
+                )}
+                {!y.formGonderildiMi && y.formHataMesaji && (
+                  <span className="soluk">{y.formHataMesaji}</span>
+                )}
+                {!y.formGonderildiMi && !y.formHataMesaji && (
+                  <span className="soluk">{t('formOnay.henuzGonderilmedi')}</span>
+                )}
+              </li>
+              {y.formlar.map((form) => (
+                <li
+                  key={form.id}
+                  className={`zc-adim ${form.amirDurumu === 'BEKLIYOR' ? 'zc-bekliyor' : form.amirDurumu === 'ONAYLANDI' ? 'zc-tamam' : 'zc-hata'}`}
+                >
+                  <strong>{t('formOnay.adimFormAlindi')}</strong>
+                  <span className="soluk">
+                    {tarihBicimle(form.yuklenmeTarihi, dil) ?? '-'} • {form.yukleyenAd}
+                  </span>
+                  {form.dosyaAdi && (
+                    <button type="button" className="baglanti" onClick={() => dosyaIndir(form)}>
+                      {form.dosyaAdi} — {t('formOnay.dosyaIndir')}
+                    </button>
+                  )}
+                  {form.satinAlmaNotu && (
+                    <span className="soluk">
+                      {t('formOnay.satinAlmaNotu')}: {form.satinAlmaNotu}
+                    </span>
+                  )}
+                  {form.amirDurumu === 'BEKLIYOR' && (
+                    <span>{t('formOnay.adimAmirBekliyor')}</span>
+                  )}
+                  {form.amirDurumu !== 'BEKLIYOR' && (
+                    <span className={form.amirDurumu === 'ONAYLANDI' ? 'durum-tamam' : 'durum-hata'}>
+                      {t(`amirFormDurumu.${form.amirDurumu}`, { defaultValue: form.amirDurumu })}
+                      {tarihBicimle(form.amirKararTarihi, dil) ? ` — ${tarihBicimle(form.amirKararTarihi, dil)}` : ''}
+                      {form.amirKararVerenAd ? ` — ${form.amirKararVerenAd}` : ''}
+                    </span>
+                  )}
+                  {form.amirNotu && (
+                    <span className="soluk">{t('formOnay.amirNotu')}: {form.amirNotu}</span>
+                  )}
+                  {amirYetkisi && form.amirDurumu === 'BEKLIYOR' && (
+                    <div className="form-alt">
+                      <button
+                        type="button"
+                        className="dugme kucuk"
+                        onClick={() => {
+                          setKararDialog({
+                            kayitId: form.id,
+                            onay: true,
+                            tedarikciAdi: y.tedarikciAdi,
+                            form,
+                          });
+                          setKararNotu('');
+                        }}
+                        disabled={islemde}
+                      >
+                        {t('formOnay.onayla')}
+                      </button>
+                      <button
+                        type="button"
+                        className="dugme kucuk tehlike"
+                        onClick={() => {
+                          setKararDialog({
+                            kayitId: form.id,
+                            onay: false,
+                            tedarikciAdi: y.tedarikciAdi,
+                            form,
+                          });
+                          setKararNotu('');
+                        }}
+                        disabled={islemde}
+                      >
+                        {t('formOnay.reddet')}
+                      </button>
+                    </div>
+                  )}
+                </li>
+              ))}
+              {y.formlar.length === 0 && (
+                <li className="zc-adim">
+                  <span className="soluk">{t('formOnay.henuzFormGelmedi')}</span>
+                </li>
+              )}
+            </ol>
+          </div>
+        ))}
+      </div>
+
+      {satinAlmaYetkisi && seciliTalep && (
+        <p className="soluk">{t('formOnay.yuklemeIpucu')}</p>
+      )}
+
+      {kararDialog != null && (
+        <div className="silme-dialog-arka" onClick={() => setKararDialog(null)}>
+          <div className="silme-dialog" onClick={(e) => e.stopPropagation()}>
+            <h2>
+              {kararDialog.onay
+                ? t('formOnay.onaySoru')
+                : t('formOnay.redSoru')}
+            </h2>
+            <div className="uyari uyari-bilgi karar-baglam">
+              <strong>{seciliTalep?.baslik}</strong>
+              <span>
+                {t('satinAlmaPazarArastirma.tabloTutar')}: {tutarBicimle(seciliTalep?.tutarTahmini ?? null, dil) ?? t('genel.bosDeger')}
+                {' • '}{t('satinAlmaPazarArastirma.tabloTedarikciler')}: {kararDialog.tedarikciAdi}
+              </span>
+              {kararDialog.form?.dosyaAdi && (
+                <span>
+                  {t('formGonderim.gelenForm')}: {kararDialog.form.dosyaAdi}{' '}
+                  <button
+                    type="button"
+                    className="baglanti"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (seciliTalepId && kararDialog.form) {
+                        dosyaIndir(kararDialog.form);
+                      }
+                    }}
+                  >
+                    {t('formOnay.dosyaIndir')}
+                  </button>
+                </span>
+              )}
+            </div>
+            <div className="form">
+              <div className="alan">
+                <span>{t('formOnay.kararNotu')}</span>
+                <textarea
+                  value={kararNotu}
+                  onChange={(e) => setKararNotu(e.target.value)}
+                  placeholder={
+                    kararDialog.onay
+                      ? t('formOnay.kararNotuPlaceholder')
+                      : t('formOnay.redGerekcePlaceholder')
+                  }
+                />
+              </div>
+            </div>
+            <div className="form-alt" style={{ marginTop: 12 }}>
+              <button
+                type="button"
+                className="dugme ikincil"
+                onClick={() => setKararDialog(null)}
+                disabled={islemde}
+              >
+                {t('detay.vazgec')}
+              </button>
+              <button
+                type="button"
+                className={`dugme ${kararDialog.onay ? '' : 'tehlike'}`}
+                onClick={kararVer}
+                disabled={islemde}
+              >
+                {islemde
+                  ? t('satinAlmaPazarArastirma.isleniyor')
+                  : kararDialog.onay
+                    ? t('formOnay.onayla')
+                    : t('formOnay.reddet')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

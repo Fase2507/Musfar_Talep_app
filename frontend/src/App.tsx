@@ -3,6 +3,7 @@ import { BrowserRouter, NavLink, Navigate, Route, Routes } from 'react-router-do
 import { KimlikSaglayici, useKimlik } from './auth';
 import { DilSecici } from './components/DilSecici';
 import { CopKutusu } from './pages/CopKutusu';
+import { FormOnayYazismalar } from './pages/FormOnayYazismalar';
 import { Giris } from './pages/Giris';
 import { Kayit } from './pages/Kayit';
 import { KayitDogrula } from './pages/KayitDogrula';
@@ -39,6 +40,9 @@ function UstBar() {
           <NavLink to="/cop-kutusu">{t('menu.copKutusu')}</NavLink>
           {(kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA') && (
             <NavLink to="/satin-alma/pazar-arastirma">{t('menu.satinAlmaPazarArastirma')}</NavLink>
+          )}
+          {(kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA' || kullanici.rol === 'BIRIM_AMIRI') && (
+            <NavLink to="/form-onaylar">{t('menu.formOnayYazismalar')}</NavLink>
           )}
           {(kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA') && (
             <NavLink to="/tedarikciler">{t('menu.tedarikciler')}</NavLink>
@@ -112,6 +116,14 @@ function Rotalar() {
               kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA'
                 ? <TedarikciYonetimi />
                 : <div className="uyari uyari-hata">{t('tedarikciYonetimi.yetkisiz')}</div>
+            }
+          />
+          <Route
+            path="/form-onaylar"
+            element={
+              kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA' || kullanici.rol === 'BIRIM_AMIRI'
+                ? <FormOnayYazismalar />
+                : <div className="uyari uyari-hata">{t('formOnay.yetkisiz')}</div>
             }
           />
           <Route path="/yonetim/kullanicilar" element={<Kullanicilar />} />

@@ -1,0 +1,147 @@
+package com.musfar.talep.web;
+
+import com.musfar.talep.dto.AmirFormKararIstegi;
+import com.musfar.talep.dto.TalepTedarikciFormuDto;
+import com.musfar.talep.dto.TedarikciFormGonderimDto;
+import com.musfar.talep.dto.TedarikciFormYazismaDto;
+import com.musfar.talep.domain.Kullanici;
+import com.musfar.talep.domain.Rol;
+import com.musfar.talep.service.OturumFiltresi;
+import com.musfar.talep.service.TalepService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.support.ResourceBundleMessageSource;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@ExtendWith(MockitoExtension.class)
+class TalepControllerFormYazismaTest {
+
+    @Mock
+    private TalepService talepServisi;
+
+    private MockMvc mockMvc;
+
+    private Kullanici kullanici(Long id, Rol rol) {
+        Kullanici k = new Kullanici();
+        k.setId(id);
+        k.setRol(rol);
+        k.setAktif(true);
+        k.setEmailDogrulandi(true);
+        return k;
+    }
+
+    @BeforeEach
+    void kur() {
+        ResourceBundleMessageSource mesajlar = new ResourceBundleMessageSource();
+        mesajlar.setBasename("messages");
+        mesajlar.setDefaultEncoding("UTF-8");
+        mockMvc = MockMvcBuilders.standaloneSetup(new TalepController(talepServisi))
+                .setControllerAdvice(new ApiHataYakalayici(mesajlar))
+                .build();
+    }
+
+    @Test
+    void satinalmaFormuGonderUcuServisiCagirir() throws Exception {
+        when(talepServisi.satinalmaFormuGonder(eq(1L), eq(6L), eq(List.of(10L, 11L))))
+                .thenReturn(List.of(new TedarikciFormGonderimDto(10L, "fthsvr2026", "fthsvr2026@gmail.com",
+                        true, LocalDateTime.now(), null)));
+
+        mockMvc.perform(post("/api/talepler/1/satinalma-formu-gonder")
+                        .contentType("application/json")
+                        .content("{\"tedarikciIdList\":[10,11]}")
+                        .requestAttr(OturumFiltresi.KULLANICI_ATTR, kullanici(6L, Rol.SATIN_ALMA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].ePosta").value("fthsvr2026@gmail.com"));
+
+        verify(talepServisi).satinalmaFormuGonder(1L, 6L, List.of(10L, 11L));
+    }
+
+    @Test
+    void girisYoksaFormGonderim401Doner() throws Exception {
+        mockMvc.perform(post("/api/talepler/1/satinalma-formu-gonder")
+                        .contentType("application/json")
+                        .content("{\"tedarikciIdList\":[10]}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void tedarikciFormuYukleMultipartCalisir() throws Exception {
+        when(talepServisi.tedarikciFormuYukle(eq(1L), eq(6L), eq(10L), any(), any()))
+                .thenReturn(new TalepTedarikciFormuDto(200L, 10L, "fthsvr2026", "Zeynep Kaya",
+                        LocalDateTime.now(), "teklif-formu.pdf", "/api/talepler/1/tedarikci-formu/200/dosya",
+                        "Not", "BEKLIYOR", null, null, null));
+
+        MockMultipartFile dosya = new MockMultipartFile("dosya", "teklif-formu.pdf",
+                "application/pdf", "%PDF-1.4".getBytes());
+
+        mockMvc.perform(multipart("/api/talepler/1/tedarikci-formu-yukle")
+                        .file(dosya)
+                        .param("tedarikciId", "10")
+                        .param("not", "Not")
+                        .requestAttr(OturumFiltresi.KULLANICI_ATTR, kullanici(6L, Rol.SATIN_ALMA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.amirDurumu").value("BEKLIYOR"));
+
+        verify(talepServisi).tedarikciFormuYukle(eq(1L), eq(6L), eq(10L), any(), eq("Not"));
+    }
+
+    @Test
+    void yazismaListesi200Doner() throws Exception {
+        when(talepServisi.tedarikciFormlari(1L, 6L))
+                .thenReturn(List.of(new TedarikciFormYazismaDto(10L, "fthsvr2026", "fthsvr2026@gmail.com",
+                        true, LocalDateTime.now(), null, LocalDateTime.now(), List.of())));
+
+        mockMvc.perform(get("/api/talepler/1/tedarikci-formlari")
+                        .requestAttr(OturumFiltresi.KULLANICI_ATTR, kullanici(6L, Rol.SATIN_ALMA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].tedarikciAdi").value("fthsvr2026"))
+                .andExpect(jsonPath("$[0].formGonderildiMi").value(true));
+    }
+
+    @Test
+    void amirKararUcuServisiCagirir() throws Exception {
+        when(talepServisi.tedarikciFormuAmirKarar(eq(1L), eq(200L), eq(5L),
+                any(AmirFormKararIstegi.class)))
+                .thenReturn(new TalepTedarikciFormuDto(200L, 10L, "fthsvr2026", "Zeynep Kaya",
+                        LocalDateTime.now(), "teklif-formu.pdf", null, null, "ONAYLANDI",
+                        "Uygun", LocalDateTime.now(), "Murat Demir"));
+
+        mockMvc.perform(post("/api/talepler/1/tedarikci-formu/200/amir-karar")
+                        .contentType("application/json")
+                        .content("{\"onay\":true,\"not\":\"Uygun\"}")
+                        .requestAttr(OturumFiltresi.KULLANICI_ATTR, kullanici(5L, Rol.BIRIM_AMIRI)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.amirDurumu").value("ONAYLANDI"))
+                .andExpect(jsonPath("$.amirKararVerenAd").value("Murat Demir"));
+    }
+
+    @Test
+    void tedarikciFormuDosyasi200Doner() throws Exception {
+        when(talepServisi.tedarikciFormuDosya(eq(1L), eq(200L), eq(6L)))
+                .thenReturn(new TalepService.FormDosyaCevabi(
+                        new org.springframework.core.io.ByteArrayResource("%PDF-1.4".getBytes()),
+                        "application/pdf", "tedarikci-formu-200.pdf"));
+
+        mockMvc.perform(get("/api/talepler/1/tedarikci-formu/200/dosya")
+                        .requestAttr(OturumFiltresi.KULLANICI_ATTR, kullanici(6L, Rol.SATIN_ALMA)))
+                .andExpect(status().isOk());
+    }
+}

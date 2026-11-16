@@ -31,6 +31,13 @@ public class DosyaDeposu {
             "image/png", "png",
             "image/webp", "webp"
     );
+    private static final Set<String> FORM_TURLERI = Set.of("image/jpeg", "image/png", "image/webp", "application/pdf");
+    private static final Map<String, String> FORM_UZANTILARI = Map.of(
+            "image/jpeg", "jpg",
+            "image/png", "png",
+            "image/webp", "webp",
+            "application/pdf", "pdf"
+    );
 
     private final Path kokDizin;
 
@@ -119,6 +126,37 @@ public class DosyaDeposu {
 
     public Resource yukleHam(String ad) {
         if (ad == null || !ad.matches("[a-f0-9]{32}\\.(pdf)")) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "dosya.bulunamadi");
+        }
+        Path dosya = kokDizin.resolve(ad).normalize();
+        if (!dosya.startsWith(kokDizin) || !Files.exists(dosya)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "dosya.bulunamadi");
+        }
+        return new PathResource(dosya);
+    }
+
+    public KayitliDosya formKaydet(MultipartFile dosya) {
+        if (dosya == null || dosya.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "talep.formDosyaBos");
+        }
+        if (dosya.getSize() > 5L * 1024 * 1024) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "dosya.boyut");
+        }
+        String tur = dosya.getContentType();
+        if (tur == null || !FORM_TURLERI.contains(tur)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "talep.formDosyaTuru");
+        }
+        String yeniAd = UUID.randomUUID().toString().replace("-", "") + "." + FORM_UZANTILARI.get(tur);
+        try (InputStream girdi = dosya.getInputStream()) {
+            Files.copy(girdi, kokDizin.resolve(yeniAd), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "dosya.kaydedilemedi");
+        }
+        return new KayitliDosya(yeniAd, dosya.getOriginalFilename());
+    }
+
+    public Resource formYukle(String ad) {
+        if (ad == null || !ad.matches("[a-f0-9]{32}\\.(jpg|png|webp|pdf)")) {
             throw new ApiException(HttpStatus.NOT_FOUND, "dosya.bulunamadi");
         }
         Path dosya = kokDizin.resolve(ad).normalize();

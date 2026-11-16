@@ -211,6 +211,10 @@ export function TalepDetay() {
               <dd>{t(`kategori.${talep.kategori}`, { defaultValue: talep.kategori })}</dd>
             </div>
             <div>
+              <dt>{t('detay.miktar')}</dt>
+              <dd>{talep.miktar ?? t('genel.bosDeger')}</dd>
+            </div>
+            <div>
               <dt>{t('detay.tahminiTutar')}</dt>
               <dd>{tutarBicimle(talep.tutarTahmini, dil) ?? t('genel.bosDeger')}</dd>
             </div>

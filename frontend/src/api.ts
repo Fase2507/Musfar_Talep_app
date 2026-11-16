@@ -1,5 +1,6 @@
 import i18n from './i18n';
 import type {
+  AmirFormKararIstegi,
   AmirOnayIstegi,
   CopKutusuTalebi,
   Kullanici,
@@ -8,8 +9,11 @@ import type {
   SatinAlmaOzet,
   Talep,
   TalepFiltresi,
+  TalepTedarikciFormu,
   Tedarikci,
   TedarikciFiltresi,
+  TedarikciFormGonderimSonucu,
+  TedarikciFormYazisma,
   TedarikciIstek,
   TedarikciSecim,
   TeklifIstegi,
@@ -325,6 +329,77 @@ export function amirOnay(
 
 export async function satinalmaFormuIndir(talepId: number | string): Promise<void> {
   formPenceresiAc(talepId);
+}
+
+export function satinalmaFormuGonder(
+  talepId: number | string,
+  tedarikciIdList: number[],
+): Promise<TedarikciFormGonderimSonucu[]> {
+  return istek<TedarikciFormGonderimSonucu[]>(`/talepler/${talepId}/satinalma-formu-gonder`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tedarikciIdList }),
+  });
+}
+
+export function tedarikciFormlariGetir(talepId: number | string): Promise<TedarikciFormYazisma[]> {
+  return istek<TedarikciFormYazisma[]>(`/talepler/${talepId}/tedarikci-formlari`);
+}
+
+export function tedarikciFormuYukle(
+  talepId: number | string,
+  tedarikciId: number,
+  dosya: File,
+  not: string,
+): Promise<TalepTedarikciFormu> {
+  const veri = new FormData();
+  veri.append('tedarikciId', String(tedarikciId));
+  veri.append('dosya', dosya);
+  if (not.trim()) {
+    veri.append('not', not.trim());
+  }
+  return istek<TalepTedarikciFormu>(`/talepler/${talepId}/tedarikci-formu-yukle`, {
+    method: 'POST',
+    body: veri,
+  });
+}
+
+export function tedarikciFormuAmirKarar(
+  talepId: number | string,
+  kayitId: number,
+  veri: AmirFormKararIstegi,
+): Promise<TalepTedarikciFormu> {
+  return istek<TalepTedarikciFormu>(`/talepler/${talepId}/tedarikci-formu/${kayitId}/amir-karar`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(veri),
+  });
+}
+
+export function tedarikciFormuDosyaUrl(talepId: number | string, kayitId: number): string {
+  return `/api/talepler/${talepId}/tedarikci-formu/${kayitId}/dosya`;
+}
+
+export async function tedarikciFormuDosyaIndir(
+  talepId: number | string,
+  kayitId: number,
+  dosyaAdi: string,
+): Promise<void> {
+  const yanit = await fetch(tedarikciFormuDosyaUrl(talepId, kayitId), {
+    headers: { Authorization: `Bearer ${localStorage.getItem('musfar.token') ?? ''}` },
+  });
+  if (!yanit.ok) {
+    throw await hataBilgisi(yanit);
+  }
+  const blob = await yanit.blob();
+  const url = URL.createObjectURL(blob);
+  const baglanti = document.createElement('a');
+  baglanti.href = url;
+  baglanti.download = dosyaAdi || `tedarikci-formu-${kayitId}.pdf`;
+  document.body.appendChild(baglanti);
+  baglanti.click();
+  baglanti.remove();
+  URL.revokeObjectURL(url);
 }
 
 export function kuyrukListele(filtre: SatinAlmaKuyruguFiltresi = {}): Promise<Talep[]> {

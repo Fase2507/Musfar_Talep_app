@@ -22,7 +22,7 @@ void main() {
     final repository =
         repositoryFor(FakeHttpAdapter(200, {'token': 'jwt-token'}));
 
-    await repository.login('elif', '1234');
+    await repository.login('elif@musfar.local', '1234');
 
     expect(tokenStore.token, 'jwt-token');
   });
@@ -45,7 +45,7 @@ void main() {
     final repository = repositoryFor(FakeHttpAdapter(200, {'message': 'ok'}));
 
     await expectLater(
-      repository.login('elif', '1234'),
+      repository.login('elif@musfar.local', '1234'),
       throwsA(
         isA<AuthException>()
             .having((e) => e.kind, 'kind', AuthErrorKind.invalidResponse),
@@ -57,7 +57,7 @@ void main() {
     final repository = repositoryFor(ThrowingHttpAdapter());
 
     await expectLater(
-      repository.login('elif', '1234'),
+      repository.login('elif@musfar.local', '1234'),
       throwsA(
         isA<AuthException>()
             .having((e) => e.kind, 'kind', AuthErrorKind.network),
@@ -70,7 +70,7 @@ void main() {
         repositoryFor(FakeHttpAdapter(500, {'message': 'hata'}));
 
     await expectLater(
-      repository.login('elif', '1234'),
+      repository.login('elif@musfar.local', '1234'),
       throwsA(
         isA<AuthException>().having((e) => e.kind, 'kind', AuthErrorKind.server),
       ),
@@ -80,7 +80,7 @@ void main() {
   test('logout tokenı temizler', () async {
     final repository =
         repositoryFor(FakeHttpAdapter(200, {'token': 'jwt-token'}));
-    await repository.login('elif', '1234');
+    await repository.login('elif@musfar.local', '1234');
     expect(tokenStore.token, 'jwt-token');
 
     await repository.logout();

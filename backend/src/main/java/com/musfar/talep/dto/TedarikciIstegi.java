@@ -5,6 +5,7 @@ public record TedarikciIstegi(
         String sektor,
         String yetkiliKisi,
         String iletisimBilgisi,
+        String ePosta,
         Boolean aktif
 ) {
 }

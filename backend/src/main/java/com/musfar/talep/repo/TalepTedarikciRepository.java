@@ -6,10 +6,13 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface TalepTedarikciRepository extends JpaRepository<TalepTedarikci, Long> {
 
     List<TalepTedarikci> findByTalepIdOrderByTeklifIstemeTarihiDesc(Long talepId);
+
+    Optional<TalepTedarikci> findByTalepIdAndTedarikciId(Long talepId, Long tedarikciId);
 
     @Query("DELETE FROM TalepTedarikci t WHERE t.talepId = :talepId")
     void deleteByTalepId(@Param("talepId") Long talepId);

@@ -81,6 +81,7 @@ public class TedarikciService {
         tedarikci.setSektor(sektor);
         tedarikci.setYetkiliKisi(temiz(istek.yetkiliKisi()));
         tedarikci.setIletisimBilgisi(iletisim);
+        tedarikci.setEPosta(ePostaDogrula(temiz(istek.ePosta()), null));
         tedarikci.setAktif(true);
         tedarikci.setOlusturulmaTarihi(LocalDateTime.now());
         Tedarikci kaydedilen = tedarikciler.saveAndFlush(tedarikci);
@@ -111,6 +112,7 @@ public class TedarikciService {
         mevcut.setSektor(sektor);
         mevcut.setYetkiliKisi(temiz(istek == null ? null : istek.yetkiliKisi()));
         mevcut.setIletisimBilgisi(iletisim);
+        mevcut.setEPosta(ePostaDogrula(temiz(istek == null ? null : istek.ePosta()), id));
         if (istek != null && istek.aktif() != null) {
             mevcut.setAktif(istek.aktif());
         }
@@ -142,6 +144,7 @@ public class TedarikciService {
                             tedarikci == null ? "-" : tedarikci.getAd(),
                             tedarikci == null ? "-" : tedarikci.getSektor(),
                             tedarikci == null ? "-" : tedarikci.getIletisimBilgisi(),
+                            tedarikci == null ? null : tedarikci.getEPosta(),
                             s.getTeklifIstemeTarihi()
                     );
                 })
@@ -155,9 +158,27 @@ public class TedarikciService {
                 t.getSektor(),
                 t.getYetkiliKisi(),
                 t.getIletisimBilgisi(),
+                t.getEPosta(),
                 t.isAktif(),
                 t.getOlusturulmaTarihi()
         );
+    }
+
+    private String ePostaDogrula(String ePosta, Long haricId) {
+        if (ePosta == null || ePosta.isBlank()) {
+            return null;
+        }
+        String duzenli = ePosta.trim();
+        if (!duzenli.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "tedarikci.ePostaGecersiz");
+        }
+        boolean mukerrer = haricId == null
+                ? tedarikciler.findByEPostaIgnoreCase(duzenli).isPresent()
+                : tedarikciler.findByEPostaIgnoreCaseAndIdNot(duzenli, haricId).isPresent();
+        if (mukerrer) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "tedarikci.ePostaZatenVar");
+        }
+        return duzenli;
     }
 
     private Tedarikci bul(Long id) {

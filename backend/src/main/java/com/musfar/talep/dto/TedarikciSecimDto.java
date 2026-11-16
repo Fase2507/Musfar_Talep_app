@@ -7,6 +7,7 @@ public record TedarikciSecimDto(
         String ad,
         String sektor,
         String iletisimBilgisi,
+        String ePosta,
         LocalDateTime teklifIstemeTarihi
 ) {
 }

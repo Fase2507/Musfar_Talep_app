@@ -1,5 +1,6 @@
 ﻿import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { useKimlik } from '../auth';
 import {
   amirOnay,
@@ -8,14 +9,16 @@ import {
   satinalmaFormuIndir,
   satinalmaFormuOlustur,
   talepTedarikcileri,
+  tedarikciFormlariGetir,
   teklifKaydet,
 } from '../api';
 import { DurumEtiketi } from '../components/DurumEtiketi';
 import { TedarikciSecimModal } from '../components/TedarikciSecimModal';
+import { TedarikciFormGonderimModal } from '../components/TedarikciFormGonderimModal';
 import { hataMetni } from '../hata';
 import { tarihBicimle, tutarBicimle } from '../types';
 import { SATIN_ALMA_FORMU_DURUM_KODLARI } from '../types';
-import type { Talep } from '../types';
+import type { Talep, TedarikciFormYazisma } from '../types';
 
 export function SatinAlmaPazarArastirma() {
   const { t, i18n } = useTranslation();
@@ -35,12 +38,14 @@ export function SatinAlmaPazarArastirma() {
   const [bildirim, setBildirim] = useState<string | null>(null);
 
   const [islemde, setIslemde] = useState<number | null>(null);
-  const [onayDialog, setOnayDialog] = useState<{ id: number; onay: boolean } | null>(null);
+  const [onayDialog, setOnayDialog] = useState<{ talep: Talep; onay: boolean } | null>(null);
+  const [onayYazismalar, setOnayYazismalar] = useState<TedarikciFormYazisma[]>([]);
   const [onayGerekce, setOnayGerekce] = useState('');
 
   const [secimTalepId, setSecimTalepId] = useState<number | null>(null);
   const [tedarikciAdlari, setTedarikciAdlari] = useState<Record<number, string>>({});
   const [tedarikciYuklenen, setTedarikciYuklenen] = useState<Set<number>>(new Set());
+  const [formGonderimTalep, setFormGonderimTalep] = useState<Talep | null>(null);
 
   const [teklifDialog, setTeklifDialog] = useState<number | null>(null);
   const [teklifFiyat, setTeklifFiyat] = useState('');
@@ -65,7 +70,9 @@ export function SatinAlmaPazarArastirma() {
       setTalepler(filtreli);
 
       const bekleyen = filtreli.filter(
-        (t) => t.satinAlmaFormuDurumu === 'TEKLIF_GONDERILDI' && !tedarikciYuklenen.has(t.id),
+        (t) => t.satinAlmaFormuDurumu != null
+          && t.satinAlmaFormuDurumu !== 'BEKLIYOR'
+          && !tedarikciYuklenen.has(t.id),
       );
       if (bekleyen.length > 0) {
         const adlar = { ...tedarikciAdlari };
@@ -127,6 +134,7 @@ export function SatinAlmaPazarArastirma() {
       setSecimTalepId(null);
       yukle();
     } catch (e) {
+      setSecimTalepId(null);
       setHata(e);
     } finally {
       setIslemde(null);
@@ -158,6 +166,7 @@ export function SatinAlmaPazarArastirma() {
       setTeklifDialog(null);
       yukle();
     } catch (e) {
+      setTeklifDialog(null);
       setHata(e);
     } finally {
       setIslemde(null);
@@ -179,8 +188,12 @@ export function SatinAlmaPazarArastirma() {
   };
 
   const onayIste = (talep: Talep, onay: boolean) => {
-    setOnayDialog({ id: talep.id, onay });
+    setOnayDialog({ talep, onay });
     setOnayGerekce('');
+    setOnayYazismalar([]);
+    tedarikciFormlariGetir(talep.id)
+      .then((y) => setOnayYazismalar(y))
+      .catch(() => setOnayYazismalar([]));
   };
 
   const amirOnayIslem = async () => {
@@ -191,10 +204,10 @@ export function SatinAlmaPazarArastirma() {
       setHata(t('satinAlmaPazarArastirma.hataGerekceKisa'));
       return;
     }
-    setIslemde(onayDialog.id);
+    setIslemde(onayDialog.talep.id);
     setHata(null);
     try {
-      await amirOnay(onayDialog.id, {
+      await amirOnay(onayDialog.talep.id, {
         onay: onayDialog.onay,
         gerekce: onayGerekce.trim(),
       });
@@ -206,6 +219,7 @@ export function SatinAlmaPazarArastirma() {
       setOnayDialog(null);
       yukle();
     } catch (e) {
+      setOnayDialog(null);
       setHata(e);
     } finally {
       setIslemde(null);
@@ -232,11 +246,13 @@ export function SatinAlmaPazarArastirma() {
     const anaDurum = talep.durum;
     switch (eylem) {
       case 'baslat':
-        return anaDurum === 'ONAYLANDI';
+        return anaDurum === 'ONAYLANDI' && (d == null || d === 'BEKLIYOR');
       case 'teklif':
         return d === 'TEKLIF_GONDERILDI';
       case 'form':
         return d === 'TEKLIF_ALINDI';
+      case 'mailGonder':
+        return d === 'TEKLIF_GONDERILDI' || d === 'TEKLIF_ALINDI' || d === 'REDDEDILDI';
       case 'amir':
         return d === 'AMIR_ONAYI_BEKLIYOR';
       case 'pdf':
@@ -333,19 +349,28 @@ export function SatinAlmaPazarArastirma() {
             {talepler.map((talep) => (
               <tr key={talep.id}>
                 <td>
-                  <span className="talep-baslik">{talep.baslik}</span>
+                  <Link to={`/talep/${talep.id}`} className="talep-baslik">
+                    {talep.baslik}
+                  </Link>
                 </td>
                 <td>{talep.birim}</td>
                 <td>{t(`kategori.${talep.kategori}`, { defaultValue: talep.kategori })}</td>
-                <td>{tutarBicimle(talep.tutarTahmini, dil)}</td>
+                <td>
+                  {tutarBicimle(talep.tutarTahmini, dil) ?? '-'}
+                  {talep.miktar != null && (
+                    <span className="soluk satir-miktar">
+                      {' • '}{t('satinAlmaPazarArastirma.adetKisa', { miktar: talep.miktar })}
+                    </span>
+                  )}
+                </td>
                 <td>
                   <DurumEtiketi durum={talep.durum} />
                 </td>
                 <td>{teklifDurumu(talep)}</td>
                 <td>
-                  {talep.satinAlmaFormuDurumu === 'TEKLIF_GONDERILDI'
-                    ? (tedarikciAdlari[talep.id] ?? '-')
-                    : '-'}
+                  {talep.satinAlmaFormuDurumu == null || talep.satinAlmaFormuDurumu === 'BEKLIYOR'
+                    ? '-'
+                    : (tedarikciAdlari[talep.id] ?? '-')}
                 </td>
                 <td>{tarihBicimle(talep.createdAt, dil)}</td>
                 <td>
@@ -370,6 +395,19 @@ export function SatinAlmaPazarArastirma() {
                         {t('satinAlmaPazarArastirma.teklifKaydet')}
                       </button>
                     )}
+                    {eylemGorunur(talep, 'mailGonder') && yetkili && (
+                      <button
+                        type="button"
+                        className="dugme kucuk"
+                        onClick={() => {
+                          setHata(null);
+                          setFormGonderimTalep(talep);
+                        }}
+                        disabled={yukleniyor || islemde !== null}
+                      >
+                        {t('satinAlmaPazarArastirma.formuEpostaGonder')}
+                      </button>
+                    )}
                     {eylemGorunur(talep, 'form') && yetkili && (
                       <button
                         type="button"
@@ -380,7 +418,7 @@ export function SatinAlmaPazarArastirma() {
                         {t('satinAlmaPazarArastirma.formOlustur')}
                       </button>
                     )}
-                    {eylemGorunur(talep, 'amir') && yetkili && (
+                    {eylemGorunur(talep, 'amir') && kullanici?.rol === 'ADMIN' && (
                       <button
                         type="button"
                         className="dugme kucuk ikincil"
@@ -413,6 +451,14 @@ export function SatinAlmaPazarArastirma() {
           acik
           onKapat={() => setSecimTalepId(null)}
           onSecim={onTedarikcilerSecili}
+        />
+      )}
+
+      {formGonderimTalep != null && (
+        <TedarikciFormGonderimModal
+          talep={formGonderimTalep}
+          acik
+          onKapat={() => setFormGonderimTalep(null)}
         />
       )}
 
@@ -479,6 +525,32 @@ export function SatinAlmaPazarArastirma() {
                 ? t('satinAlmaPazarArastirma.onayOnay')
                 : t('satinAlmaPazarArastirma.onayRed')}
             </h2>
+            <div className="uyari uyari-bilgi karar-baglam">
+              <strong>{t('satinAlmaPazarArastirma.kararBaglam')}</strong>
+              <span>{onayDialog.talep.baslik}</span>
+              <span>
+                {t('satinAlmaPazarArastirma.tabloTutar')}: {tutarBicimle(onayDialog.talep.tutarTahmini, dil) ?? t('genel.bosDeger')}
+                {onayDialog.talep.miktar != null && (
+                  <>{' • '}{t('satinAlmaPazarArastirma.adetKisa', { miktar: onayDialog.talep.miktar })}</>
+                )}
+              </span>
+              <span>
+                {t('satinAlmaPazarArastirma.tabloTedarikciler')}: {
+                  onayYazismalar.length > 0
+                    ? onayYazismalar.map((y) => y.tedarikciAdi).join(', ')
+                    : (tedarikciAdlari[onayDialog.talep.id] ?? t('genel.bosDeger'))
+                }
+              </span>
+              {onayYazismalar.some((y) => y.formlar.length > 0) && (
+                <span>
+                  {t('satinAlmaPazarArastirma.gelenFormlar')}: {
+                    onayYazismalar
+                      .flatMap((y) => (y.formlar[0] ? [`${y.tedarikciAdi}: ${y.formlar[0].dosyaAdi ?? t('formGonderim.dosya')}`] : []))
+                      .join(' • ') || t('formOnay.formYok')
+                  }
+                </span>
+              )}
+            </div>
             {!onayDialog.onay && (
               <div className="form">
                 <div className="alan">
@@ -496,7 +568,7 @@ export function SatinAlmaPazarArastirma() {
                 type="button"
                 className="dugme ikincil"
                 onClick={() => setOnayDialog(null)}
-                disabled={islemde === onayDialog.id}
+                disabled={islemde === onayDialog.talep.id}
               >
                 {t('detay.vazgec')}
               </button>
@@ -504,9 +576,9 @@ export function SatinAlmaPazarArastirma() {
                 type="button"
                 className={`dugme ${onayDialog.onay ? '' : 'tehlike'}`}
                 onClick={amirOnayIslem}
-                disabled={islemde === onayDialog.id}
+                disabled={islemde === onayDialog.talep.id}
               >
-                {islemde === onayDialog.id ? t('satinAlmaPazarArastirma.isleniyor') : onayDialog.onay ? t('detay.onayla') : t('detay.reddet')}
+                {islemde === onayDialog.talep.id ? t('satinAlmaPazarArastirma.isleniyor') : onayDialog.onay ? t('detay.onayla') : t('detay.reddet')}
               </button>
             </div>
           </div>

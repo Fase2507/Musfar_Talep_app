@@ -5,6 +5,7 @@ import jakarta.mail.internet.MimeMessage;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -52,6 +53,24 @@ public class MailGonderici {
             helper.setTo(to);
             helper.setSubject(konu);
             helper.setText(govde, true);
+            mailSender.send(message);
+        } catch (MailException | jakarta.mail.MessagingException e) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "mail.gonderilemedi");
+        }
+    }
+
+    public void ekliGonder(String to, String konu, String govde, String ekAdi, byte[] ekIcerik) {
+        if (!enabled) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "mail.gonderilemedi");
+        }
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+            helper.setFrom(from);
+            helper.setTo(to);
+            helper.setSubject(konu);
+            helper.setText(govde, true);
+            helper.addAttachment(ekAdi, new ByteArrayResource(ekIcerik));
             mailSender.send(message);
         } catch (MailException | jakarta.mail.MessagingException e) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "mail.gonderilemedi");

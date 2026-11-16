@@ -26,6 +26,15 @@ public class TalepTedarikci {
     @Column(name = "teklif_isteme_tarihi")
     private LocalDateTime teklifIstemeTarihi;
 
+    @Column(name = "form_gonderildi_mi", nullable = false)
+    private boolean formGonderildiMi = false;
+
+    @Column(name = "form_gonderim_tarihi")
+    private LocalDateTime formGonderimTarihi;
+
+    @Column(name = "form_hata_mesaji", length = 500)
+    private String formHataMesaji;
+
     public Long getId() {
         return id;
     }
@@ -56,5 +65,29 @@ public class TalepTedarikci {
 
     public void setTeklifIstemeTarihi(LocalDateTime teklifIstemeTarihi) {
         this.teklifIstemeTarihi = teklifIstemeTarihi;
+    }
+
+    public boolean isFormGonderildiMi() {
+        return formGonderildiMi;
+    }
+
+    public void setFormGonderildiMi(boolean formGonderildiMi) {
+        this.formGonderildiMi = formGonderildiMi;
+    }
+
+    public LocalDateTime getFormGonderimTarihi() {
+        return formGonderimTarihi;
+    }
+
+    public void setFormGonderimTarihi(LocalDateTime formGonderimTarihi) {
+        this.formGonderimTarihi = formGonderimTarihi;
+    }
+
+    public String getFormHataMesaji() {
+        return formHataMesaji;
+    }
+
+    public void setFormHataMesaji(String formHataMesaji) {
+        this.formHataMesaji = formHataMesaji;
     }
 }

@@ -15,7 +15,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get loginTitle => 'Giriş Yap';
 
   @override
-  String get loginUsernameLabel => 'Kullanıcı Adı';
+  String get loginUsernameLabel => 'E-posta';
 
   @override
   String get loginPasswordLabel => 'Şifre';

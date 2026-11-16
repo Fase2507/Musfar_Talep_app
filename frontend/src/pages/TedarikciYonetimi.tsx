@@ -86,12 +86,14 @@ export function TedarikciYonetimi() {
     const sektor = String(veri.get('sektor') ?? '').trim();
     const yetkiliKisi = String(veri.get('yetkiliKisi') ?? '').trim();
     const iletisimBilgisi = String(veri.get('iletisimBilgisi') ?? '').trim();
+    const ePosta = String(veri.get('ePosta') ?? '').trim();
     try {
       const istek: TedarikciIstek = {
         ad,
         sektor,
         yetkiliKisi: yetkiliKisi || null,
         iletisimBilgisi,
+        ePosta: ePosta || null,
       };
       if (diyalog.mod === 'olustur') {
         await tedarikciOlustur(istek);
@@ -225,6 +227,7 @@ export function TedarikciYonetimi() {
                 <th>{t('tedarikciYonetimi.tabloSektor')}</th>
                 <th>{t('tedarikciYonetimi.tabloYetkili')}</th>
                 <th>{t('tedarikciYonetimi.tabloIletisim')}</th>
+                <th>{t('tedarikciYonetimi.tabloEPosta')}</th>
                 <th>{t('tedarikciYonetimi.tabloDurum')}</th>
                 <th>{t('tedarikciYonetimi.tabloIslem')}</th>
               </tr>
@@ -236,6 +239,7 @@ export function TedarikciYonetimi() {
                   <td>{tedarikci.sektor}</td>
                   <td>{tedarikci.yetkiliKisi ?? t('genel.bosDeger')}</td>
                   <td>{tedarikci.iletisimBilgisi}</td>
+                  <td>{tedarikci.ePosta ?? t('genel.bosDeger')}</td>
                   <td>
                     {tedarikci.aktif
                       ? t('tedarikciYonetimi.durumAktif')
@@ -309,6 +313,15 @@ export function TedarikciYonetimi() {
                   name="iletisimBilgisi"
                   defaultValue={diyalog.mod === 'duzenle' ? diyalog.kayit.iletisimBilgisi : ''}
                   required
+                />
+              </label>
+              <label className="alan">
+                <span>{t('tedarikciYonetimi.ePostaEtiket')}</span>
+                <input
+                  name="ePosta"
+                  type="email"
+                  defaultValue={diyalog.mod === 'duzenle' ? (diyalog.kayit.ePosta ?? '') : ''}
+                  placeholder={t('tedarikciYonetimi.ePostaPlaceholder')}
                 />
               </label>
               <div className="silme-dialog-aksiyonlari">

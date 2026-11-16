@@ -25,6 +25,7 @@ export function TedarikciSecimModal({ acik, onKapat, onSecim }: TedarikciSecimMo
   const [yeniSektor, setYeniSektor] = useState('');
   const [yeniYetkili, setYeniYetkili] = useState('');
   const [yeniIletisim, setYeniIletisim] = useState('');
+  const [yeniEposta, setYeniEposta] = useState('');
   const [yukleniyor, setYukleniyor] = useState(false);
   const [calisiyor, setCalisiyor] = useState(false);
   const [hata, setHata] = useState<unknown>(null);
@@ -126,6 +127,7 @@ export function TedarikciSecimModal({ acik, onKapat, onSecim }: TedarikciSecimMo
         sektor,
         yetkiliKisi: yeniYetkili.trim() || null,
         iletisimBilgisi: iletisim,
+        ePosta: yeniEposta.trim() || null,
       });
       const guncel = await tedarikcileriGetir({ aktif: true });
       setListe(guncel);
@@ -135,6 +137,7 @@ export function TedarikciSecimModal({ acik, onKapat, onSecim }: TedarikciSecimMo
       setYeniSektor('');
       setYeniYetkili('');
       setYeniIletisim('');
+      setYeniEposta('');
       setYeniAcik(false);
     } catch (err) {
       setHata(err);
@@ -277,6 +280,16 @@ export function TedarikciSecimModal({ acik, onKapat, onSecim }: TedarikciSecimMo
                       onChange={(e) => setYeniIletisim(e.target.value)}
                       placeholder={t('tedarikciSecim.iletisimPlaceholder')}
                       required
+                    />
+                  </label>
+                  <label className="alan">
+                    <span>{t('tedarikciYonetimi.ePostaEtiket')}</span>
+                    <input
+                      name="ePosta"
+                      type="email"
+                      value={yeniEposta}
+                      onChange={(e) => setYeniEposta(e.target.value)}
+                      placeholder={t('tedarikciYonetimi.ePostaPlaceholder')}
                     />
                   </label>
                   <div className="silme-dialog-aksiyonlari">

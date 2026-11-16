@@ -61,10 +61,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Giriş Yap'), findsAtLeastNWidgets(1));
-    expect(find.text('Kullanıcı Adı'), findsOneWidget);
+    expect(find.text('E-posta'), findsOneWidget);
     expect(find.text('Şifre'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextFormField).at(0), 'elif');
+    await tester.enterText(find.byType(TextFormField).at(0), 'elif@musfar.local');
     await tester.enterText(find.byType(TextFormField).at(1), '1234');
     await tester.tap(find.byType(FilledButton));
     await tester.pumpAndSettle();
@@ -79,8 +79,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextFormField).at(0), 'elif');
-    await tester.enterText(find.byType(TextFormField).at(1), 'yanlıs');
+    await tester.enterText(find.byType(TextFormField).at(0), 'elif@musfar.local');
+    await tester.enterText(find.byType(TextFormField).at(1), 'yanlis');
     await tester.tap(find.byType(FilledButton));
     await tester.pumpAndSettle();
 

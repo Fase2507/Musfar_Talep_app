@@ -8,6 +8,7 @@ public record TedarikciDto(
         String sektor,
         String yetkiliKisi,
         String iletisimBilgisi,
+        String ePosta,
         boolean aktif,
         LocalDateTime olusturulmaTarihi
 ) {

@@ -113,7 +113,7 @@ abstract class AppLocalizations {
   /// No description provided for @loginUsernameLabel.
   ///
   /// In tr, this message translates to:
-  /// **'Kullanıcı Adı'**
+  /// **'E-posta'**
   String get loginUsernameLabel;
 
   /// No description provided for @loginPasswordLabel.

@@ -1,17 +1,33 @@
 # musfar_mobil
 
-A new Flutter project.
+Musfar Talep Sistemi mobil istemcisi (Flutter).
 
-## Getting Started
+## Backend API adresi
 
-This project is a starting point for a Flutter application.
+`lib/core/config/app_config.dart` platforma göre varsayılan base URL seçer (dart-define yoksa):
 
-A few resources to get you started if this is your first Flutter project:
+- **Android (emülatör):** `http://10.0.2.2:8081` (emülatörün host alias'ı)
+- **Windows / diğer non-Android hedefler:** `http://localhost:8081`
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+Farklı bir adrese bağlanmak için `API_BASE_URL` verin:
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```bash
+# Windows (host'ta backend)
+flutter run -d windows
+
+# Android emülatör
+flutter run -d <emulator-id>
+
+# Fiziksel cihaz / LAN / tünel
+flutter run -d <device-id> --dart-define=API_BASE_URL=http://<HOST_IP>:8081
+```
+
+Not: Backend host'ta `0.0.0.0:8081` üzerinden erişilebilir olmalıdır. Config değişikliği sonrası tam yeniden çalıştırma (`flutter run`) gerekir.
+
+## Geliştirme
+
+```bash
+flutter pub get
+flutter analyze
+flutter test
+```

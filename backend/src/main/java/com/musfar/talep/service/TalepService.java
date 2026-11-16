@@ -16,6 +16,7 @@ import com.musfar.talep.audit.TalepOlayTuru;
 import com.musfar.talep.audit.TalepOlayi;
 import com.musfar.talep.common.ApiException;
 import com.musfar.talep.domain.Aciliyet;
+import com.musfar.talep.domain.AmirFormDurumu;
 import com.musfar.talep.domain.Durum;
 import com.musfar.talep.domain.Kategori;
 import com.musfar.talep.domain.Kullanici;
@@ -23,18 +24,25 @@ import com.musfar.talep.domain.Rol;
 import com.musfar.talep.domain.SatinAlmaFormuDurumu;
 import com.musfar.talep.domain.Talep;
 import com.musfar.talep.domain.TalepTedarikci;
+import com.musfar.talep.domain.TalepTedarikciFormu;
 import com.musfar.talep.domain.Tedarikci;
+import com.musfar.talep.dto.AmirFormKararIstegi;
 import com.musfar.talep.dto.AmirOnayIstegi;
 import com.musfar.talep.dto.CopKutusuTalebi;
 import com.musfar.talep.dto.PazarArastirmaIstegi;
 import com.musfar.talep.dto.SatinAlmaOzet;
+import com.musfar.talep.dto.TalepTedarikciFormuDto;
 import com.musfar.talep.dto.TalepYaniti;
+import com.musfar.talep.dto.TedarikciFormGonderimDto;
+import com.musfar.talep.dto.TedarikciFormYazismaDto;
 import com.musfar.talep.dto.TeklifIstegi;
 import com.musfar.talep.repo.TalepRepository;
+import com.musfar.talep.repo.TalepTedarikciFormuRepository;
 import com.musfar.talep.repo.TalepTedarikciRepository;
 import com.musfar.talep.repo.TedarikciRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.MessageSource;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Sort;
@@ -71,6 +79,9 @@ public class TalepService {
     private final MessageSource mesajlar;
     private final TedarikciRepository tedarikciler;
     private final TalepTedarikciRepository talepTedarikciler;
+    private final TalepTedarikciFormuRepository tedarikciFormlari;
+    private final MailGonderici mailGonderici;
+    private final TedarikciFormuPdfServisi formPdfServisi;
     private static final BigDecimal SATIN_ALMA_ESIGI = new BigDecimal("5000");
 
     public TalepService(TalepRepository talepler,
@@ -79,7 +90,10 @@ public class TalepService {
                         ApplicationEventPublisher olayYayinlayici,
                         MessageSource mesajlar,
                         TedarikciRepository tedarikciler,
-                        TalepTedarikciRepository talepTedarikciler) {
+                        TalepTedarikciRepository talepTedarikciler,
+                        TalepTedarikciFormuRepository tedarikciFormlari,
+                        MailGonderici mailGonderici,
+                        TedarikciFormuPdfServisi formPdfServisi) {
         this.talepler = talepler;
         this.kimlikServisi = kimlikServisi;
         this.dosyaDeposu = dosyaDeposu;
@@ -87,6 +101,9 @@ public class TalepService {
         this.mesajlar = mesajlar;
         this.tedarikciler = tedarikciler;
         this.talepTedarikciler = talepTedarikciler;
+        this.tedarikciFormlari = tedarikciFormlari;
+        this.mailGonderici = mailGonderici;
+        this.formPdfServisi = formPdfServisi;
     }
 
     @Transactional(readOnly = true)
@@ -347,6 +364,217 @@ public class TalepService {
         Talep talep = bul(id);
         byte[] pdf = satinAlmaFormuPdfOlustur(talep);
         return new ByteArrayResource(pdf);
+    }
+
+    @Transactional
+    public List<TedarikciFormGonderimDto> satinalmaFormuGonder(Long id, Long kullaniciId, List<Long> tedarikciIdList) {
+        Kullanici kullanici = kimlikServisi.bul(kullaniciId);
+        pazarArastirmaYetkisi(kullanici);
+        Talep talep = bul(id);
+        if (tedarikciIdList == null || tedarikciIdList.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "talep.tedarikciZorunlu");
+        }
+        List<TedarikciFormGonderimDto> sonuclar = new ArrayList<>();
+        for (Long tedarikciId : tedarikciIdList.stream().filter(Objects::nonNull).distinct().toList()) {
+            sonuclar.add(tedarikciyeFormGonder(talep, tedarikciId, kullanici));
+        }
+        return sonuclar;
+    }
+
+    private TedarikciFormGonderimDto tedarikciyeFormGonder(Talep talep, Long tedarikciId, Kullanici gonderen) {
+        Tedarikci tedarikci = tedarikciler.findById(tedarikciId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "tedarikci.bulunamadi"));
+        TalepTedarikci iliski = talepTedarikciler.findByTalepIdAndTedarikciId(talep.getId(), tedarikciId)
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "talep.tedarikciTalebeBagliDegil"));
+        String hata = null;
+        if (tedarikci.getEPosta() == null || tedarikci.getEPosta().isBlank()) {
+            hata = mesaj("tedarikci.ePostaYok");
+        } else {
+            try {
+                byte[] pdf = formPdfServisi.olustur(talep, tedarikci);
+                String konu = "Musfar Satın Alma Teklif Formu - Talep No " + talep.getId();
+                String govde = mesaj("mail.formGovde", talep.getBaslik() == null ? "-" : talep.getBaslik(), talep.getId());
+                String ekAdi = "musfar-satinalma-formu-" + talep.getId() + ".pdf";
+                mailGonderici.ekliGonder(tedarikci.getEPosta(), konu, govde, ekAdi, pdf);
+                iliski.setFormGonderildiMi(true);
+                iliski.setFormGonderimTarihi(LocalDateTime.now());
+                iliski.setFormHataMesaji(null);
+            } catch (Exception e) {
+                hata = mesaj("mail.gonderilemedi");
+            }
+        }
+        if (hata != null) {
+            iliski.setFormGonderildiMi(false);
+            iliski.setFormGonderimTarihi(null);
+            iliski.setFormHataMesaji(kisalt(hata, 500));
+        }
+        TalepTedarikci kaydedilen = talepTedarikciler.saveAndFlush(iliski);
+        olayYayinlayici.publishEvent(TalepOlayi.olustur(TalepOlayTuru.TEDARIKCI_FORMU_GONDERILDI, talep, gonderen,
+                (hata == null ? "OK" : "HATA") + ":" + tedarikciId));
+        return new TedarikciFormGonderimDto(
+                tedarikci.getId(),
+                tedarikci.getAd(),
+                tedarikci.getEPosta(),
+                kaydedilen.isFormGonderildiMi(),
+                kaydedilen.getFormGonderimTarihi(),
+                kaydedilen.getFormHataMesaji()
+        );
+    }
+
+    @Transactional
+    public TalepTedarikciFormuDto tedarikciFormuYukle(Long id, Long kullaniciId, Long tedarikciId,
+                                                      MultipartFile dosya, String not) {
+        Kullanici kullanici = kimlikServisi.bul(kullaniciId);
+        pazarArastirmaYetkisi(kullanici);
+        Talep talep = bul(id);
+        TalepTedarikci iliski = iliskiBul(talep.getId(), tedarikciId);
+        DosyaDeposu.KayitliDosya kayitli = dosyaDeposu.formKaydet(dosya);
+        TalepTedarikciFormu form = new TalepTedarikciFormu();
+        form.setTalepTedarikciId(iliski.getId());
+        form.setYukleyenId(kullanici.getId());
+        form.setYukleyenAd(kullanici.getAdSoyad());
+        form.setYuklenmeTarihi(LocalDateTime.now());
+        form.setDosyaYolu(kayitli.yeniAd());
+        form.setDosyaAdi(kayitli.orijinalAd());
+        form.setSatinAlmaNotu(not == null ? null : kisalt(not.trim(), 500));
+        form.setAmirDurumu(AmirFormDurumu.BEKLIYOR);
+        TalepTedarikciFormu kaydedilen = tedarikciFormlari.saveAndFlush(form);
+        if (talep.getSatinAlmaFormuDurumu() == SatinAlmaFormuDurumu.REDDEDILDI) {
+            talep.setSatinAlmaFormuDurumu(SatinAlmaFormuDurumu.AMIR_ONAYI_BEKLIYOR);
+            talepler.saveAndFlush(talep);
+        }
+        olayYayinlayici.publishEvent(TalepOlayi.olustur(TalepOlayTuru.TEDARIKCI_FORMU_YUKLENDI, talep, kullanici, tedarikciId.toString()));
+        Tedarikci tedarikci = tedarikciler.findById(tedarikciId).orElse(null);
+        return formDto(kaydedilen, talep.getId(), tedarikci == null ? "-" : tedarikci.getAd());
+    }
+
+    @Transactional
+    public TalepTedarikciFormuDto tedarikciFormuAmirKarar(Long id, Long kayitId, Long kullaniciId, AmirFormKararIstegi istek) {
+        Kullanici kullanici = kimlikServisi.bul(kullaniciId);
+        Talep talep = bul(id);
+        amirOnayYetkisi(kullanici, talep);
+        if (istek == null || istek.onay() == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "istek.gecersiz");
+        }
+        TalepTedarikciFormu form = tedarikciFormlari.findById(kayitId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "talep.formKaydiBulunamadi"));
+        TalepTedarikci iliski = talepTedarikciler.findById(form.getTalepTedarikciId())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "talep.formKaydiBulunamadi"));
+        if (!iliski.getTalepId().equals(talep.getId())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "talep.formKaydiTalebeAitDegil");
+        }
+        if (form.getAmirKararTarihi() != null) {
+            throw new ApiException(HttpStatus.CONFLICT, "talep.amirKararZatenVar");
+        }
+        String temizNot = (istek.not() == null) ? null : istek.not().trim();
+        if (istek.onay()) {
+            form.setAmirDurumu(AmirFormDurumu.ONAYLANDI);
+            form.setAmirNotu(temizNot);
+        } else {
+            if (temizNot == null || temizNot.length() < 5) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "talep.redGerekcesi");
+            }
+            form.setAmirDurumu(AmirFormDurumu.REDDEDILDI);
+            form.setAmirNotu(temizNot);
+        }
+        form.setAmirKararTarihi(LocalDateTime.now());
+        form.setAmirKararVerenId(kullanici.getId());
+        form.setAmirKararVerenAd(kullanici.getAdSoyad());
+        TalepTedarikciFormu kaydedilen = tedarikciFormlari.saveAndFlush(form);
+        olayYayinlayici.publishEvent(TalepOlayi.olustur(TalepOlayTuru.TEDARIKCI_FORMU_AMIR_KARARI, talep, kullanici,
+                (istek.onay() ? "ONAY" : "RED") + ":" + kayitId));
+        Tedarikci tedarikci = tedarikciler.findById(iliski.getTedarikciId()).orElse(null);
+        return formDto(kaydedilen, talep.getId(), tedarikci == null ? "-" : tedarikci.getAd());
+    }
+
+    @Transactional(readOnly = true)
+    public List<TedarikciFormYazismaDto> tedarikciFormlari(Long id, Long kullaniciId) {
+        Kullanici kullanici = kimlikServisi.bul(kullaniciId);
+        Talep talep = bul(id);
+        yazismaYetkisi(kullanici, talep);
+        List<TalepTedarikci> iliskiler = talepTedarikciler.findByTalepIdOrderByTeklifIstemeTarihiDesc(talep.getId());
+        Map<Long, List<TalepTedarikciFormu>> formGruplari = tedarikciFormlari.talebeGoreListele(talep.getId()).stream()
+                .collect(Collectors.groupingBy(TalepTedarikciFormu::getTalepTedarikciId));
+        List<TedarikciFormYazismaDto> liste = new ArrayList<>();
+        for (TalepTedarikci iliski : iliskiler) {
+            Tedarikci tedarikci = tedarikciler.findById(iliski.getTedarikciId()).orElse(null);
+            List<TalepTedarikciFormuDto> formDtoListe = formGruplari
+                    .getOrDefault(iliski.getId(), List.of())
+                    .stream()
+                    .map(f -> formDto(f, talep.getId(), tedarikci == null ? "-" : tedarikci.getAd()))
+                    .toList();
+            liste.add(new TedarikciFormYazismaDto(
+                    iliski.getTedarikciId(),
+                    tedarikci == null ? "-" : tedarikci.getAd(),
+                    tedarikci == null ? null : tedarikci.getEPosta(),
+                    iliski.isFormGonderildiMi(),
+                    iliski.getFormGonderimTarihi(),
+                    iliski.getFormHataMesaji(),
+                    iliski.getTeklifIstemeTarihi(),
+                    formDtoListe
+            ));
+        }
+        return liste;
+    }
+
+    @Transactional(readOnly = true)
+    public FormDosyaCevabi tedarikciFormuDosya(Long id, Long kayitId, Long kullaniciId) {
+        Kullanici kullanici = kimlikServisi.bul(kullaniciId);
+        Talep talep = bul(id);
+        yazismaYetkisi(kullanici, talep);
+        TalepTedarikciFormu form = tedarikciFormlari.findById(kayitId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "talep.formKaydiBulunamadi"));
+        TalepTedarikci iliski = talepTedarikciler.findById(form.getTalepTedarikciId())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "talep.formKaydiBulunamadi"));
+        if (!iliski.getTalepId().equals(talep.getId())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "talep.formKaydiTalebeAitDegil");
+        }
+        Resource kaynak = dosyaDeposu.formYukle(form.getDosyaYolu());
+        String uzanti = form.getDosyaYolu().substring(form.getDosyaYolu().lastIndexOf('.') + 1);
+        return new FormDosyaCevabi(kaynak, dosyaDeposu.icerikTuru(form.getDosyaYolu()),
+                "tedarikci-formu-" + kayitId + "." + uzanti);
+    }
+
+    private TalepTedarikciFormuDto formDto(TalepTedarikciFormu form, Long talepId, String tedarikciAdi) {
+        Long tedarikciId = talepTedarikciler.findById(form.getTalepTedarikciId())
+                .map(TalepTedarikci::getTedarikciId).orElse(null);
+        return new TalepTedarikciFormuDto(
+                form.getId(),
+                tedarikciId,
+                tedarikciAdi,
+                form.getYukleyenAd(),
+                form.getYuklenmeTarihi(),
+                form.getDosyaAdi(),
+                "/api/talepler/" + talepId + "/tedarikci-formu/" + form.getId() + "/dosya",
+                form.getSatinAlmaNotu(),
+                form.getAmirDurumu() == null ? null : form.getAmirDurumu().name(),
+                form.getAmirNotu(),
+                form.getAmirKararTarihi(),
+                form.getAmirKararVerenAd()
+        );
+    }
+
+    private TalepTedarikci iliskiBul(Long talepId, Long tedarikciId) {
+        return talepTedarikciler.findByTalepIdAndTedarikciId(talepId, tedarikciId)
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "talep.tedarikciTalebeBagliDegil"));
+    }
+
+    private String mesaj(String kod, Object... argumanlar) {
+        return mesajlar.getMessage(kod, argumanlar, kod, LocaleContextHolder.getLocale());
+    }
+
+    private void yazismaYetkisi(Kullanici kullanici, Talep talep) {
+        if (kullanici.getRol() == Rol.ADMIN || kullanici.getRol() == Rol.SATIN_ALMA) {
+            return;
+        }
+        if (kullanici.getRol() == Rol.BIRIM_AMIRI && kullanici.getBirim() != null
+                && kullanici.getBirim().equals(talep.getBirim())) {
+            return;
+        }
+        throw new ApiException(HttpStatus.FORBIDDEN, "talep.yazismaYetkisiz");
+    }
+
+    public record FormDosyaCevabi(Resource kaynak, String icerikTuru, String dosyaAdi) {
     }
 
 

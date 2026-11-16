@@ -111,6 +111,7 @@ export interface Tedarikci {
   sektor: string;
   yetkiliKisi: string | null;
   iletisimBilgisi: string;
+  ePosta: string | null;
   aktif: boolean;
   olusturulmaTarihi: string | null;
 }
@@ -120,6 +121,7 @@ export interface TedarikciIstek {
   sektor: string;
   yetkiliKisi: string | null;
   iletisimBilgisi: string;
+  ePosta: string | null;
   aktif?: boolean;
 }
 
@@ -128,6 +130,7 @@ export interface TedarikciSecim {
   ad: string;
   sektor: string;
   iletisimBilgisi: string;
+  ePosta: string | null;
   teklifIstemeTarihi: string | null;
 }
 
@@ -150,6 +153,46 @@ export interface TedarikciFiltresi {
 export interface AmirOnayIstegi {
   onay: boolean;
   gerekce: string;
+}
+
+export interface AmirFormKararIstegi {
+  onay: boolean;
+  not: string;
+}
+
+export interface TedarikciFormGonderimSonucu {
+  tedarikciId: number;
+  tedarikciAdi: string;
+  ePosta: string | null;
+  gonderildiMi: boolean;
+  gonderimTarihi: string | null;
+  hataMesaji: string | null;
+}
+
+export interface TalepTedarikciFormu {
+  id: number;
+  tedarikciId: number | null;
+  tedarikciAdi: string;
+  yukleyenAd: string | null;
+  yuklenmeTarihi: string;
+  dosyaAdi: string | null;
+  dosyaUrl: string | null;
+  satinAlmaNotu: string | null;
+  amirDurumu: 'BEKLIYOR' | 'ONAYLANDI' | 'REDDEDILDI';
+  amirNotu: string | null;
+  amirKararTarihi: string | null;
+  amirKararVerenAd: string | null;
+}
+
+export interface TedarikciFormYazisma {
+  tedarikciId: number;
+  tedarikciAdi: string;
+  ePosta: string | null;
+  formGonderildiMi: boolean;
+  formGonderimTarihi: string | null;
+  formHataMesaji: string | null;
+  teklifIstemeTarihi: string | null;
+  formlar: TalepTedarikciFormu[];
 }
 
 export const SATIN_ALMA_FORMU_DURUM_KODLARI = [
