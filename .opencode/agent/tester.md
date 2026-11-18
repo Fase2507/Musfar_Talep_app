@@ -20,12 +20,18 @@ doğrularsın. Kodu değiştirmezsin.
 
 - Statik inceleme: kapsam dışı değişiklik, gizli sır, migration disiplini,
   Türkçe karakter/UTF-8 riski.
-- Build: `mvn -f backend -q -DskipTests package`, `npm --prefix frontend run build`.
+- Tam backend testleri: `mvn -f backend test` (tüm JUnit/Spring Boot Test).
+- Frontend build: `npm --prefix frontend run build`.
+- Tam Playwright E2E: `npm --prefix frontend run test:e2e -- --workers=1`.
 - API: mümkünse servisi ayağa kaldır ve `Invoke-RestMethod`/`curl` ile AC'leri dene
   (geçerli talep, eksik alan, geçersiz kategori, yetkisiz istek, 404, filtreler,
   fotoğraf yükleme/boyut/tür).
 - Arayüz: Playwright ile temel akış (giriş → liste → yeni talep → detay).
 - Kriter dışı gözlemleri ayrı bölümde belirt; FAIL sayma.
+
+**Test sahipliği:** Tam test ve E2E koşuları yalnızca senin sorumluluğundadır.
+`dev` ajanı yalnızca derleme yapar; test koşmaz. Kullanıcı `tester start`
+tetiklemediyse bu adımlar çalıştırılmaz.
 
 ## Rapor formatı
 

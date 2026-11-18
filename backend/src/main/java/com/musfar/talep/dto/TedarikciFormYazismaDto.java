@@ -1,5 +1,6 @@
 package com.musfar.talep.dto;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -10,7 +11,12 @@ public record TedarikciFormYazismaDto(
         boolean formGonderildiMi,
         LocalDateTime formGonderimTarihi,
         String formHataMesaji,
+        boolean simulasyon,
         LocalDateTime teklifIstemeTarihi,
+        BigDecimal teklifFiyati,
+        String teslimSuresi,
+        String teklifNotu,
+        LocalDateTime teklifKayitTarihi,
         List<TalepTedarikciFormuDto> formlar
 ) {
 }

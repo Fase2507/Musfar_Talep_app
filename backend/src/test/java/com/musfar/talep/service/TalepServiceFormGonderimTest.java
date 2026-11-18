@@ -1,5 +1,7 @@
 package com.musfar.talep.service;
 
+import com.musfar.talep.audit.TalepOlayi;
+import com.musfar.talep.audit.TalepOlayTuru;
 import com.musfar.talep.common.ApiException;
 import com.musfar.talep.domain.AmirFormDurumu;
 import com.musfar.talep.domain.Durum;
@@ -148,6 +150,36 @@ class TalepServiceFormGonderimTest {
         assertNotNull(iliski1.getFormGonderimTarihi());
         assertNull(iliski1.getFormHataMesaji());
         assertTrue(iliski2.isFormGonderildiMi());
+
+        ArgumentCaptor<TalepOlayi> olayYakala = ArgumentCaptor.forClass(TalepOlayi.class);
+        verify(olayYayinlayici, times(2)).publishEvent(olayYakala.capture());
+        List<TalepOlayi> olaylar = olayYakala.getAllValues();
+        assertEquals(TalepOlayTuru.TEDARIKCI_FORMU_GONDERILDI, olaylar.get(0).tur());
+        assertEquals("OK:10", olaylar.get(0).ayrinti());
+        assertEquals(TalepOlayTuru.TEDARIKCI_FORMU_GONDERILDI, olaylar.get(1).tur());
+        assertEquals("OK:11", olaylar.get(1).ayrinti());
+    }
+
+    @Test
+    void mailKapaliykenGonderimSimulasyonOlarakIsaretlenir() {
+        MailGonderici kapaliMail = new MailGonderici(mailSender, mesajlar, "form@musfar.local", false);
+        TalepService servisKapali = new TalepService(talepler, kimlikServisi, dosyaDeposu, olayYayinlayici,
+                mesajlar, tedarikciler, talepTedarikciler, formKayitlari, kapaliMail, new TedarikciFormuPdfServisi());
+        when(kimlikServisi.bul(6L)).thenReturn(satinAlma);
+        when(talepler.findByIdAndSilindiFalse(1L)).thenReturn(Optional.of(talep));
+        when(tedarikciler.findById(10L)).thenReturn(Optional.of(tedarikci1));
+        when(talepTedarikciler.findByTalepIdAndTedarikciId(1L, 10L)).thenReturn(Optional.of(iliski1));
+
+        List<TedarikciFormGonderimDto> sonuclar = servisKapali.satinalmaFormuGonder(1L, 6L, List.of(10L));
+
+        assertTrue(sonuclar.get(0).gonderildiMi());
+        assertTrue(sonuclar.get(0).simulasyon());
+        assertNotNull(sonuclar.get(0).gonderimTarihi());
+        assertNull(sonuclar.get(0).hataMesaji());
+        assertTrue(iliski1.isFormGonderildiMi());
+        assertNotNull(iliski1.getFormGonderimTarihi());
+        assertNull(iliski1.getFormHataMesaji());
+        verify(mailSender, never()).send(any(MimeMessage.class));
     }
 
     @Test
@@ -167,6 +199,11 @@ class TalepServiceFormGonderimTest {
         assertFalse(iliski1.isFormGonderildiMi());
         assertNull(iliski1.getFormGonderimTarihi());
         assertNotNull(iliski1.getFormHataMesaji());
+
+        ArgumentCaptor<TalepOlayi> olayYakala = ArgumentCaptor.forClass(TalepOlayi.class);
+        verify(olayYayinlayici).publishEvent(olayYakala.capture());
+        assertEquals(TalepOlayTuru.TEDARIKCI_FORMU_GONDERILDI, olayYakala.getValue().tur());
+        assertEquals("HATA:10", olayYakala.getValue().ayrinti());
     }
 
     @Test
@@ -221,6 +258,11 @@ class TalepServiceFormGonderimTest {
         assertEquals(AmirFormDurumu.BEKLIYOR, form.getAmirDurumu());
         assertEquals("Amire sunulur", form.getSatinAlmaNotu());
         assertNotNull(form.getYuklenmeTarihi());
+
+        ArgumentCaptor<TalepOlayi> olayYakala = ArgumentCaptor.forClass(TalepOlayi.class);
+        verify(olayYayinlayici).publishEvent(olayYakala.capture());
+        assertEquals(TalepOlayTuru.TEDARIKCI_FORMU_YUKLENDI, olayYakala.getValue().tur());
+        assertEquals("10:teklif-formu.pdf", olayYakala.getValue().ayrinti());
     }
 
     @Test
@@ -243,6 +285,11 @@ class TalepServiceFormGonderimTest {
         assertNotNull(form.getAmirKararTarihi());
         assertEquals(5L, form.getAmirKararVerenId());
         assertEquals("Murat Demir", form.getAmirKararVerenAd());
+
+        ArgumentCaptor<TalepOlayi> olayYakala = ArgumentCaptor.forClass(TalepOlayi.class);
+        verify(olayYayinlayici).publishEvent(olayYakala.capture());
+        assertEquals(TalepOlayTuru.TEDARIKCI_FORMU_AMIR_KARARI, olayYakala.getValue().tur());
+        assertEquals("ONAY:200:Uygun", olayYakala.getValue().ayrinti());
     }
 
     @Test

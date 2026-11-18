@@ -8,6 +8,7 @@ public record TedarikciFormGonderimDto(
         String ePosta,
         boolean gonderildiMi,
         LocalDateTime gonderimTarihi,
-        String hataMesaji
+        String hataMesaji,
+        boolean simulasyon
 ) {
 }

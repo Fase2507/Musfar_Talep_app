@@ -118,6 +118,12 @@ public class Talep {
     @Column(name = "onay2_tarihi")
     private LocalDateTime onay2Tarihi;
 
+    @Column(name = "onay2_ad", length = 100)
+    private String onay2Ad;
+
+    @Column(name = "onay2_notu", length = 500)
+    private String onay2Notu;
+
     @Column(name = "sira")
     private Integer sira;
 
@@ -428,6 +434,22 @@ public class Talep {
 
     public void setOnay2Tarihi(LocalDateTime onay2Tarihi) {
         this.onay2Tarihi = onay2Tarihi;
+    }
+
+    public String getOnay2Ad() {
+        return onay2Ad;
+    }
+
+    public void setOnay2Ad(String onay2Ad) {
+        this.onay2Ad = onay2Ad;
+    }
+
+    public String getOnay2Notu() {
+        return onay2Notu;
+    }
+
+    public void setOnay2Notu(String onay2Notu) {
+        this.onay2Notu = onay2Notu;
     }
 
     public Integer getSira() {

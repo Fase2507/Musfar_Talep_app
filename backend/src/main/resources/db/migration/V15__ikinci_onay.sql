@@ -1,0 +1,3 @@
+ALTER TABLE talepler
+    ADD COLUMN onay2_ad VARCHAR(100) NULL,
+    ADD COLUMN onay2_notu VARCHAR(500) NULL;

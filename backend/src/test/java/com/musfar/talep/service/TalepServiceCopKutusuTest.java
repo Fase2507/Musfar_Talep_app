@@ -20,7 +20,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.MessageSource;
-import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 
 import java.time.LocalDateTime;
@@ -31,7 +30,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -59,53 +57,48 @@ class TalepServiceCopKutusuTest {
     private TalepService servis;
 
     @Test
-    void adminTumSilinenleriSilinmeTarihineGoreGorur() {
+    void adminTumSilinenleriVeritabaniSorgusuIleGorur() {
         Kullanici admin = kullanici(8L, "Selin Koç", Rol.ADMIN, "Yönetim");
         when(kimlikServisi.bul(8L)).thenReturn(admin);
-        when(talepler.findBySilindiTrue(any(Sort.class)))
+        when(talepler.copKutusuAra(null))
                 .thenReturn(List.of(silinmisTalep(11L, "Kalem talebi", 1L), silinmisTalep(12L, "Defter talebi", 2L)));
 
         List<CopKutusuTalebi> sonuc = servis.copKutusu(8L, null);
 
         assertThat(sonuc).hasSize(2);
-        ArgumentCaptor<Sort> sira = ArgumentCaptor.forClass(Sort.class);
-        verify(talepler).findBySilindiTrue(sira.capture());
-        assertThat(sira.getValue().getOrderFor("silinmeTarihi")).isNotNull();
-        assertThat(sira.getValue().getOrderFor("silinmeTarihi").getDirection()).isEqualTo(Sort.Direction.DESC);
-        assertThat(sira.getValue().getOrderFor("id")).isNotNull();
-        assertThat(sira.getValue().getOrderFor("id").getDirection()).isEqualTo(Sort.Direction.DESC);
+        verify(talepler).copKutusuAra(null);
+        verify(talepler, never()).copKutusuAraTalepEden(any(), any());
     }
 
     @Test
-    void calisanYalnizKendiSilinenleriniGorur() {
+    void calisanYalnizKendiSilinenleriniVeritabaniSorgusuIleGorur() {
         Kullanici calisan = kullanici(1L, "Elif Yılmaz", Rol.CALISAN, "İdari İşler");
         when(kimlikServisi.bul(1L)).thenReturn(calisan);
-        when(talepler.findBySilindiTrueAndTalepEdenId(eq(1L), any(Sort.class)))
+        when(talepler.copKutusuAraTalepEden(1L, null))
                 .thenReturn(List.of(silinmisTalep(11L, "Kalem talebi", 1L)));
 
         List<CopKutusuTalebi> sonuc = servis.copKutusu(1L, null);
 
         assertThat(sonuc).hasSize(1);
         assertThat(sonuc.get(0).talepEdenId()).isEqualTo(1L);
-        verify(talepler, never()).findBySilindiTrue(any(Sort.class));
+        verify(talepler).copKutusuAraTalepEden(1L, null);
+        verify(talepler, never()).copKutusuAra(any());
     }
 
     @Test
-    void aramaBaslikVeAciklamadaBuyukKucukHarfDuyarsizCalisir() {
+    void aramaMetniKirpilarakVeritabaninaIletilir() {
         Kullanici admin = kullanici(8L, "Selin Koç", Rol.ADMIN, "Yönetim");
         Talep eslesen = silinmisTalep(11L, "Kırtasiye kalem", 1L);
         eslesen.setAciklama("Mavi KALEM ihtiyacı");
         Talep aciklamada = silinmisTalep(12L, "Fotokopi kağıdı", 1L);
         aciklamada.setAciklama("Kalem de gerekiyor");
-        Talep eslesmeyen = silinmisTalep(13L, "Temizlik malzemesi", 1L);
-        eslesmeyen.setAciklama("Temizlik ürünleri ihtiyacı");
         when(kimlikServisi.bul(8L)).thenReturn(admin);
-        when(talepler.findBySilindiTrue(any(Sort.class)))
-                .thenReturn(List.of(eslesen, aciklamada, eslesmeyen));
+        when(talepler.copKutusuAra("kalem")).thenReturn(List.of(eslesen, aciklamada));
 
         List<CopKutusuTalebi> sonuc = servis.copKutusu(8L, "  kalem ");
 
         assertThat(sonuc).extracting(CopKutusuTalebi::id).containsExactly(11L, 12L);
+        verify(talepler).copKutusuAra("kalem");
     }
 
     @Test
@@ -240,13 +233,13 @@ class TalepServiceCopKutusuTest {
 
     @Test
     void normalListeSilinmisleriDislayanSorguyuKullanir() {
-        when(talepler.findBySilindiFalse(any(Sort.class)))
+        when(talepler.ara(null, null, null, null, null))
                 .thenReturn(List.of(talep(1L, Durum.YENI, 1L)));
 
         List<TalepYaniti> sonuc = servis.listele(null, null, null, null, null);
 
         assertThat(sonuc).hasSize(1);
-        verify(talepler).findBySilindiFalse(any(Sort.class));
+        verify(talepler).ara(null, null, null, null, null);
     }
 
     private Kullanici kullanici(Long id, String adSoyad, Rol rol, String birim) {

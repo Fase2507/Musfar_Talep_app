@@ -7,6 +7,7 @@ import { DurumEtiketi } from '../components/DurumEtiketi';
 import { TokyleGorsel } from '../components/TokyleGorsel';
 import { hataMetni } from '../hata';
 import {
+  aciliyetSinifi,
   DURUM_KODLARI,
   KATEGORI_KODLARI,
   tarihBicimle,
@@ -29,6 +30,9 @@ export function TalepListesi() {
   const [kapsam, setKapsam] = useState<Kapsam>(
     kullanici?.rol === 'CALISAN' || kullanici?.rol === 'BIRIM_AMIRI' ? 'varsayilan' : 'tumu',
   );
+  const [siralama, setSiralama] = useState<'yeni' | 'aciliyet' | 'tutar'>('yeni');
+  const [aciliyet, setAciliyet] = useState('');
+  const [ikinciOnay, setIkinciOnay] = useState(false);
   const [yukleniyor, setYukleniyor] = useState(true);
   const [hata, setHata] = useState<unknown>(null);
 
@@ -61,9 +65,24 @@ export function TalepListesi() {
         );
         const birlesik = new Map<number, Talep>();
         gruplar.flat().forEach((talep) => birlesik.set(talep.id, talep));
-        const sonuc = [...birlesik.values()].sort((a, b) =>
-          b.createdAt.localeCompare(a.createdAt),
-        );
+         let sonuc = [...birlesik.values()];
+         if (aciliyet) {
+           sonuc = sonuc.filter((t) => t.aciliyet === aciliyet);
+         }
+         if (ikinciOnay) {
+           sonuc = sonuc.filter((t) => (t.tutarTahmini ?? 0) >= 5000);
+         }
+         sonuc = sonuc.sort((a, b) => {
+           if (siralama === 'aciliyet') {
+             const siralamaAciliyet = (t: Talep) =>
+               t.aciliyet === 'YUKSEK' ? 3 : t.aciliyet === 'ORTA' ? 2 : 1;
+             return siralamaAciliyet(b) - siralamaAciliyet(a);
+           }
+           if (siralama === 'tutar') {
+             return (b.tutarTahmini ?? 0) - (a.tutarTahmini ?? 0);
+           }
+           return b.createdAt.localeCompare(a.createdAt);
+         });
         if (!iptal) {
           setTalepler(sonuc);
         }
@@ -82,7 +101,7 @@ export function TalepListesi() {
       iptal = true;
       clearTimeout(zamanlayici);
     };
-  }, [durum, kategori, arama, kapsam, kullanici]);
+  }, [durum, kategori, arama, kapsam, kullanici, siralama, aciliyet, ikinciOnay]);
 
   const varsayilanKapsamEtiketi =
     kullanici?.rol === 'CALISAN' ? t('liste.kendiTaleplerim') : t('liste.birimim');
@@ -131,6 +150,35 @@ export function TalepListesi() {
             </option>
           ))}
         </select>
+        <select
+          value={aciliyet}
+          onChange={(e) => setAciliyet(e.target.value)}
+          aria-label={t('liste.aciliyetAria')}
+        >
+          <option value="">{t('liste.tumAciliyetler')}</option>
+          {['DUSUK', 'ORTA', 'YUKSEK'].map((a) => (
+            <option key={a} value={a}>
+              {t(`aciliyet.${a}`)}
+            </option>
+          ))}
+        </select>
+        <select
+          value={siralama}
+          onChange={(e) => setSiralama(e.target.value as 'yeni' | 'aciliyet' | 'tutar')}
+          aria-label={t('liste.siralamaAria')}
+        >
+          <option value="yeni">{t('liste.siralamaYeni')}</option>
+          <option value="aciliyet">{t('liste.siralamaAciliyet')}</option>
+          <option value="tutar">{t('liste.siralamaTutar')}</option>
+        </select>
+        <button
+          type="button"
+          className={`dugme kucuk ${ikinciOnay ? '' : 'ikincil'}`}
+          onClick={() => setIkinciOnay((v) => !v)}
+          aria-pressed={ikinciOnay}
+        >
+          {t('liste.ikinciOnayChip')}
+        </button>
         {kapsamSecilebilir ? (
           <select
             value={kapsam}
@@ -169,11 +217,16 @@ export function TalepListesi() {
 
       <div className="talep-izgara">
         {talepler.map((talep) => (
-          <article key={talep.id} className="talep-kart">
+          <article key={talep.id} className={`talep-kart ${aciliyetSinifi(talep.aciliyet)}`}>
             <div className="kart-ust">
               <span className={`kategori-etiketi kategori-${talep.kategori.toLowerCase()}`}>
                 {t(`kategori.${talep.kategori}`, { defaultValue: talep.kategori })}
               </span>
+              {talep.aciliyet && (
+                <span className={`aciliyet-rozeti aciliyet-${talep.aciliyet.toLowerCase()}`}>
+                  {t('detay.aciliyet')}: {t(`aciliyet.${talep.aciliyet}`, { defaultValue: talep.aciliyet })}
+                </span>
+              )}
               <DurumEtiketi durum={talep.durum} />
             </div>
             <h2>

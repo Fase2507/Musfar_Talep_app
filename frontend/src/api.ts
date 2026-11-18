@@ -195,6 +195,17 @@ export function talebiOnayla(
   });
 }
 
+export function talebiIkinciOnayla(
+  id: number | string,
+  not: string,
+): Promise<Talep> {
+  return istek<Talep>(`/talepler/${id}/ikinci-onay`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ not }),
+  });
+}
+
 export function talebiReddet(
   id: number | string,
   gerekce: string,

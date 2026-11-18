@@ -30,9 +30,9 @@ Kod gerektiren her iş `docs/tasks/NN-*.md` görev dosyası + kabul kriteriyle
 
 | Ajan | Sorumluluk | Dosya |
 |------|------------|-------|
-| dev | Kod + tasarım, build çalıştırma | `.opencode/agent/dev.md` |
+| dev | Kod + tasarım, yalnızca derleme (build); test/E2E koşmaz | `.opencode/agent/dev.md` |
 | mobile_dev | Flutter mobil uygulama (kod + build) | `.opencode/agent/mobile_dev.md` |
-| tester | Kabul kriteri denetimi, PASS/FAIL + çözüm önerisi (kod değiştirmez) | `.opencode/agent/tester.md` |
+| tester | Tam test/E2E + kabul kriteri denetimi, PASS/FAIL + çözüm önerisi (kod değiştirmez) | `.opencode/agent/tester.md` |
 | ux | Persona bazlı canlı arayüz provası + feedback | `.opencode/agent/ux.md` |
 
 ## İş döngüsü
@@ -40,8 +40,13 @@ Kod gerektiren her iş `docs/tasks/NN-*.md` görev dosyası + kabul kriteriyle
 Varsayılan akış (her görevde):
 
 1. **Gilemcode** görev dosyası ve AC yazar.
-2. **dev** uygular, build çalıştırır, rapor döner.
+2. **dev** uygular, yalnızca derleme (`mvn -DskipTests package`, `npm run build`)
+   çalıştırır, rapor döner.
 3. **Gilemcode** sonucu doğrular ve kullanıcıya sunar.
+
+**Test sahipliği:** `mvn test`, Playwright E2E ve benzeri tam test koşuları dev'in
+görevi değildir. Bu testler yalnızca `tester` ajanı tarafından, kullanıcı
+`tester start` ile tetiklediğinde çalıştırılır.
 
 ## Tester ve UX — yalnız açık tetikleme ile
 

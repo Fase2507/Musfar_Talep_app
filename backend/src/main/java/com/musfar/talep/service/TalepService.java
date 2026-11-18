@@ -108,17 +108,9 @@ public class TalepService {
 
     @Transactional(readOnly = true)
     public List<TalepYaniti> listele(Durum durum, Kategori kategori, String arama, String birim, Long talepEdenId) {
-        String aramaNorm = (arama == null || arama.isBlank()) ? null : arama.trim().toLowerCase(Locale.ROOT);
-        String birimNorm = (birim == null || birim.isBlank()) ? null : birim.trim();
-        Sort sort = Sort.by(Sort.Direction.DESC, "createdAt");
-        return talepler.findBySilindiFalse(sort).stream()
-                .filter(t -> durum == null || t.getDurum() == durum)
-                .filter(t -> kategori == null || t.getKategori() == kategori)
-                .filter(t -> birimNorm == null || birimNorm.equals(t.getBirim()))
-                .filter(t -> talepEdenId == null || talepEdenId.equals(t.getTalepEdenId()))
-                .filter(t -> aramaNorm == null
-                        || (t.getBaslik() != null && t.getBaslik().toLowerCase(Locale.ROOT).contains(aramaNorm))
-                        || (t.getAciklama() != null && t.getAciklama().toLowerCase(Locale.ROOT).contains(aramaNorm)))
+        String aramaDegeri = (arama == null || arama.isBlank()) ? null : arama.trim();
+        String birimDegeri = (birim == null || birim.isBlank()) ? null : birim.trim();
+        return talepler.ara(durum, kategori, aramaDegeri, birimDegeri, talepEdenId).stream()
                 .map(t -> yanit(t, false))
                 .toList();
     }
@@ -131,15 +123,11 @@ public class TalepService {
     @Transactional(readOnly = true)
     public List<CopKutusuTalebi> copKutusu(Long kullaniciId, String arama) {
         Kullanici k = kimlikServisi.bul(kullaniciId);
-        String aramaNorm = (arama == null || arama.isBlank()) ? null : arama.trim().toLowerCase(Locale.ROOT);
-        Sort sort = Sort.by(Sort.Direction.DESC, "silinmeTarihi").and(Sort.by(Sort.Direction.DESC, "id"));
+        String aramaDegeri = (arama == null || arama.isBlank()) ? null : arama.trim();
         List<Talep> liste = (k.getRol() == Rol.ADMIN)
-                ? talepler.findBySilindiTrue(sort)
-                : talepler.findBySilindiTrueAndTalepEdenId(k.getId(), sort);
+                ? talepler.copKutusuAra(aramaDegeri)
+                : talepler.copKutusuAraTalepEden(k.getId(), aramaDegeri);
         return liste.stream()
-                .filter(t -> aramaNorm == null
-                        || (t.getBaslik() != null && t.getBaslik().toLowerCase(Locale.ROOT).contains(aramaNorm))
-                        || (t.getAciklama() != null && t.getAciklama().toLowerCase(Locale.ROOT).contains(aramaNorm)))
                 .map(this::copYaniti)
                 .toList();
     }
@@ -181,7 +169,45 @@ public class TalepService {
             throw new ApiException(HttpStatus.CONFLICT, "talep.durumUygunDegil");
         }
         talep.setOnay2Id(kullanici.getId());
+        talep.setOnay2Ad(kullanici.getAdSoyad());
         talep.setOnay2Tarihi(LocalDateTime.now());
+    }
+
+    @Transactional
+    public TalepYaniti ikinciOnayVer(Long id, Long kullaniciId, String not) {
+        Kullanici kullanici = kimlikServisi.bul(kullaniciId);
+        if (kullanici.getRol() != Rol.ADMIN) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "talep.yetkisiz");
+        }
+        Talep talep = bul(id);
+        if (talep.getDurum() != Durum.ONAYLANDI || talep.isSatinAlindiMi()) {
+            throw new ApiException(HttpStatus.CONFLICT, "talep.ikinciOnayDurum");
+        }
+        BigDecimal tutar = talep.getTutarTahmini() == null ? BigDecimal.ZERO : talep.getTutarTahmini();
+        if (tutar.compareTo(SATIN_ALMA_ESIGI) < 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "talep.ikinciOnayGerekliDegil");
+        }
+        if (talep.getOnay2Id() != null) {
+            throw new ApiException(HttpStatus.CONFLICT, "talep.ikinciOnayZatenVar");
+        }
+        String temizNot = (not == null) ? null : not.trim();
+        if (temizNot != null && temizNot.length() > 500) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "talep.notUzun");
+        }
+        if (temizNot != null && temizNot.isEmpty()) {
+            temizNot = null;
+        }
+        talep.setOnay2Id(kullanici.getId());
+        talep.setOnay2Ad(kullanici.getAdSoyad());
+        talep.setOnay2Tarihi(LocalDateTime.now());
+        talep.setOnay2Notu(temizNot);
+        Talep kaydedilen = talepler.saveAndFlush(talep);
+        String ayrinti = kullanici.getAdSoyad();
+        if (temizNot != null) {
+            ayrinti = ayrinti + " - " + temizNot;
+        }
+        olayYayinlayici.publishEvent(TalepOlayi.olustur(TalepOlayTuru.TALEP_IKINCI_ONAYLANDI, kaydedilen, kullanici, ayrinti));
+        return yanit(kaydedilen, false);
     }
 
     @Transactional
@@ -294,20 +320,57 @@ public class TalepService {
         Kullanici kullanici = kimlikServisi.bul(kullaniciId);
         pazarArastirmaYetkisi(kullanici);
         Talep talep = bul(id);
-        if (talep.getSatinAlmaFormuDurumu() != SatinAlmaFormuDurumu.TEKLIF_GONDERILDI) {
+        if (talep.getSatinAlmaFormuDurumu() != SatinAlmaFormuDurumu.TEKLIF_GONDERILDI
+                && talep.getSatinAlmaFormuDurumu() != SatinAlmaFormuDurumu.TEKLIF_ALINDI) {
             throw new ApiException(HttpStatus.CONFLICT, "talep.teklifDurum");
         }
-        BigDecimal fiyat = istek == null ? null : istek.fiyat();
+        Long tedarikciId = istek == null ? null : istek.tedarikciId();
+        if (tedarikciId == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "talep.tedarikciZorunlu");
+        }
+        BigDecimal fiyat = istek.fiyat();
         if (fiyat == null || fiyat.signum() <= 0) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "talep.teklifFiyatGecersiz");
         }
-        talep.setTeklifFiyati(fiyat);
-        talep.setTeklifTeslimSuresi(istek.teslimSuresi() == null ? null : istek.teslimSuresi().trim());
-        talep.setTeklifNotu(istek.not() == null ? null : istek.not().trim());
+        String teslimSuresi = temizMetin(istek.teslimSuresi(), 100);
+        String teklifNotu = temizMetin(istek.not(), 1000);
+        TalepTedarikci iliski = iliskiBul(talep.getId(), tedarikciId);
+        iliski.setTeklifFiyati(fiyat);
+        iliski.setTeslimSuresi(teslimSuresi);
+        iliski.setTeklifNotu(teklifNotu);
+        iliski.setTeklifKayitTarihi(LocalDateTime.now());
+        talepTedarikciler.saveAndFlush(iliski);
+        enUygunTeklifiTalebeYansit(talep);
         talep.setSatinAlmaFormuDurumu(SatinAlmaFormuDurumu.TEKLIF_ALINDI);
         Talep kaydedilen = talepler.saveAndFlush(talep);
-        olayYayinlayici.publishEvent(TalepOlayi.olustur(TalepOlayTuru.TEKLIF_ALINDI, kaydedilen, kullanici, fiyat.toString()));
+        olayYayinlayici.publishEvent(TalepOlayi.olustur(TalepOlayTuru.TEKLIF_ALINDI, kaydedilen, kullanici,
+                tedarikciId + ":" + fiyat));
         return yanit(kaydedilen, false);
+    }
+
+    private void enUygunTeklifiTalebeYansit(Talep talep) {
+        TalepTedarikci enUygun = talepTedarikciler.findByTalepIdOrderByTeklifIstemeTarihiDesc(talep.getId())
+                .stream()
+                .filter(iliski -> iliski.getTeklifFiyati() != null)
+                .min(Comparator.comparing(TalepTedarikci::getTeklifFiyati))
+                .orElse(null);
+        talep.setTeklifFiyati(enUygun == null ? null : enUygun.getTeklifFiyati());
+        talep.setTeklifTeslimSuresi(enUygun == null ? null : enUygun.getTeslimSuresi());
+        talep.setTeklifNotu(enUygun == null ? null : enUygun.getTeklifNotu());
+    }
+
+    private String temizMetin(String deger, int max) {
+        if (deger == null) {
+            return null;
+        }
+        String temiz = deger.trim();
+        if (temiz.isEmpty()) {
+            return null;
+        }
+        if (temiz.length() > max) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "talep.notUzun");
+        }
+        return temiz;
     }
 
     @Transactional
@@ -387,7 +450,11 @@ public class TalepService {
         TalepTedarikci iliski = talepTedarikciler.findByTalepIdAndTedarikciId(talep.getId(), tedarikciId)
                 .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "talep.tedarikciTalebeBagliDegil"));
         String hata = null;
-        if (tedarikci.getEPosta() == null || tedarikci.getEPosta().isBlank()) {
+        if (!mailGonderici.isEnabled()) {
+            iliski.setFormGonderildiMi(true);
+            iliski.setFormGonderimTarihi(LocalDateTime.now());
+            iliski.setFormHataMesaji(null);
+        } else if (tedarikci.getEPosta() == null || tedarikci.getEPosta().isBlank()) {
             hata = mesaj("tedarikci.ePostaYok");
         } else {
             try {
@@ -417,7 +484,8 @@ public class TalepService {
                 tedarikci.getEPosta(),
                 kaydedilen.isFormGonderildiMi(),
                 kaydedilen.getFormGonderimTarihi(),
-                kaydedilen.getFormHataMesaji()
+                kaydedilen.getFormHataMesaji(),
+                !mailGonderici.isEnabled()
         );
     }
 
@@ -443,7 +511,7 @@ public class TalepService {
             talep.setSatinAlmaFormuDurumu(SatinAlmaFormuDurumu.AMIR_ONAYI_BEKLIYOR);
             talepler.saveAndFlush(talep);
         }
-        olayYayinlayici.publishEvent(TalepOlayi.olustur(TalepOlayTuru.TEDARIKCI_FORMU_YUKLENDI, talep, kullanici, tedarikciId.toString()));
+        olayYayinlayici.publishEvent(TalepOlayi.olustur(TalepOlayTuru.TEDARIKCI_FORMU_YUKLENDI, talep, kullanici, tedarikciId + ":" + kayitli.orijinalAd()));
         Tedarikci tedarikci = tedarikciler.findById(tedarikciId).orElse(null);
         return formDto(kaydedilen, talep.getId(), tedarikci == null ? "-" : tedarikci.getAd());
     }
@@ -482,7 +550,7 @@ public class TalepService {
         form.setAmirKararVerenAd(kullanici.getAdSoyad());
         TalepTedarikciFormu kaydedilen = tedarikciFormlari.saveAndFlush(form);
         olayYayinlayici.publishEvent(TalepOlayi.olustur(TalepOlayTuru.TEDARIKCI_FORMU_AMIR_KARARI, talep, kullanici,
-                (istek.onay() ? "ONAY" : "RED") + ":" + kayitId));
+                (istek.onay() ? "ONAY" : "RED") + ":" + kayitId + ":" + (temizNot == null ? "" : temizNot)));
         Tedarikci tedarikci = tedarikciler.findById(iliski.getTedarikciId()).orElse(null);
         return formDto(kaydedilen, talep.getId(), tedarikci == null ? "-" : tedarikci.getAd());
     }
@@ -510,7 +578,12 @@ public class TalepService {
                     iliski.isFormGonderildiMi(),
                     iliski.getFormGonderimTarihi(),
                     iliski.getFormHataMesaji(),
+                    !mailGonderici.isEnabled(),
                     iliski.getTeklifIstemeTarihi(),
+                    iliski.getTeklifFiyati(),
+                    iliski.getTeslimSuresi(),
+                    iliski.getTeklifNotu(),
+                    iliski.getTeklifKayitTarihi(),
                     formDtoListe
             ));
         }
@@ -580,37 +653,27 @@ public class TalepService {
 
     @Transactional(readOnly = true)
     public List<TalepYaniti> kuyrukListele(String durum, String birim, String arama) {
-        String aramaNorm = (arama == null || arama.isBlank()) ? null : arama.trim().toLowerCase(Locale.ROOT);
-        String birimNorm = (birim == null || birim.isBlank()) ? null : birim.trim();
-        Sort sort = Sort.by(Sort.Direction.DESC, "createdAt");
-        return talepler.findBySilindiFalse(sort).stream()
-                .filter(t -> kuyrukDurumuIcerir(t, durum))
-                .filter(t -> birimNorm == null || birimNorm.equals(t.getBirim()))
-                .filter(t -> aramaNorm == null
-                        || (t.getBaslik() != null && t.getBaslik().toLowerCase(Locale.ROOT).contains(aramaNorm))
-                        || (t.getAciklama() != null && t.getAciklama().toLowerCase(Locale.ROOT).contains(aramaNorm))
-                        || (t.getBirim() != null && t.getBirim().toLowerCase(Locale.ROOT).contains(aramaNorm)))
+        String aramaDegeri = (arama == null || arama.isBlank()) ? null : arama.trim();
+        String birimDegeri = (birim == null || birim.isBlank()) ? null : birim.trim();
+        List<Durum> durumlar = kuyrukDurumlari(durum);
+        if (durumlar.isEmpty()) {
+            return List.of();
+        }
+        return talepler.kuyrukAra(durumlar, Durum.ONAYLANDI, birimDegeri, aramaDegeri).stream()
                 .sorted(Comparator.comparingInt(t -> t.getSira() == null ? Integer.MAX_VALUE : t.getSira()))
                 .map(t -> yanit(t, false))
                 .toList();
     }
 
-    private boolean kuyrukDurumuIcerir(Talep talep, String durum) {
-        boolean bekleyen = talep.getDurum() == Durum.ONAYLANDI && !talep.isSatinAlindiMi();
-        boolean satinAlinan = talep.getDurum() == Durum.SATIN_ALINDI;
-        boolean teslimEdilen = talep.getDurum() == Durum.TESLIM_EDILDI;
-        if (!bekleyen && !satinAlinan && !teslimEdilen) {
-            return false;
-        }
+    private List<Durum> kuyrukDurumlari(String durum) {
         if (durum == null || durum.isBlank()) {
-            return true;
+            return List.of(Durum.ONAYLANDI, Durum.SATIN_ALINDI, Durum.TESLIM_EDILDI);
         }
-        String d = durum.trim();
-        return switch (d) {
-            case "BEKLIYOR" -> bekleyen;
-            case "SATIN_ALINDI" -> satinAlinan;
-            case "TESLIM_EDILDI" -> teslimEdilen;
-            default -> false;
+        return switch (durum.trim()) {
+            case "BEKLIYOR" -> List.of(Durum.ONAYLANDI);
+            case "SATIN_ALINDI" -> List.of(Durum.SATIN_ALINDI);
+            case "TESLIM_EDILDI" -> List.of(Durum.TESLIM_EDILDI);
+            default -> List.of();
         };
     }
 
@@ -619,31 +682,44 @@ public class TalepService {
         if (siralar == null || siralar.isEmpty()) {
             return;
         }
-        for (Map.Entry<Long, Integer> e : siralar.entrySet()) {
-            Talep talep = bul(e.getKey());
-            talep.setSira(e.getValue());
-            talepler.save(talep);
+        List<Long> idler = siralar.keySet().stream().sorted().toList();
+        List<Talep> kilitliTalepler = talepler.kilitleVeGetir(idler);
+        if (kilitliTalepler.size() != idler.size()) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "talep.bulunamadi");
+        }
+        for (Talep talep : kilitliTalepler) {
+            talep.setSira(siralar.get(talep.getId()));
         }
         talepler.flush();
     }
 
     @Transactional(readOnly = true)
     public SatinAlmaOzet satinAlmaOzet() {
-        Sort sort = Sort.by(
-                Sort.Order.asc("sira").nullsLast(),
-                Sort.Order.desc("createdAt")
-        );
-        List<Talep> kuyruk = talepler.findBySilindiFalse(sort).stream()
-                .filter(t -> (t.getDurum() == Durum.ONAYLANDI && !t.isSatinAlindiMi())
-                        || t.getDurum() == Durum.SATIN_ALINDI
-                        || t.getDurum() == Durum.TESLIM_EDILDI)
-                .toList();
-        BigDecimal toplam = kuyruk.stream()
-                .map(t -> t.getTutarTahmini() == null ? BigDecimal.ZERO : t.getTutarTahmini())
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        long bekleyen = kuyruk.stream().filter(t -> t.getDurum() == Durum.ONAYLANDI && !t.isSatinAlindiMi()).count();
-        long satinAlinan = kuyruk.stream().filter(t -> t.getDurum() == Durum.SATIN_ALINDI).count();
-        long teslimEdilen = kuyruk.stream().filter(t -> t.getDurum() == Durum.TESLIM_EDILDI).count();
+        BigDecimal toplam = BigDecimal.ZERO;
+        long bekleyen = 0;
+        long satinAlinan = 0;
+        long teslimEdilen = 0;
+        List<Object[]> gruplar = talepler.satinAlmaOzetGruplari(
+                List.of(Durum.ONAYLANDI, Durum.SATIN_ALINDI, Durum.TESLIM_EDILDI));
+        for (Object[] grup : gruplar) {
+            Durum durum = (Durum) grup[0];
+            boolean satinAlindiMi = Boolean.TRUE.equals(grup[1]);
+            long adet = ((Number) grup[2]).longValue();
+            BigDecimal tutar = (BigDecimal) grup[3];
+            boolean kuyrukta = (durum == Durum.ONAYLANDI && !satinAlindiMi)
+                    || durum == Durum.SATIN_ALINDI
+                    || durum == Durum.TESLIM_EDILDI;
+            if (kuyrukta) {
+                toplam = toplam.add(tutar == null ? BigDecimal.ZERO : tutar);
+            }
+            if (durum == Durum.ONAYLANDI && !satinAlindiMi) {
+                bekleyen += adet;
+            } else if (durum == Durum.SATIN_ALINDI) {
+                satinAlinan += adet;
+            } else if (durum == Durum.TESLIM_EDILDI) {
+                teslimEdilen += adet;
+            }
+        }
         return new SatinAlmaOzet(toplam, bekleyen, satinAlinan, teslimEdilen);
     }
 
@@ -1173,6 +1249,8 @@ public class TalepService {
                 talep.getTeslimEdenAd(),
                 talep.getOnay2Id(),
                 talep.getOnay2Tarihi(),
+                talep.getOnay2Ad(),
+                talep.getOnay2Notu(),
                 talep.getMiktar(),
                 talep.getAciliyet() == null ? null : talep.getAciliyet().name(),
                 talep.getTedarikciButce(),
@@ -1186,7 +1264,8 @@ public class TalepService {
                 talep.getTeklifNotu(),
                 talep.getSatinAlmaFormuDokumu(),
                 talep.getAmirOnayTarihi(),
-                talep.getAmirOnayNotu()
+                talep.getAmirOnayNotu(),
+                tedarikciFormlari == null ? 0 : (int) tedarikciFormlari.countByTalepIdAndAmirDurumu(talep.getId(), AmirFormDurumu.BEKLIYOR)
         );
     }
 

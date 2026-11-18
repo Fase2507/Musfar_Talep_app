@@ -34,6 +34,8 @@ public record TalepYaniti(
         String teslimEdenAd,
         Long onay2Id,
         LocalDateTime onay2Tarihi,
+        String onay2Ad,
+        String onay2Notu,
         Integer miktar,
         String aciliyet,
         String tedarikciButce,
@@ -47,6 +49,7 @@ public record TalepYaniti(
         String teklifNotu,
         String satinAlmaFormuDokumu,
         LocalDateTime amirOnayTarihi,
-        String amirOnayNotu
+        String amirOnayNotu,
+        Integer bekleyenFormSayisi
 ) {
 }

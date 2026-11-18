@@ -3,13 +3,20 @@
     <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
     <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
 
-    <appender name="TALEP_DOSYASI" class="ch.qos.logback.core.FileAppender">
+    <appender name="TALEP_DOSYASI" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>${TALEP_LOG_DIR:-logs}/talep.log</file>
         <append>true</append>
         <encoder>
             <charset>UTF-8</charset>
             <pattern>%msg%n</pattern>
         </encoder>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${TALEP_LOG_DIR:-logs}/talep-%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+            <maxFileSize>50MB</maxFileSize>
+            <maxHistory>90</maxHistory>
+            <totalSizeCap>3GB</totalSizeCap>
+            <cleanHistoryOnStart>true</cleanHistoryOnStart>
+        </rollingPolicy>
     </appender>
 
     <logger name="MUSFAR_AUDIT" level="INFO" additivity="false">

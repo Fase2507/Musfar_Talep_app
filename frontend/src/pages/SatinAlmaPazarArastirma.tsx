@@ -18,7 +18,35 @@ import { TedarikciFormGonderimModal } from '../components/TedarikciFormGonderimM
 import { hataMetni } from '../hata';
 import { tarihBicimle, tutarBicimle } from '../types';
 import { SATIN_ALMA_FORMU_DURUM_KODLARI } from '../types';
-import type { Talep, TedarikciFormYazisma } from '../types';
+import type { Talep, TedarikciFormYazisma, TedarikciSecim } from '../types';
+
+interface TeklifFormu {
+  fiyat: string;
+  teslimSuresi: string;
+  not: string;
+}
+
+const BOS_TEKLIF: TeklifFormu = { fiyat: '', teslimSuresi: '', not: '' };
+
+function teklifFormlariOlustur(secimler: TedarikciSecim[]): Record<number, TeklifFormu> {
+  return Object.fromEntries(
+    secimler.map((secim) => [
+      secim.id,
+      {
+        fiyat: secim.teklifFiyati != null ? String(secim.teklifFiyati) : '',
+        teslimSuresi: secim.teslimSuresi ?? '',
+        not: secim.teklifNotu ?? '',
+      },
+    ]),
+  );
+}
+
+function enDusukTeklif(secimler: TedarikciSecim[]): number | null {
+  const fiyatlar = secimler
+    .map((secim) => secim.teklifFiyati)
+    .filter((fiyat): fiyat is number => fiyat != null);
+  return fiyatlar.length > 0 ? Math.min(...fiyatlar) : null;
+}
 
 export function SatinAlmaPazarArastirma() {
   const { t, i18n } = useTranslation();
@@ -47,10 +75,10 @@ export function SatinAlmaPazarArastirma() {
   const [tedarikciYuklenen, setTedarikciYuklenen] = useState<Set<number>>(new Set());
   const [formGonderimTalep, setFormGonderimTalep] = useState<Talep | null>(null);
 
-  const [teklifDialog, setTeklifDialog] = useState<number | null>(null);
-  const [teklifFiyat, setTeklifFiyat] = useState('');
-  const [teklifSuresi, setTeklifSuresi] = useState('');
-  const [teklifNot, setTeklifNot] = useState('');
+  const [teklifTalep, setTeklifTalep] = useState<Talep | null>(null);
+  const [teklifTedarikcileri, setTeklifTedarikcileri] = useState<TedarikciSecim[]>([]);
+  const [teklifFormlari, setTeklifFormlari] = useState<Record<number, TeklifFormu>>({});
+  const [teklifKaydedilen, setTeklifKaydedilen] = useState<number | null>(null);
 
   const yukle = useCallback(async () => {
     if (!yetkili && !birimAmiri) {
@@ -115,6 +143,17 @@ export function SatinAlmaPazarArastirma() {
     return t(`satinAlmaFormuDurumu.${d}`, { defaultValue: d });
   };
 
+  const formButonEtiketi = (talep: Talep): string => {
+    const d = talep.satinAlmaFormuDurumu;
+    if (!d || d === 'BEKLIYOR' || d === 'TEKLIF_GONDERILDI' || d === 'TEKLIF_ALINDI') {
+      if (d === 'TEKLIF_GONDERILDI' || d === 'TEKLIF_ALINDI') {
+        return t('satinAlmaPazarArastirma.yazismalarFormYukle');
+      }
+      return t('satinAlmaPazarArastirma.formuEpostaGonder');
+    }
+    return t('satinAlmaPazarArastirma.yazismalarFormDetayi');
+  };
+
   const baslatPazarArastirmasi = (talep: Talep) => {
     setSecimTalepId(talep.id);
     setHata(null);
@@ -141,35 +180,59 @@ export function SatinAlmaPazarArastirma() {
     }
   };
 
-  const kaydetTeklif = (talep: Talep) => {
-    setTeklifDialog(talep.id);
-    setTeklifFiyat(talep.teklifFiyati != null ? String(talep.teklifFiyati) : '');
-    setTeklifSuresi(talep.teklifTeslimSuresi ?? '');
-    setTeklifNot(talep.teklifNotu ?? '');
+  const kaydetTeklif = async (talep: Talep) => {
+    setTeklifTalep(talep);
+    setTeklifTedarikcileri([]);
+    setTeklifFormlari({});
+    setIslemde(talep.id);
+    setHata(null);
+    try {
+      const secimler = await talepTedarikcileri(talep.id);
+      setTeklifTedarikcileri(secimler);
+      setTeklifFormlari(teklifFormlariOlustur(secimler));
+    } catch (e) {
+      setTeklifTalep(null);
+      setHata(e);
+    } finally {
+      setIslemde(null);
+    }
   };
 
-  const teklifKaydetIslem = async () => {
-    const fiyat = Number(teklifFiyat);
+  const teklifAlaniGuncelle = (tedarikciId: number, alan: keyof TeklifFormu, deger: string) => {
+    setTeklifFormlari((mevcut) => ({
+      ...mevcut,
+      [tedarikciId]: { ...(mevcut[tedarikciId] ?? BOS_TEKLIF), [alan]: deger },
+    }));
+  };
+
+  const teklifKaydetIslem = async (tedarikciId: number) => {
+    if (!teklifTalep) {
+      return;
+    }
+    const form = teklifFormlari[tedarikciId] ?? BOS_TEKLIF;
+    const fiyat = Number(form.fiyat);
     if (!fiyat || fiyat <= 0) {
       setHata(t('satinAlmaPazarArastirma.hataFiyat'));
       return;
     }
-    setIslemde(teklifDialog);
+    setTeklifKaydedilen(tedarikciId);
     setHata(null);
     try {
-      await teklifKaydet(teklifDialog!, {
+      await teklifKaydet(teklifTalep.id, {
+        tedarikciId,
         fiyat,
-        teslimSuresi: teklifSuresi.trim(),
-        not: teklifNot.trim(),
+        teslimSuresi: form.teslimSuresi.trim(),
+        not: form.not.trim(),
       });
+      const guncel = await talepTedarikcileri(teklifTalep.id);
+      setTeklifTedarikcileri(guncel);
+      setTeklifFormlari(teklifFormlariOlustur(guncel));
       setBildirim(t('satinAlmaPazarArastirma.teklifKaydedildi'));
-      setTeklifDialog(null);
       yukle();
     } catch (e) {
-      setTeklifDialog(null);
       setHata(e);
     } finally {
-      setIslemde(null);
+      setTeklifKaydedilen(null);
     }
   };
 
@@ -217,6 +280,13 @@ export function SatinAlmaPazarArastirma() {
           : t('satinAlmaPazarArastirma.amirReddedildi'),
       );
       setOnayDialog(null);
+      setTalepler((mevcut) =>
+        mevcut.map((t) =>
+          t.id === onayDialog.talep.id
+            ? { ...t, satinAlmaFormuDurumu: onayDialog.onay ? 'ONAYLANDI' : 'REDDEDILDI' }
+            : t,
+        ),
+      );
       yukle();
     } catch (e) {
       setOnayDialog(null);
@@ -248,11 +318,15 @@ export function SatinAlmaPazarArastirma() {
       case 'baslat':
         return anaDurum === 'ONAYLANDI' && (d == null || d === 'BEKLIYOR');
       case 'teklif':
-        return d === 'TEKLIF_GONDERILDI';
+        return d === 'TEKLIF_GONDERILDI' || d === 'TEKLIF_ALINDI';
       case 'form':
         return d === 'TEKLIF_ALINDI';
       case 'mailGonder':
-        return d === 'TEKLIF_GONDERILDI' || d === 'TEKLIF_ALINDI' || d === 'REDDEDILDI';
+        return d === 'TEKLIF_GONDERILDI'
+          || d === 'TEKLIF_ALINDI'
+          || d === 'AMIR_ONAYI_BEKLIYOR'
+          || d === 'ONAYLANDI'
+          || d === 'REDDEDILDI';
       case 'amir':
         return d === 'AMIR_ONAYI_BEKLIYOR';
       case 'pdf':
@@ -277,6 +351,7 @@ export function SatinAlmaPazarArastirma() {
   }
 
   const birimAmiriUyarisi = birimAmiri && !yetkili;
+  const teklifDusukFiyat = enDusukTeklif(teklifTedarikcileri);
 
   return (
     <div className="sayfa">
@@ -404,9 +479,9 @@ export function SatinAlmaPazarArastirma() {
                           setFormGonderimTalep(talep);
                         }}
                         disabled={yukleniyor || islemde !== null}
-                      >
-                        {t('satinAlmaPazarArastirma.formuEpostaGonder')}
-                      </button>
+                       >
+                         {formButonEtiketi(talep)}
+                       </button>
                     )}
                     {eylemGorunur(talep, 'form') && yetkili && (
                       <button
@@ -462,56 +537,105 @@ export function SatinAlmaPazarArastirma() {
         />
       )}
 
-      {teklifDialog != null && (
-        <div className="silme-dialog-arka" onClick={() => setTeklifDialog(null)}>
-          <div className="silme-dialog" onClick={(e) => e.stopPropagation()}>
+      {teklifTalep != null && (
+        <div className="silme-dialog-arka" onClick={() => setTeklifTalep(null)}>
+          <div className="silme-dialog teklif-dialog" onClick={(e) => e.stopPropagation()}>
             <h2>{t('satinAlmaPazarArastirma.teklifFormu')}</h2>
-            <div className="kullanici-diyalog">
-              <div className="form">
-                <div className="alan">
-                  <span>{t('satinAlmaPazarArastirma.fiyat')}</span>
-                  <input
-                    type="number"
-                    value={teklifFiyat}
-                    onChange={(e) => setTeklifFiyat(e.target.value)}
-                    placeholder={t('satinAlmaPazarArastirma.fiyatPlaceholder')}
-                  />
-                </div>
-                <div className="alan">
-                  <span>{t('satinAlmaPazarArastirma.teslimSuresi')}</span>
-                  <input
-                    value={teklifSuresi}
-                    onChange={(e) => setTeklifSuresi(e.target.value)}
-                    placeholder={t('satinAlmaPazarArastirma.teslimSuresiPlaceholder')}
-                  />
-                </div>
-                <div className="alan">
-                  <span>{t('satinAlmaPazarArastirma.not')}</span>
-                  <textarea
-                    value={teklifNot}
-                    onChange={(e) => setTeklifNot(e.target.value)}
-                    placeholder={t('satinAlmaPazarArastirma.notPlaceholder')}
-                  />
-                </div>
+            <p className="soluk">{teklifTalep.baslik}</p>
+            {teklifTedarikcileri.length === 0 ? (
+              <p className="soluk">{t('liste.yukleniyor')}</p>
+            ) : (
+              <div className="tablo-sarmal">
+                <table className="kuyruk-tablo karsilastirma-tablo teklif-tablo">
+                  <thead>
+                    <tr>
+                      <th>{t('formOnay.tabloTedarikci')}</th>
+                      <th>{t('formOnay.tabloTeklifFiyati')}</th>
+                      <th>{t('formOnay.tabloTeslimSuresi')}</th>
+                      <th>{t('satinAlmaPazarArastirma.not')}</th>
+                      <th>{t('formOnay.tabloFormDurumu')}</th>
+                      <th>{t('satinAlmaPazarArastirma.tabloIslem')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {teklifTedarikcileri.map((secim) => {
+                      const form = teklifFormlari[secim.id] ?? BOS_TEKLIF;
+                      const enUygun = teklifDusukFiyat != null && secim.teklifFiyati === teklifDusukFiyat;
+                      return (
+                        <tr key={secim.id}>
+                          <td>
+                            <strong>{secim.ad}</strong>
+                            <span className="soluk yazisma-eposta">
+                              {secim.ePosta ?? t('formGonderim.ePostaYok')}
+                            </span>
+                          </td>
+                          <td>
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              className="teklif-girdi"
+                              value={form.fiyat}
+                              onChange={(e) => teklifAlaniGuncelle(secim.id, 'fiyat', e.target.value)}
+                              placeholder={t('satinAlmaPazarArastirma.fiyatPlaceholder')}
+                              aria-label={`${secim.ad} ${t('satinAlmaPazarArastirma.fiyat')}`}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              className="teklif-girdi"
+                              value={form.teslimSuresi}
+                              onChange={(e) => teklifAlaniGuncelle(secim.id, 'teslimSuresi', e.target.value)}
+                              placeholder={t('satinAlmaPazarArastirma.teslimSuresiPlaceholder')}
+                              aria-label={`${secim.ad} ${t('satinAlmaPazarArastirma.teslimSuresi')}`}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              className="teklif-girdi"
+                              value={form.not}
+                              onChange={(e) => teklifAlaniGuncelle(secim.id, 'not', e.target.value)}
+                              placeholder={t('satinAlmaPazarArastirma.notPlaceholder')}
+                              aria-label={`${secim.ad} ${t('satinAlmaPazarArastirma.not')}`}
+                            />
+                          </td>
+                          <td>
+                            {enUygun ? (
+                              <span className="en-uygun-rozet">{t('formOnay.enUygunFiyat')}</span>
+                            ) : secim.teklifFiyati == null ? (
+                              <span className="soluk teklif-bekleniyor">{t('formOnay.teklifBekleniyor')}</span>
+                            ) : (
+                              <span className="soluk">{t('satinAlmaFormuDurumu.TEKLIF_ALINDI')}</span>
+                            )}
+                          </td>
+                          <td>
+                            <button
+                              type="button"
+                              className="dugme kucuk"
+                              onClick={() => teklifKaydetIslem(secim.id)}
+                              disabled={teklifKaydedilen !== null}
+                            >
+                              {teklifKaydedilen === secim.id
+                                ? t('satinAlmaPazarArastirma.isleniyor')
+                                : t('satinAlmaPazarArastirma.kaydet')}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
-              <div className="form-alt" style={{ marginTop: 12 }}>
-                <button
-                  type="button"
-                  className="dugme ikincil"
-                  onClick={() => setTeklifDialog(null)}
-                  disabled={islemde === teklifDialog}
-                >
-                  {t('detay.vazgec')}
-                </button>
-                <button
-                  type="button"
-                  className="dugme"
-                  onClick={teklifKaydetIslem}
-                  disabled={islemde === teklifDialog}
-                >
-                  {islemde === teklifDialog ? t('satinAlmaPazarArastirma.isleniyor') : t('satinAlmaPazarArastirma.kaydet')}
-                </button>
-              </div>
+            )}
+            <div className="form-alt" style={{ marginTop: 12 }}>
+              <button
+                type="button"
+                className="dugme ikincil"
+                onClick={() => setTeklifTalep(null)}
+                disabled={teklifKaydedilen !== null}
+              >
+                {t('detay.vazgec')}
+              </button>
             </div>
           </div>
         </div>

@@ -72,3 +72,46 @@ Akış: ...
 Sorunlar (öncelik: yüksek/orta/düşük): ...
 Alıntı/ekran: ...
 ```
+
+---
+
+## Güncelleme — 2026-11-17 (ekip ve protokol durumu)
+
+Bu bölüm 2026-11-17 itibarıyla güncel çalışma düzenini yansıtır; yukarıdaki
+protokol ilk tasarım olarak korunmuştur. Kuralların güncel kaynağı `AGENTS.md`.
+
+**Ekibin güncel hali:**
+
+| Ajan | Dosya | Görev | Yetki |
+|------|-------|-------|-------|
+| Gilemcode (orkestratör) | — (ana oturum) | Görev tanımı, AC, devir, durum doğrulama | Tümü — **ama kod yazmaz** (frontend/backend/mobile kaynak + konfig dokunulmaz) |
+| dev | `.opencode/agent/dev.md` | Web kodu + tasarım + build | Yazma, komut |
+| **mobile_dev** | `.opencode/agent/mobile_dev.md` | Flutter mobil (kod + build) | Yalnız `mobile/**`; M-önekli görevler |
+| tester | `.opencode/agent/tester.md` | Bağımsız AC denetimi | Salt okunur + komut |
+| ux | `.opencode/agent/ux.md` | Persona provası + feedback | `docs/feedback/` + Playwright |
+
+**Protokolde değişenler:**
+- **Tester ve UX yalnız kullanıcı tetiklemesiyle çalışır** (`tester start [N]` /
+  `ux start [N]`); her görevde otomatik koşulmaz. Tetiklenmeyen ajan eksikliği
+  "denetlenmedi/prova edilmedi" olarak `current_situation.md`'de not edilir.
+- Görev numaralandırma: web görevleri `NN-*.md` → dev; mobil görevler `M*.md`
+  → mobile_dev (M01 tamam).
+- Uçtan uca geçmiş (Görev 1–20 + M01): tam görev tablosu `current_situation.md`
+  8. bölümde; raporlar `docs/feedback/{dev,mobile_dev,tester,ux}/` altında.
+
+**Artefakt ağacının güncel hali:**
+
+```
+docs/
+├── 00-hedef-sirket.md          (bu oturumda zaman damgalı güncelleme eklendi)
+├── 01-hipotezler.md            (dito)
+├── 02-senaryo.md               (dito)
+├── 03-mvp-kapsam-ve-kabul-kriterleri.md  (dito)
+├── 04-ajan-ekibi.md            (bu dosya)
+├── 05-senaryo-satinalma-pazar-arastirma.md
+├── current_situation.md        (canlı durum kaydı — güncel gerçek)
+├── log-sozlesmesi.md
+├── mobil_review.md             (M01 kaynak metni)
+├── tasks/        NN-*.md (web) + M*.md (mobil) görev tanımları
+└── feedback/     dev/, mobile_dev/, tester/, ux/, ekranlar/
+```

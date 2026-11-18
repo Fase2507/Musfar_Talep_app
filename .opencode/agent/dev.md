@@ -32,7 +32,7 @@ Sen Musfar Talep Sistemi'nin geliştirici ajanısın. Orkestratör (Gilemcode) s
 
 ## Doğrulama
 
-Değişiklikten sonra en az:
+Değişiklikten sonra yalnızca derleme doğrulaması yap:
 
 ```powershell
 mvn -f backend -q -DskipTests package
@@ -40,6 +40,12 @@ npm --prefix frontend run build
 ```
 
 Komutlardan biri başarısızsa düzeltmeden bitirme.
+
+**Test sahipliği:** `mvn -f backend test`, Playwright E2E (`test:e2e`) ve benzeri
+tam test koşuları **senin görevin değildir**; bunları koşma ve raporunda test
+sonucu iddia etme. Tam test/E2E yalnızca `tester` ajanı tarafından, kullanıcı
+`tester start` ile tetiklediğinde koşulur. Görev dosyalarındaki "Doğrulama
+Komutları" bölümü tester içindir.
 
 ## Rapor formatı
 

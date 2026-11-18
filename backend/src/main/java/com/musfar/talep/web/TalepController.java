@@ -138,6 +138,13 @@ public class TalepController {
         return talepServisi.onayla(id, kullaniciId, istek == null ? null : istek.not());
     }
 
+    @PostMapping("/{id}/ikinci-onay")
+    public TalepYaniti ikinciOnay(@PathVariable Long id, HttpServletRequest request,
+                                  @RequestBody(required = false) OnayIstegi istek) {
+        long kullaniciId = kullaniciId(request, "talep.ikinciOnayGiris");
+        return talepServisi.ikinciOnayVer(id, kullaniciId, istek == null ? null : istek.not());
+    }
+
     @PostMapping("/{id}/reddet")
     public TalepYaniti reddet(@PathVariable Long id, HttpServletRequest request,
                               @RequestBody(required = false) RedIstegi istek) {

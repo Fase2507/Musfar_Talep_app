@@ -81,3 +81,39 @@ Demo giriş: `elif@musfar.local` / `1234` (tüm hesaplar aynı şifre).
 2. **Faz 2:** onay/red akışı, satın alma kuyruğu, bildirimler, 5.000 TL eşik
 3. **Faz 3:** raporlama, tekrarlayan talep tespiti, otomatik sipariş modu
 4. **Faz 4:** gerçek kimlik doğrulama, rol bazlı yetkilendirme, denetim kaydı
+
+---
+
+## Güncelleme — 2026-11-17 (faz yol haritası durumu)
+
+Bu bölüm, 2026-11-17 itibarıyla yol haritasındaki gerçekleşmeleri kaydeder;
+yukarıdaki Görev 1 tanımı tarihî belge olarak korunmuştur. Güncel ayrıntı:
+`docs/current_situation.md`.
+
+**Harita durumu:**
+
+| Faz | Karar | Durum (2026-11-17) |
+|-----|-------|--------------------|
+| Faz 1 (talep modülü) | — | **TAMAM** (Görev 1–8: talep, silme, loglama, i18n, hesap yönetimi) |
+| Faz 2 (onay/red, kuyruk, eşik) | bildirimler hariç | **TAMAM** (Görev 5, 9, 11, 12; 5.000 TL eşiği çalışıyor). **Bildirim altyapısı hâlâ yok** — UX bulgularında "bekleyen iş sayacı" eksikliği de bu. |
+| Faz 2b (pazar araştırması + tedarikçi) | yol haritasında yoktu, eklendi | **TAMAM** (Görev 13–20: pazar araştırması, tedarikçi yönetimi, form e-posta akışı, ortak onay sekmesi) |
+| Faz 3 (raporlama, otomatik sipariş) | — | **Yapılmadı** (özet uçları var: satin-alma/ozet; raporlama yok) |
+| Faz 4 (gerçek kimlik, rol yetki, denetim) | — | **TAMAM** (Görev 10: Bearer token + BCrypt + rol guard + audit log `MUSFAR_AUDIT`) |
+
+**Teknik kararlar tablosundaki değişenler (güncel gerçek):**
+
+| Konu | Başlangıç kararı | Güncel gerçek |
+|------|------------------|---------------|
+| Kimlik | `X-Kullanici-Id` başlığı (gerçek auth değil) | **Bearer token oturumu + BCrypt** (Görev 10) — `X-Kullanici-Id` kaldırıldı |
+| Eşik | 5.000 TL faz 2, config'te | 5.000 TL uygulandı (koddan konfigürasyona geçişi 19b önerilerinde) |
+| Durumlar | 6 talep durumu | Talep 6 + form 7 (sadeleştirme adayı) + amir form 3 |
+| Kategoriler | 6 değer | Aynı 6 değer + aciliyet (V9) |
+| Migration | Flyway (V1) | **V1–V14** uygulandı |
+| Test | JUnit ilk kurulum | Backend 107, Playwright 62, Flutter 11 |
+
+**Yeni paralel çizgi (yol haritasında yoktu):** Mobil — Flutter iskeleti (M01)
+kuruldu (`mobile/musfar_mobil`); hedef: saha çalışanları için talep açma (kamera),
+amir için mobil onay. M02+ görevleri `docs/tasks/M*.md` serisinde.
+
+**Bilinçli ertelenenler (değişmedi):** bildirimler, raporlama, otomatik sipariş,
+dosya tarama/antivirüs, çoklu dosya eki.

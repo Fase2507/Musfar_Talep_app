@@ -40,6 +40,8 @@ export interface Talep {
   teslimEdenAd: string | null;
   onay2Id: number | null;
   onay2Tarihi: string | null;
+  onay2Ad: string | null;
+  onay2Notu: string | null;
   sira: number | null;
   miktar?: number;
   aciliyet?: string;
@@ -54,6 +56,7 @@ export interface Talep {
   satinAlmaFormuDokumu?: string | null;
   amirOnayTarihi?: string | null;
   amirOnayNotu?: string | null;
+  bekleyenFormSayisi?: number | null;
 }
 
 export interface SatinAlmaOzet {
@@ -75,6 +78,7 @@ export interface CopKutusuTalebi {
   aciklama: string;
   kategori: string;
   durum: string;
+  aciliyet?: string;
   talepEdenId: number;
   talepEdenAd: string;
   birim: string;
@@ -95,6 +99,10 @@ export interface TalepFiltresi {
 }
 
 export const ACILIYET_KODLARI = ['DUSUK', 'ORTA', 'YUKSEK'] as const;
+
+export function aciliyetSinifi(aciliyet: string | null | undefined): string {
+  return aciliyet ? `oncelik-${aciliyet.toLowerCase()}` : '';
+}
 
 export const DURUM_KODLARI = [
   'YENI',
@@ -132,6 +140,10 @@ export interface TedarikciSecim {
   iletisimBilgisi: string;
   ePosta: string | null;
   teklifIstemeTarihi: string | null;
+  teklifFiyati: number | null;
+  teslimSuresi: string | null;
+  teklifNotu: string | null;
+  teklifKayitTarihi: string | null;
 }
 
 export interface PazarArastirmaIstegi {
@@ -139,6 +151,7 @@ export interface PazarArastirmaIstegi {
 }
 
 export interface TeklifIstegi {
+  tedarikciId: number;
   fiyat: number;
   teslimSuresi: string;
   not: string;
@@ -191,7 +204,12 @@ export interface TedarikciFormYazisma {
   formGonderildiMi: boolean;
   formGonderimTarihi: string | null;
   formHataMesaji: string | null;
+  simulasyon: boolean;
   teklifIstemeTarihi: string | null;
+  teklifFiyati: number | null;
+  teslimSuresi: string | null;
+  teklifNotu: string | null;
+  teklifKayitTarihi: string | null;
   formlar: TalepTedarikciFormu[];
 }
 

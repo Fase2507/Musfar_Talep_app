@@ -1,6 +1,8 @@
 ﻿import { useTranslation } from 'react-i18next';
+import { useEffect, useState } from 'react';
 import { BrowserRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { KimlikSaglayici, useKimlik } from './auth';
+import { kuyrukListele, talepleriGetir } from './api';
 import { DilSecici } from './components/DilSecici';
 import { CopKutusu } from './pages/CopKutusu';
 import { FormOnayYazismalar } from './pages/FormOnayYazismalar';
@@ -21,6 +23,43 @@ import { YeniTalep } from './pages/YeniTalep';
 function UstBar() {
   const { t } = useTranslation();
   const { kullanici, cikisYap } = useKimlik();
+  const [badge, setBadge] = useState<number>(0);
+
+  useEffect(() => {
+    if (!kullanici) {
+      return;
+    }
+    let iptal = false;
+    const yukle = async () => {
+      try {
+        if (kullanici.rol === 'BIRIM_AMIRI') {
+          const liste = await talepleriGetir({ birim: kullanici.birim });
+          const sayi = liste.filter(
+            (t) => t.durum === 'YENI' || t.durum === 'ONAY_BEKLIYOR',
+          ).length;
+          if (!iptal) setBadge(sayi);
+        } else if (kullanici.rol === 'SATIN_ALMA' || kullanici.rol === 'ADMIN') {
+           const liste = await kuyrukListele({});
+           const sayi = liste.reduce(
+             (toplam, t) => toplam + (t.bekleyenFormSayisi ?? 0),
+             0,
+           );
+          if (!iptal) setBadge(sayi);
+        } else {
+          if (!iptal) setBadge(0);
+        }
+      } catch {
+        if (!iptal) setBadge(0);
+      }
+    };
+    yukle();
+    const zamanlayici = setInterval(yukle, 30000);
+    return () => {
+      iptal = true;
+      clearInterval(zamanlayici);
+    };
+  }, [kullanici]);
+
   if (!kullanici) {
     return null;
   }
@@ -35,6 +74,9 @@ function UstBar() {
         <nav className="menu">
           <NavLink to="/" end>
             {t('menu.talepler')}
+            {kullanici.rol === 'BIRIM_AMIRI' && badge > 0 && (
+              <span className="menu-rozet">{badge} {t('menu.kararBekliyor')}</span>
+            )}
           </NavLink>
           <NavLink to="/yeni">{t('menu.yeniTalep')}</NavLink>
           <NavLink to="/cop-kutusu">{t('menu.copKutusu')}</NavLink>
@@ -42,7 +84,9 @@ function UstBar() {
             <NavLink to="/satin-alma/pazar-arastirma">{t('menu.satinAlmaPazarArastirma')}</NavLink>
           )}
           {(kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA' || kullanici.rol === 'BIRIM_AMIRI') && (
-            <NavLink to="/form-onaylar">{t('menu.formOnayYazismalar')}</NavLink>
+            <NavLink to="/form-onaylar">
+              {t('menu.formOnayYazismalar')}
+            </NavLink>
           )}
           {(kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA') && (
             <NavLink to="/tedarikciler">{t('menu.tedarikciler')}</NavLink>
@@ -107,7 +151,7 @@ function Rotalar() {
             element={
               kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA'
                 ? <SatinAlmaPazarArastirma />
-                : <Navigate to="/" replace />
+                : <div className="uyari uyari-hata">{t('satinAlmaPazarArastirma.yetkisiz')}</div>
             }
           />
           <Route

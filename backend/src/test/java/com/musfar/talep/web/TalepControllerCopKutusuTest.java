@@ -121,9 +121,10 @@ class TalepControllerCopKutusuTest {
                 "YENI", "Yeni", 1L, "Elif Yılmaz", "İdari İşler", null,
                 null, null, LocalDateTime.now(), LocalDateTime.now(),
                 null, null, null, null, null,
-                false, false, null, null, null, null, null, null, null, null,
+                false, false, null, null, null, null, null, null, null, null, null, null,
                 null, null, null, null, false, null,
-                null, null, null, null, null, null, null, null
+                null, null, null, null, null, null, null, null,
+                null
         ));
 
         mockMvc.perform(post("/api/talepler/7/geri-yukle").requestAttr(OturumFiltresi.KULLANICI_ATTR, kullanici(1L)))

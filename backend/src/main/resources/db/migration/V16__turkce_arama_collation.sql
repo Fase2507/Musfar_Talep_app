@@ -1,0 +1,4 @@
+ALTER TABLE talepler
+    MODIFY baslik VARCHAR(120) CHARACTER SET utf8mb4 COLLATE utf8mb4_turkish_ci NOT NULL,
+    MODIFY aciklama VARCHAR(1000) CHARACTER SET utf8mb4 COLLATE utf8mb4_turkish_ci NOT NULL,
+    MODIFY birim VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_turkish_ci NOT NULL;

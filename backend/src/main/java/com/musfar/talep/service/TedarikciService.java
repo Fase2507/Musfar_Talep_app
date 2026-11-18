@@ -8,6 +8,8 @@ import com.musfar.talep.dto.TedarikciSecimDto;
 import com.musfar.talep.domain.TalepTedarikci;
 import com.musfar.talep.repo.TalepTedarikciRepository;
 import com.musfar.talep.repo.TedarikciRepository;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +32,7 @@ public class TedarikciService {
         this.talepTedarikciler = talepTedarikciler;
     }
 
+    @Cacheable(value = "tedarikciler", key = "{#sektor, #arama, #aktif}")
     public List<TedarikciDto> listele(String sektor, String arama, Boolean aktif) {
         String temizSektor = sektor == null || sektor.isBlank() ? null : sektor.trim();
         String sorgu = arama == null || arama.isBlank() ? null : arama.trim().toLowerCase(Locale.ROOT);
@@ -56,6 +59,7 @@ public class TedarikciService {
     }
 
     @Transactional
+    @CacheEvict(value = "tedarikciler", allEntries = true)
     public TedarikciDto olustur(TedarikciIstegi istek) {
         if (istek == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "istek.gecersiz");
@@ -89,6 +93,7 @@ public class TedarikciService {
     }
 
     @Transactional
+    @CacheEvict(value = "tedarikciler", allEntries = true)
     public TedarikciDto guncelle(Long id, TedarikciIstegi istek) {
         Tedarikci mevcut = bul(id);
 
@@ -121,6 +126,7 @@ public class TedarikciService {
     }
 
     @Transactional
+    @CacheEvict(value = "tedarikciler", allEntries = true)
     public void pasiflestir(Long id) {
         Tedarikci mevcut = bul(id);
         mevcut.setAktif(false);
@@ -145,7 +151,11 @@ public class TedarikciService {
                             tedarikci == null ? "-" : tedarikci.getSektor(),
                             tedarikci == null ? "-" : tedarikci.getIletisimBilgisi(),
                             tedarikci == null ? null : tedarikci.getEPosta(),
-                            s.getTeklifIstemeTarihi()
+                            s.getTeklifIstemeTarihi(),
+                            s.getTeklifFiyati(),
+                            s.getTeslimSuresi(),
+                            s.getTeklifNotu(),
+                            s.getTeklifKayitTarihi()
                     );
                 })
                 .toList();

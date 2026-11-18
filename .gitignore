@@ -3,6 +3,7 @@ dist/
 target/
 uploads/
 logs/
+backups/
 test-results/
 playwright-report/
 .env
@@ -11,3 +12,4 @@ playwright-report/
 .idea/
 .vscode/
 docs/
+uploads/

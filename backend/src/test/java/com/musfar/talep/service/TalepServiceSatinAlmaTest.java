@@ -21,11 +21,13 @@ import org.springframework.context.MessageSource;
 import org.springframework.http.HttpStatus;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -200,9 +202,8 @@ class TalepServiceSatinAlmaTest {
         satinAlinan.setSatinAlindiMi(true);
         Talep teslimEdilen = talep(22L, Durum.TESLIM_EDILDI, "İdari İşler", new BigDecimal("300.00"));
         teslimEdilen.setTeslimEdildiMi(true);
-        Talep yeni = talep(23L, Durum.YENI, "İdari İşler", new BigDecimal("400.00"));
-        when(talepler.findBySilindiFalse(any()))
-                .thenReturn(java.util.List.of(bekleyen, satinAlinan, teslimEdilen, yeni));
+        when(talepler.kuyrukAra(any(), any(), any(), any()))
+                .thenReturn(java.util.List.of(bekleyen, satinAlinan, teslimEdilen));
 
         var liste = servis.kuyrukListele(null, null, null);
 
@@ -210,16 +211,25 @@ class TalepServiceSatinAlmaTest {
     }
 
     @Test
-    void ozetToplamlariHesaplanir() {
-        Kullanici satinAlma = kullanici(6L, "Zeynep Kaya", Rol.SATIN_ALMA, "Satın Alma");
-        Talep bekleyen = talep(24L, Durum.ONAYLANDI, "Birim A", new BigDecimal("100.00"));
-        bekleyen.setSatinAlindiMi(false);
-        Talep satinAlinan = talep(25L, Durum.SATIN_ALINDI, "Birim A", new BigDecimal("200.00"));
-        satinAlinan.setSatinAlindiMi(true);
-        Talep teslimEdilen = talep(26L, Durum.TESLIM_EDILDI, "Birim B", new BigDecimal("300.00"));
-        teslimEdilen.setTeslimEdildiMi(true);
-        when(talepler.findBySilindiFalse(any()))
-                .thenReturn(java.util.List.of(bekleyen, satinAlinan, teslimEdilen));
+    void kuyrukListesiBekleyenFiltresindeOnaylanmisDurumuKullanir() {
+        when(talepler.kuyrukAra(any(), any(), any(), any())).thenReturn(java.util.List.of());
+
+        servis.kuyrukListele("BEKLIYOR", null, null);
+
+        verify(talepler).kuyrukAra(
+                java.util.List.of(Durum.ONAYLANDI),
+                Durum.ONAYLANDI,
+                null,
+                null);
+    }
+
+    @Test
+    void ozetToplamlariVeritabaniAggregateSorgusundanHesaplanir() {
+        when(talepler.satinAlmaOzetGruplari(any()))
+                .thenReturn(List.of(
+                        new Object[]{Durum.ONAYLANDI, false, 1L, new BigDecimal("100.00")},
+                        new Object[]{Durum.SATIN_ALINDI, true, 1L, new BigDecimal("200.00")},
+                        new Object[]{Durum.TESLIM_EDILDI, true, 1L, new BigDecimal("300.00")}));
 
         var ozet = servis.satinAlmaOzet();
 
@@ -227,6 +237,9 @@ class TalepServiceSatinAlmaTest {
         assertThat(ozet.bekleyenSayisi()).isEqualTo(1);
         assertThat(ozet.satinAlinanSayisi()).isEqualTo(1);
         assertThat(ozet.teslimEdilenSayisi()).isEqualTo(1);
+        verify(talepler).satinAlmaOzetGruplari(
+                List.of(Durum.ONAYLANDI, Durum.SATIN_ALINDI, Durum.TESLIM_EDILDI));
+        verify(talepler, never()).findBySilindiFalse(any());
     }
 
     private Kullanici kullanici(Long id, String adSoyad, Rol rol, String birim) {

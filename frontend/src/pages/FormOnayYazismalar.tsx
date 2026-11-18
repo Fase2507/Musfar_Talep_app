@@ -49,12 +49,22 @@ export function FormOnayYazismalar() {
         const liste = kullanici.rol === 'BIRIM_AMIRI'
           ? await talepleriGetir({ birim: kullanici.birim })
           : await kuyrukListele({});
-        const ilgili = liste.filter((talep) => {
-          const d = talep.satinAlmaFormuDurumu;
-          return d != null && d !== 'BEKLIYOR';
-        });
-        setTalepler(ilgili);
-        setSeciliTalepId((mevcut) => mevcut ?? ilgili[0]?.id ?? null);
+         const ilgili = liste.filter((talep) => {
+           const d = talep.satinAlmaFormuDurumu;
+           return d != null && d !== 'BEKLIYOR';
+         });
+         const sirali = [...ilgili].sort((a, b) => {
+           const aForm = (a.bekleyenFormSayisi ?? 0) > 0 ? 1 : 0;
+           const bForm = (b.bekleyenFormSayisi ?? 0) > 0 ? 1 : 0;
+           if (aForm !== bForm) return bForm - aForm;
+           return 0;
+         });
+         setTalepler(sirali);
+         setSeciliTalepId((mevcut) => {
+           if (mevcut != null) return mevcut;
+           const ilkBekleyen = sirali.find((t) => (t.bekleyenFormSayisi ?? 0) > 0);
+           return (ilkBekleyen ?? sirali[0])?.id ?? null;
+         });
       } catch (e) {
         setHata(e);
       } finally {
@@ -86,6 +96,13 @@ export function FormOnayYazismalar() {
   }, [seciliTalepId, yazismalariYukle]);
 
   const seciliTalep = talepler.find((talep) => talep.id === seciliTalepId) ?? null;
+
+  const enDusukTeklif = (() => {
+    const fiyatlar = yazismalar
+      .map((y) => y.teklifFiyati)
+      .filter((fiyat): fiyat is number => fiyat != null);
+    return fiyatlar.length > 0 ? Math.min(...fiyatlar) : null;
+  })();
 
   const kararVer = async () => {
     if (!kararDialog || !seciliTalepId) {
@@ -162,11 +179,12 @@ export function FormOnayYazismalar() {
           <option value="" disabled>
             {t('formOnay.talepSecim')}
           </option>
-          {talepler.map((talep) => (
-            <option key={talep.id} value={talep.id}>
-              #{talep.id} — {talep.baslik}
-            </option>
-          ))}
+           {talepler.map((talep) => (
+             <option key={talep.id} value={talep.id}>
+               #{talep.id} — {talep.baslik}
+               {(talep.bekleyenFormSayisi ?? 0) > 0 ? ` (${talep.bekleyenFormSayisi} ${t('menu.gelenForm')})` : ''}
+             </option>
+           ))}
         </select>
       </div>
 
@@ -212,8 +230,19 @@ export function FormOnayYazismalar() {
                         <strong>{y.tedarikciAdi}</strong>
                         <span className="soluk yazisma-eposta">{y.ePosta ?? t('formGonderim.ePostaYok')}</span>
                       </td>
-                      <td>{tutarBicimle(seciliTalep.teklifFiyati ?? null, dil) ?? t('genel.bosDeger')}</td>
-                      <td>{seciliTalep.teklifTeslimSuresi ?? t('genel.bosDeger')}</td>
+                      <td>
+                        {y.teklifFiyati == null ? (
+                          <span className="soluk teklif-bekleniyor">{t('formOnay.teklifBekleniyor')}</span>
+                        ) : (
+                          <span className="teklif-fiyat-hucre">
+                            {tutarBicimle(y.teklifFiyati, dil) ?? t('genel.bosDeger')}
+                            {enDusukTeklif != null && y.teklifFiyati === enDusukTeklif && (
+                              <span className="en-uygun-rozet">{t('formOnay.enUygunFiyat')}</span>
+                            )}
+                          </span>
+                        )}
+                      </td>
+                      <td>{y.teslimSuresi || t('genel.bosDeger')}</td>
                       <td>
                         {sonForm
                           ? `${sonForm.dosyaAdi ?? t('formGonderim.dosya')} — ${tarihBicimle(sonForm.yuklenmeTarihi, dil) ?? '-'}`

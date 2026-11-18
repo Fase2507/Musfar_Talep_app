@@ -3,6 +3,7 @@ package com.musfar.talep.audit;
 public enum TalepOlayTuru {
     TALEP_OLUSTURULDU,
     TALEP_ONAYLANDI,
+    TALEP_IKINCI_ONAYLANDI,
     TALEP_REDDEDILDI,
     TALEP_SILINDI,
     TALEP_GERI_YUKLENDI,

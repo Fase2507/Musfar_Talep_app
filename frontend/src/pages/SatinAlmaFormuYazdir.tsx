@@ -105,13 +105,30 @@ export function SatinAlmaFormuYazdir() {
           ad: metin(s.ad),
           iletisim: metin(s.iletisimBilgisi),
           yetkili: metin(d?.yetkiliKisi ?? sAny.yetkiliKisi),
+          teklifFiyati: s.teklifFiyati,
+          teslimSuresi: s.teslimSuresi,
+          teklifNotu: s.teklifNotu,
         };
       });
     }
     if (talep?.tedarikciListesi) {
-      return [{ ad: metin(talep.tedarikciListesi), iletisim: '-', yetkili: t('satinAlmaFormuYazdir.belirtilmedi') }];
+      return [{
+        ad: metin(talep.tedarikciListesi),
+        iletisim: '-',
+        yetkili: t('satinAlmaFormuYazdir.belirtilmedi'),
+        teklifFiyati: talep.teklifFiyati ?? null,
+        teslimSuresi: talep.teklifTeslimSuresi ?? null,
+        teklifNotu: talep.teklifNotu ?? null,
+      }];
     }
-    return [] as { ad: string; iletisim: string; yetkili: string }[];
+    return [] as {
+      ad: string;
+      iletisim: string;
+      yetkili: string;
+      teklifFiyati: number | null;
+      teslimSuresi: string | null;
+      teklifNotu: string | null;
+    }[];
   }, [secimler, tedarikciDetay, talep, t]);
 
   useEffect(() => {
@@ -208,17 +225,23 @@ export function SatinAlmaFormuYazdir() {
                 <th>{t('tedarikciYonetimi.tabloAd')}</th>
                 <th>{t('tedarikciYonetimi.yetkiliEtiket')}</th>
                 <th>{t('tedarikciYonetimi.iletisimEtiket')}</th>
+                <th>{t('formOnay.tabloTeklifFiyati')}</th>
+                <th>{t('formOnay.tabloTeslimSuresi')}</th>
+                <th>{t('formOnay.tabloTeklifNotu')}</th>
               </tr>
             </thead>
             <tbody>
               {tedarikciSatirlari.length === 0 ? (
-                <tr><td colSpan={3}>{t('satinAlmaFormuYazdir.belirtilmedi')}</td></tr>
+                <tr><td colSpan={6}>{t('satinAlmaFormuYazdir.belirtilmedi')}</td></tr>
               ) : (
                 tedarikciSatirlari.map((s, i) => (
                   <tr key={`${s.ad}-${i}`}>
                     <td>{s.ad}</td>
                     <td>{s.yetkili || t('satinAlmaFormuYazdir.belirtilmedi')}</td>
                     <td>{s.iletisim}</td>
+                    <td>{s.teklifFiyati == null ? t('formOnay.teklifBekleniyor') : tutarGoster(s.teklifFiyati, dil)}</td>
+                    <td>{metin(s.teslimSuresi)}</td>
+                    <td>{metin(s.teklifNotu)}</td>
                   </tr>
                 ))
               )}

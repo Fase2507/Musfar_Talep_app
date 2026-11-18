@@ -60,3 +60,48 @@ Giriş (demo hesap)
 MVP'de onay akışı olmadığı için API yalnızca `YENI` durumunda talep üretir.
 Seed verisindeki diğer durumlar yalnızca arayüz gösterimi içindir; faz 2'de gerçek
 akış eklendiğinde bu durumlar API tarafından yönetilecektir.
+
+---
+
+## Güncelleme — 2026-11-17 (akışın uygulanan hali)
+
+Yukarıdaki "hedef akış" ve "MVP akışı" bölümleri başlangıç tasarımıdır; 2026-11-17
+itibarıyla **hedef akış büyük ölçüde uygulandı.** Güncel ayrıntı:
+`docs/current_situation.md`.
+
+**Uygulanan gerçek akış (çalışan sürüm):**
+
+```
+Çalışan talep açar (başlık + açıklama + kategori + miktar + aciliyet +
+  tutar tahmini + tedarikçi/bütçe + yorum + opsiyonel fotoğraf)
+  → mükerrer uyarısı (24 saat, aynı başlık+aciliyet)
+  → Birim amiri onayı / reddi (ret gerekçesi zorunlu)
+  → Satın alma kuyruğu (5.000 TL+ ikinci onay; sıralama elle)
+  → Pazar araştırması başlat (tedarikçi seçim modalı, M2M)
+  → Tedarikçilere satın alma formu e-posta (Görev 19; doldurulacak alanlar boş PDF)
+  → Tedarikçiden imzalı form geri gelir → satın alma sorumlusu platforma yükler
+  → Ortak "Form Onay / Yazışmalar" sekmesi (/form-onaylar):
+      amir formu görür, onay/red (gerekçe zorunlu), zaman çizelgesi
+  → Satın al → Teslim et → kapanış
+  → Yazdırılabilir form: /talep/:id/satin-alma-formu?print=1 (window.print)
+```
+
+**"Demo durumlar hakkında" bölümünün güncellenmesi:** Yukarıdaki not ("API yalnız
+YENI üretir") artık geçerli değil — API tüm durumları yönetiyor: onayla/reddet,
+satın al/teslim et, soft delete/çöp kutusu, pazar araştırma ve amir karar uçları
+aktif. Seed verisindeki durumlar gerçek akış durumlarıdır.
+
+**Kenar durumlar tablosuna eklenenler (2026-11-17):**
+
+| Durum | Beklenen |
+|-------|----------|
+| Mükerrer talep (24 saat, aynı başlık+aciliyet) | Kayıt oluşur + `mukerrerTalep: true` uyarısı |
+| 5.000 TL üzeri satın alma | İkinci onay zorunlu (409 `talep.ikinciOnayGerekli`) |
+| Karar verilmiş talebi yeniden onaylama | 409 `talep.durumUygunDegil` |
+| Amir kendi talebini onaylamaya çalışır | (Bilinen borç B20: hâlâ engelli değil) |
+| Tedarikçi formu >5 MB / resim dışı dosya | 400 |
+| Mail gönderimi (Docker'da `app.mail.enabled=false`) | Gönderim kaydı oluşur, mail gitmez; canlıda gerçek SMTP (.env) |
+
+**Örnek ticket seti notu:** Orijinal 10 örnekli set MVP demo verisiydi. Güncel DB
+prova artıklarıyla kirlidir (bkz. current_situation "Demo verisi"); demo öncesi
+sıfırlama (`docker compose down -v`) önerilir — V1 seed örnekleri yeniden oluşur.

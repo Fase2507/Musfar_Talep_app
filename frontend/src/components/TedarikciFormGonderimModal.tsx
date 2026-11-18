@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { satinalmaFormuGonder, tedarikciFormlariGetir, tedarikciFormuDosyaIndir, tedarikciFormuYukle } from '../api';
 import { hataMetni } from '../hata';
 import { tarihBicimle } from '../types';
@@ -100,6 +101,10 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat }: Props) {
 
         {yukleniyor && <p className="soluk">{t('formGonderim.yukleniyor')}</p>}
 
+        {!yukleniyor && yazismalar.length > 0 && yazismalar[0].simulasyon && (
+          <div className="uyari uyari-bilgi">{t('formGonderim.simulasyonNotu')}</div>
+        )}
+
         {yazismalar.map((y) => (
           <div key={y.tedarikciId} className="form-gonderim-satir">
             <div className="form-gonderim-baslik">
@@ -107,94 +112,113 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat }: Props) {
               <span className="soluk">{y.ePosta ?? t('formGonderim.ePostaYok')}</span>
             </div>
 
-            {y.formGonderildiMi && !y.formHataMesaji && (
-              <span className="uyari uyari-basari gonderim-durum">
-                {t('formGonderim.gonderildi', {
-                  tarih: tarihBicimle(y.formGonderimTarihi, dil) ?? '-',
-                })}
-              </span>
-            )}
-            {!y.formGonderildiMi && y.formHataMesaji && (
-              <span className="uyari uyari-hata gonderim-durum">{y.formHataMesaji}</span>
-            )}
-            {!y.formGonderildiMi && !y.formHataMesaji && (
-              <span className="soluk gonderim-durum">{t('formGonderim.gonderilmedi')}</span>
-            )}
-
-            <div className="form-alt">
-              {!y.ePosta && <span className="soluk">{t('formGonderim.ePostaEksik')}</span>}
-              {y.ePosta && (
-                <button
-                  type="button"
-                  className="dugme kucuk"
-                  onClick={() => gonder(y.tedarikciId)}
-                  disabled={gonderilen != null || yukleniyorTedId != null}
-                >
-                  {gonderilen === y.tedarikciId
-                    ? t('formGonderim.gonderiliyor')
-                    : y.formHataMesaji || y.formGonderildiMi
-                      ? t('formGonderim.yenidenDene')
-                      : t('formGonderim.gonder')}
-                </button>
+            <section className="form-bolum">
+              <h3 className="form-bolum-baslik">{t('formGonderim.gonderilenForm')}</h3>
+              {y.formGonderildiMi && !y.formHataMesaji && (
+                <span className="uyari uyari-basari gonderim-durum">
+                  {t('formGonderim.gonderildi', {
+                    tarih: tarihBicimle(y.formGonderimTarihi, dil) ?? '-',
+                  })}
+                </span>
               )}
-              <button
-                type="button"
-                className="dugme kucuk ikincil"
-                onClick={() => yuklemePaneliniAc(y.tedarikciId)}
-                disabled={gonderilen != null || yukleniyorTedId != null}
-              >
-                {t('formGonderim.gelenFormuYukle')}
-              </button>
-            </div>
+              {!y.formGonderildiMi && y.formHataMesaji && (
+                <span className="uyari uyari-hata gonderim-durum">{y.formHataMesaji}</span>
+              )}
+              {!y.formGonderildiMi && !y.formHataMesaji && (
+                <span className="soluk gonderim-durum">{t('formGonderim.gonderilmedi')}</span>
+              )}
 
-            {yuklemePaneli === y.tedarikciId && (
-              <div className="gelen-form-paneli">
-                <div className="alan">
-                  <span>{t('formGonderim.dosyaSec')}</span>
-                  <input
-                    type="file"
-                    accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
-                    onChange={(e) => setSecilenDosya(e.target.files?.[0] ?? null)}
-                  />
-                  <small className="soluk">{t('formGonderim.dosyaIpucu')}</small>
-                </div>
-                <div className="alan">
-                  <span>{t('formGonderim.iletimNotu')}</span>
-                  <textarea
-                    value={yuklemeNotu}
-                    onChange={(e) => setYuklemeNotu(e.target.value)}
-                    placeholder={t('formGonderim.iletimNotuPlaceholder')}
-                  />
-                </div>
-                <div className="form-alt">
-                  <button
-                    type="button"
-                    className="dugme kucuk ikincil"
-                    onClick={() => setYuklemePaneli(null)}
-                  >
-                    {t('formGonderim.vazgec')}
-                  </button>
+              <div className="form-alt">
+                {y.ePosta ? (
                   <button
                     type="button"
                     className="dugme kucuk"
-                    onClick={() => gelenFormuYukle(y.tedarikciId)}
-                    disabled={yukleniyorTedId != null || !secilenDosya}
+                    onClick={() => gonder(y.tedarikciId)}
+                    disabled={gonderilen != null || yukleniyorTedId != null}
                   >
-                    {yukleniyorTedId === y.tedarikciId
-                      ? t('formGonderim.yukleniyor')
-                      : t('formGonderim.yukle')}
+                    {gonderilen === y.tedarikciId
+                      ? t('formGonderim.gonderiliyor')
+                      : y.formHataMesaji || y.formGonderildiMi
+                        ? t('formGonderim.yenidenDene')
+                        : t('formGonderim.gonder')}
                   </button>
-                </div>
+                ) : (
+                  <>
+                    <span className="soluk">{t('formGonderim.ePostaEksik')}</span>
+                    <Link
+                      to={`/tedarikciler?duzenle=${y.tedarikciId}`}
+                      className="dugme kucuk ikincil"
+                      onClick={onKapat}
+                    >
+                      {t('formGonderim.tedarikciyiDuzenle')}
+                    </Link>
+                  </>
+                )}
               </div>
-            )}
+            </section>
 
-            {y.formlar.length > 0 && (
-              <div className="form-gonderim-formlar">
-                {y.formlar.map((form) => (
-                  <GelenFormSatiri key={form.id} form={form} talepId={talep.id} onHata={setHata} />
-                ))}
+            <section className="form-bolum">
+              <h3 className="form-bolum-baslik">{t('formGonderim.gelenForm')}</h3>
+              <div className="form-alt">
+                <button
+                  type="button"
+                  className="dugme kucuk ikincil"
+                  onClick={() => yuklemePaneliniAc(y.tedarikciId)}
+                  disabled={gonderilen != null || yukleniyorTedId != null}
+                >
+                  {t('formGonderim.gelenFormuYukle')}
+                </button>
               </div>
-            )}
+
+              {yuklemePaneli === y.tedarikciId && (
+                <div className="gelen-form-paneli">
+                  <div className="alan">
+                    <span>{t('formGonderim.dosyaSec')}</span>
+                    <input
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                      onChange={(e) => setSecilenDosya(e.target.files?.[0] ?? null)}
+                    />
+                    <small className="soluk">{t('formGonderim.dosyaIpucu')}</small>
+                  </div>
+                  <div className="alan">
+                    <span>{t('formGonderim.iletimNotu')}</span>
+                    <textarea
+                      value={yuklemeNotu}
+                      onChange={(e) => setYuklemeNotu(e.target.value)}
+                      placeholder={t('formGonderim.iletimNotuPlaceholder')}
+                    />
+                  </div>
+                  <div className="form-alt">
+                    <button
+                      type="button"
+                      className="dugme kucuk ikincil"
+                      onClick={() => setYuklemePaneli(null)}
+                    >
+                      {t('formGonderim.vazgec')}
+                    </button>
+                    <button
+                      type="button"
+                      className="dugme kucuk"
+                      onClick={() => gelenFormuYukle(y.tedarikciId)}
+                      disabled={yukleniyorTedId != null || !secilenDosya}
+                    >
+                      {yukleniyorTedId === y.tedarikciId
+                        ? t('formGonderim.yukleniyor')
+                        : t('formGonderim.yukle')}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {y.formlar.length > 0 && (
+                <div className="form-gonderim-formlar">
+                  {y.formlar.map((form) => (
+                    <GelenFormSatiri key={form.id} form={form} talepId={talep.id} onHata={setHata} />
+                  ))}
+                </div>
+              )}
+            </section>
           </div>
         ))}
 
@@ -217,7 +241,8 @@ function GelenFormSatiri({
   talepId: number;
   onHata: (hata: unknown) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const dil = i18n.resolvedLanguage ?? i18n.language;
   const [indiriliyor, setIndiriliyor] = useState(false);
 
   const indir = async (olay: React.MouseEvent) => {
@@ -246,6 +271,8 @@ function GelenFormSatiri({
         <span>{t('formGonderim.dosya')}</span>
       )}
       <span className="soluk">
+        {tarihBicimle(form.yuklenmeTarihi, dil) ?? '-'}
+        {' • '}
         {t(`amirFormDurumu.${form.amirDurumu}`, { defaultValue: form.amirDurumu })}
       </span>
     </div>

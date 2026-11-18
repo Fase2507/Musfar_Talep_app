@@ -1,6 +1,7 @@
 ﻿import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { useKimlik } from '../auth';
 import {
   tedarikciGuncelle,
@@ -33,6 +34,30 @@ export function TedarikciYonetimi() {
   const [calisiyor, setCalisiyor] = useState(false);
 
   const yetkili = kullanici?.rol === 'ADMIN' || kullanici?.rol === 'SATIN_ALMA';
+  const [aramaParametreleri] = useSearchParams();
+  const duzenleIslemRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const duzenleId = aramaParametreleri.get('duzenle');
+    if (!duzenleId || !kullanici || !yetkili || duzenleIslemRef.current === duzenleId) {
+      return;
+    }
+    duzenleIslemRef.current = duzenleId;
+    tedarikcileriGetir()
+      .then((liste) => {
+        const kayit = liste.find((tedarikci) => String(tedarikci.id) === duzenleId);
+        if (!kayit) {
+          setHata(t('tedarikciYonetimi.duzenlemeBulunamadi'));
+          return;
+        }
+        setHata(null);
+        setMesaj(null);
+        setDiyalog({ mod: 'duzenle', kayit });
+      })
+      .catch((err) => {
+        setHata(err);
+      });
+  }, [aramaParametreleri, kullanici, yetkili]);
 
   useEffect(() => {
     calisiyorRef.current = calisiyor;

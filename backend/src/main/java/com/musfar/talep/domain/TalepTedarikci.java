@@ -7,6 +7,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
@@ -34,6 +35,18 @@ public class TalepTedarikci {
 
     @Column(name = "form_hata_mesaji", length = 500)
     private String formHataMesaji;
+
+    @Column(name = "teklif_fiyati", precision = 12, scale = 2)
+    private BigDecimal teklifFiyati;
+
+    @Column(name = "teslim_suresi", length = 100)
+    private String teslimSuresi;
+
+    @Column(name = "teklif_notu", length = 1000)
+    private String teklifNotu;
+
+    @Column(name = "teklif_kayit_tarihi")
+    private LocalDateTime teklifKayitTarihi;
 
     public Long getId() {
         return id;
@@ -89,5 +102,37 @@ public class TalepTedarikci {
 
     public void setFormHataMesaji(String formHataMesaji) {
         this.formHataMesaji = formHataMesaji;
+    }
+
+    public BigDecimal getTeklifFiyati() {
+        return teklifFiyati;
+    }
+
+    public void setTeklifFiyati(BigDecimal teklifFiyati) {
+        this.teklifFiyati = teklifFiyati;
+    }
+
+    public String getTeslimSuresi() {
+        return teslimSuresi;
+    }
+
+    public void setTeslimSuresi(String teslimSuresi) {
+        this.teslimSuresi = teslimSuresi;
+    }
+
+    public String getTeklifNotu() {
+        return teklifNotu;
+    }
+
+    public void setTeklifNotu(String teklifNotu) {
+        this.teklifNotu = teklifNotu;
+    }
+
+    public LocalDateTime getTeklifKayitTarihi() {
+        return teklifKayitTarihi;
+    }
+
+    public void setTeklifKayitTarihi(LocalDateTime teklifKayitTarihi) {
+        this.teklifKayitTarihi = teklifKayitTarihi;
     }
 }

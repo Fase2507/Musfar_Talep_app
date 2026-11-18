@@ -62,7 +62,7 @@ class TalepControllerFormYazismaTest {
     void satinalmaFormuGonderUcuServisiCagirir() throws Exception {
         when(talepServisi.satinalmaFormuGonder(eq(1L), eq(6L), eq(List.of(10L, 11L))))
                 .thenReturn(List.of(new TedarikciFormGonderimDto(10L, "fthsvr2026", "fthsvr2026@gmail.com",
-                        true, LocalDateTime.now(), null)));
+                        true, LocalDateTime.now(), null, false)));
 
         mockMvc.perform(post("/api/talepler/1/satinalma-formu-gonder")
                         .contentType("application/json")
@@ -107,7 +107,8 @@ class TalepControllerFormYazismaTest {
     void yazismaListesi200Doner() throws Exception {
         when(talepServisi.tedarikciFormlari(1L, 6L))
                 .thenReturn(List.of(new TedarikciFormYazismaDto(10L, "fthsvr2026", "fthsvr2026@gmail.com",
-                        true, LocalDateTime.now(), null, LocalDateTime.now(), List.of())));
+                        true, LocalDateTime.now(), null, false, LocalDateTime.now(),
+                        null, null, null, null, List.of())));
 
         mockMvc.perform(get("/api/talepler/1/tedarikci-formlari")
                         .requestAttr(OturumFiltresi.KULLANICI_ATTR, kullanici(6L, Rol.SATIN_ALMA)))

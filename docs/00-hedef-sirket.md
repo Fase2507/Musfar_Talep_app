@@ -64,3 +64,34 @@ Tüm demo hesapların şifresi: `1234` (yalnızca prova ortamı).
 - **Durum:** Talebin akıştaki anlık konumu.
 - **Onay eşiği:** Belirli tutarın üzerindeki taleplerde ikinci onay gerektiren sınır
   (varsayım: 5.000 TL — faz 2'de uygulanacak, prova bulgularıyla revize edilecek).
+
+---
+
+## Güncelleme — 2026-11-17 (durum: faz 1 + faz 2a/2b + pazar araştırması çalışıyor)
+
+Bu bölüm 2026-11-17 itibarıyla güncel durumu yansıtır; yukarıdaki kart, projenin
+başlangıç kurgusu olarak korunmuştur. Güncel ayrıntı: `docs/current_situation.md`.
+
+**Uygulamaya geçenler (orijinal karta göre değişenler):**
+- Rol tablosundaki "yetki (faz 2)" tahminlerinin tamamı artık gerçek: Çalışan talep
+  açar (miktar/aciliyet/talep kalitesi alanlarıyla), Birim Amiri gerekçeli onay/red
+  verir, Satın Alma kuyruk + pazar araştırması + tedarikçi yazışması yönetir,
+  Admin tümünü görür. Ayrıca tüm roller (SATIN_ALMA dahil) yeni talep açabilir.
+- 5.000 TL ikinci onay eşiği **uygulandı** (5.000 TL üzeri satın alımda ikinci onay).
+- Satın alma kuyruğu, pazar araştırması (tedarikçi seçimi, teklif, satın alma
+  formu, amir onayı) ve **tedarikçiye form e-posta akışı** çalışıyor.
+- Tedarikçi yönetimi: CRUD + sektör filtresi + talep-tedarikçi M2M. V14 ile 4
+  **gerçek tedarikçi** eklendi (gerçek Gmail adresleri; prova kurgusu dışındaki tek
+  gerçek veri — canlıda gönderim yalnız kullanıcı tetiklemesiyle).
+
+**Sözlüğe eklenen kavramlar:**
+- **Pazar araştırması:** Onaylı talep için tedarikçilere form gönderme, teklif toplama, form oluşturma.
+- **Satın Alma Formu / Yazışma:** Tedarikçiyle e-posta üzerinden dolaşan, imzalı geri gelen, amir kararına sunulan belge; izleme `/form-onaylar` sekmesinde.
+- **Talep kalitesi:** miktar, aciliyet (DÜŞÜK/ORTA/YÜKSEK), tedarikçi/bütçe, yorum — talep açılışında (V9).
+
+**Prova şirketine eklenen yeni yüzeyler:**
+- Web: `/satin-alma/pazar-arastirma`, `/tedarikciler`, `/form-onaylar`, `/talep/:id/satin-alma-formu?print=1` (yazdırılabilir form), çöp kutusu, hesap yönetimi.
+- Mobil: Flutter iskeleti (M01) kuruldu — `mobile/musfar_mobil`, login + secure storage; saha çalışanları için (atölye, servis) M02+ ile talep listesi/kamera planlı.
+
+**Hâlâ kurgusal olanlar:** personel isimleri, tutarlar, talep içerikleri. Gerçek
+kişi/veri kullanılmıyor (dışında: yukarıdaki 4 gerçek tedarikçi e-postası).

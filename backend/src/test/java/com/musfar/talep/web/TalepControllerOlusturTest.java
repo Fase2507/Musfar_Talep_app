@@ -155,9 +155,10 @@ class TalepControllerOlusturTest {
                 "YENI", "Yeni", 1L, "Elif Yılmaz", "İdari İşler", new BigDecimal("10.00"),
                 null, null, LocalDateTime.now(), LocalDateTime.now(),
                 null, null, null, null, null,
-                false, false, null, null, null, null, null, null, null, null,
+                false, false, null, null, null, null, null, null, null, null, null, null,
                 miktar, aciliyet, null, null, mukerrerTalep, hataKodu,
-                null, null, null, null, null, null, null, null
+                null, null, null, null, null, null, null, null,
+                null
         );
     }
 }

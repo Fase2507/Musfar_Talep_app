@@ -11,7 +11,7 @@ import {
 } from '../api';
 import { DurumEtiketi } from '../components/DurumEtiketi';
 import { hataMetni } from '../hata';
-import { tarihBicimle, tutarBicimle } from '../types';
+import { aciliyetSinifi, tarihBicimle, tutarBicimle } from '../types';
 import type { SatinAlmaOzet, Talep } from '../types';
 
 export function SatinAlmaKuyrugu() {
@@ -82,7 +82,10 @@ export function SatinAlmaKuyrugu() {
     }
     const birOnay = t('satinAlma.birOnay', { ad: talep.kararVerenAd ?? bos });
     return talep.onay2Id != null
-      ? birOnay + ' \u2022 ' + t('satinAlma.ikinciOnayVar')
+      ? birOnay + ' \u2022 ' + t('satinAlma.ikinciOnayVar', {
+          ad: talep.onay2Ad ?? bos,
+          tarih: tarihBicimle(talep.onay2Tarihi, dil) ?? bos,
+        })
       : birOnay + ' \u2022 ' + t('satinAlma.ikinciOnayBekleniyor');
   };
 
@@ -223,7 +226,7 @@ export function SatinAlmaKuyrugu() {
           </thead>
           <tbody>
             {talepler.map((talep) => (
-              <tr key={talep.id}>
+              <tr key={talep.id} className={aciliyetSinifi(talep.aciliyet)}>
                 <td>
                   <input
                     type="number"
@@ -235,6 +238,11 @@ export function SatinAlmaKuyrugu() {
                 </td>
                 <td>
                   <Link to={`/talep/${talep.id}`}>{talep.baslik}</Link>
+                  {talep.aciliyet && (
+                    <span className={`aciliyet-rozeti aciliyet-${talep.aciliyet.toLowerCase()}`}>
+                      {t('detay.aciliyet')}: {t(`aciliyet.${talep.aciliyet}`, { defaultValue: talep.aciliyet })}
+                    </span>
+                  )}
                 </td>
                 <td>{talep.birim}</td>
                 <td>{t(`kategori.${talep.kategori}`, { defaultValue: talep.kategori })}</td>

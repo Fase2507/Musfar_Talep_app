@@ -176,6 +176,20 @@ class ApiHataI18nTest {
     }
 
     @Test
+    void desteklenmeyenContentType415Doner() throws Exception {
+        mockMvc.perform(post("/api/talepler")
+                        .requestAttr(OturumFiltresi.KULLANICI_ATTR, kullanici(1L))
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "tr")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.hata").value("Desteklenmeyen içerik türü."))
+                .andExpect(jsonPath("$.hataKodu").value("istek.medyaTuru"));
+
+        verifyNoInteractions(talepServisi);
+    }
+
+    @Test
     void buyukDosya413Doner() throws Exception {
         when(talepServisi.olustur(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenThrow(new MaxUploadSizeExceededException(5L));

@@ -9,6 +9,7 @@ import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -63,6 +64,11 @@ public class ApiHataYakalayici {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<HataYaniti> dosyaCokBuyuk(MaxUploadSizeExceededException e) {
         return yanit(HttpStatus.PAYLOAD_TOO_LARGE, "dosya.boyut");
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<HataYaniti> desteklenmeyenMedyaTuru(HttpMediaTypeNotSupportedException e) {
+        return yanit(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "istek.medyaTuru");
     }
 
     @ExceptionHandler(Exception.class)

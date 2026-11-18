@@ -11,7 +11,7 @@ import {
 import { useKimlik } from '../auth';
 import { DurumEtiketi } from '../components/DurumEtiketi';
 import { hataMetni } from '../hata';
-import { tarihBicimle, tutarBicimle } from '../types';
+import { aciliyetSinifi, tarihBicimle, tutarBicimle } from '../types';
 import type { CopKutusuTalebi } from '../types';
 
 type IslemTuru = 'geriYukle' | 'kaliciSil';
@@ -245,12 +245,12 @@ export function CopKutusu() {
           >
             {t('copKutusu.seciliOlanlariSil')}
           </button>
-          <button
-            type="button"
-            className="dugme tehlikeli"
-            disabled={calisiyor}
-            onClick={() => setTopluIslem('hepsi')}
-          >
+           <button
+             type="button"
+             className="dugme tehlikeli"
+             disabled={calisiyor || seciliIds.size === 0}
+             onClick={() => setTopluIslem('hepsi')}
+           >
             {t('copKutusu.hepsiniSil')}
           </button>
         </div>
@@ -278,12 +278,17 @@ export function CopKutusu() {
 
       <div className="cop-liste">
         {liste.map((talep) => (
-          <article key={talep.id} className="cop-kart">
+          <article key={talep.id} className={`cop-kart ${aciliyetSinifi(talep.aciliyet)}`}>
             <div className="cop-ust">
               <div className="rozet-satiri">
                 <span className={`kategori-etiketi kategori-${talep.kategori.toLowerCase()}`}>
                   {t(`kategori.${talep.kategori}`, { defaultValue: talep.kategori })}
                 </span>
+                {talep.aciliyet && (
+                  <span className={`aciliyet-rozeti aciliyet-${talep.aciliyet.toLowerCase()}`}>
+                    {t('detay.aciliyet')}: {t(`aciliyet.${talep.aciliyet}`, { defaultValue: talep.aciliyet })}
+                  </span>
+                )}
                 <DurumEtiketi durum={talep.durum} />
               </div>
               <span className="cop-tarih">{tarihBicimle(talep.silinmeTarihi, dil)}</span>
