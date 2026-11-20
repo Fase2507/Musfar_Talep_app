@@ -71,7 +71,7 @@ function UstBar() {
           <span>Musfar Talep</span>
         </NavLink>
 
-        <nav className="menu">
+        <nav className="menu" aria-label={t('menu.anaMenu')}>
           <NavLink to="/" end>
             {t('menu.talepler')}
             {kullanici.rol === 'BIRIM_AMIRI' && badge > 0 && (

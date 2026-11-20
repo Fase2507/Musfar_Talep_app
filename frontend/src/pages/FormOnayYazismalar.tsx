@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useKimlik } from '../auth';
 import {
   kuyrukListele,
+  satinAlmaEsigiGetir,
+  satinAlmaEsigiGuncelle,
   talepleriGetir,
   tedarikciFormlariGetir,
   tedarikciFormuDosyaIndir,
@@ -37,6 +40,17 @@ export function FormOnayYazismalar() {
     form: TalepTedarikciFormu | null;
   } | null>(null);
   const [kararNotu, setKararNotu] = useState('');
+  const [esikDeger, setEsikDeger] = useState('');
+  const [esikKaydediliyor, setEsikKaydediliyor] = useState(false);
+
+  useEffect(() => {
+    if (kullanici?.rol !== 'ADMIN') {
+      return;
+    }
+    satinAlmaEsigiGetir()
+      .then((sonuc) => setEsikDeger(String(sonuc.deger)))
+      .catch(() => setEsikDeger('5000'));
+  }, [kullanici?.rol]);
 
   useEffect(() => {
     if (!kullanici || !yetkiliRol) {
@@ -147,6 +161,27 @@ export function FormOnayYazismalar() {
     }
   };
 
+  async function esikKaydet(olay: FormEvent) {
+    olay.preventDefault();
+    const deger = Number(esikDeger);
+    if (!Number.isFinite(deger) || deger <= 0) {
+      setHata('ayar.degerGecersiz');
+      return;
+    }
+    setEsikKaydediliyor(true);
+    setHata(null);
+    setBildirim(null);
+    try {
+      const sonuc = await satinAlmaEsigiGuncelle(deger);
+      setEsikDeger(String(sonuc.deger));
+      setBildirim(t('yonetim.esikGuncellendi'));
+    } catch (e) {
+      setHata(e);
+    } finally {
+      setEsikKaydediliyor(false);
+    }
+  }
+
   if (!kullanici) {
     return null;
   }
@@ -169,6 +204,28 @@ export function FormOnayYazismalar() {
 
       {bildirim && <div className="uyari uyari-basari">{bildirim}</div>}
       {hata !== null && <div className="uyari uyari-hata">{hataMetni(hata, t)}</div>}
+
+      {kullanici?.rol === 'ADMIN' && (
+        <section className="ayar-kart detay-kart">
+          <h2>{t('yonetim.esikBaslik')}</h2>
+          <p className="soluk">{t('yonetim.esikAciklama')}</p>
+          <form className="ayar-form" onSubmit={esikKaydet}>
+            <label className="alan">
+              <span>{t('yonetim.esikEtiket')}</span>
+              <input
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={esikDeger}
+                onChange={(e) => setEsikDeger(e.target.value)}
+              />
+            </label>
+            <button type="submit" className="dugme" disabled={esikKaydediliyor}>
+              {esikKaydediliyor ? t('yonetim.esikKaydediliyor') : t('yonetim.esikKaydet')}
+            </button>
+          </form>
+        </section>
+      )}
 
       <div className="filtreler">
         <select

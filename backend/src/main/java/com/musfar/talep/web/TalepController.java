@@ -11,6 +11,7 @@ import com.musfar.talep.dto.CopKutusuTalebi;
 import com.musfar.talep.dto.OnayIstegi;
 import com.musfar.talep.dto.PazarArastirmaIstegi;
 import com.musfar.talep.dto.RedIstegi;
+import com.musfar.talep.dto.TalepGuncellemeIstegi;
 import com.musfar.talep.dto.TalepTedarikciFormuDto;
 import com.musfar.talep.dto.TalepYaniti;
 import com.musfar.talep.dto.TedarikciFormGonderimDto;
@@ -29,6 +30,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -129,6 +131,14 @@ public class TalepController {
 
         return talepServisi.olustur(kullaniciId, baslik, aciklama, kategori, tutarTahmini,
                 miktarDegeri, aciliyetDegeri, tedarikciButce, yorumEksikBilgi, foto);
+    }
+
+    @PutMapping("/{id}")
+    public TalepYaniti guncelle(@PathVariable Long id,
+                                HttpServletRequest request,
+                                @RequestBody(required = false) TalepGuncellemeIstegi istek) {
+        long kullaniciId = kullaniciId(request, "talep.duzenlemeGiris");
+        return talepServisi.guncelle(id, kullaniciId, istek);
     }
 
     @PostMapping("/{id}/onayla")

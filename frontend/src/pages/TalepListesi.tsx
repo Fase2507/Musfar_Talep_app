@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
-import { talepleriGetir } from '../api';
+import { satinAlmaEsigiGetir, talepleriGetir } from '../api';
 import { useKimlik } from '../auth';
 import { DurumEtiketi } from '../components/DurumEtiketi';
 import { TokyleGorsel } from '../components/TokyleGorsel';
@@ -33,8 +33,15 @@ export function TalepListesi() {
   const [siralama, setSiralama] = useState<'yeni' | 'aciliyet' | 'tutar'>('yeni');
   const [aciliyet, setAciliyet] = useState('');
   const [ikinciOnay, setIkinciOnay] = useState(false);
+  const [esik, setEsik] = useState(5000);
   const [yukleniyor, setYukleniyor] = useState(true);
   const [hata, setHata] = useState<unknown>(null);
+
+  useEffect(() => {
+    satinAlmaEsigiGetir()
+      .then((sonuc) => setEsik(sonuc.deger))
+      .catch(() => setEsik(5000));
+  }, []);
 
   useEffect(() => {
     if (!kullanici) {
@@ -65,24 +72,24 @@ export function TalepListesi() {
         );
         const birlesik = new Map<number, Talep>();
         gruplar.flat().forEach((talep) => birlesik.set(talep.id, talep));
-         let sonuc = [...birlesik.values()];
-         if (aciliyet) {
-           sonuc = sonuc.filter((t) => t.aciliyet === aciliyet);
-         }
-         if (ikinciOnay) {
-           sonuc = sonuc.filter((t) => (t.tutarTahmini ?? 0) >= 5000);
-         }
-         sonuc = sonuc.sort((a, b) => {
-           if (siralama === 'aciliyet') {
-             const siralamaAciliyet = (t: Talep) =>
-               t.aciliyet === 'YUKSEK' ? 3 : t.aciliyet === 'ORTA' ? 2 : 1;
-             return siralamaAciliyet(b) - siralamaAciliyet(a);
-           }
-           if (siralama === 'tutar') {
-             return (b.tutarTahmini ?? 0) - (a.tutarTahmini ?? 0);
-           }
-           return b.createdAt.localeCompare(a.createdAt);
-         });
+        let sonuc = [...birlesik.values()];
+        if (aciliyet) {
+          sonuc = sonuc.filter((t) => t.aciliyet === aciliyet);
+        }
+        if (ikinciOnay) {
+          sonuc = sonuc.filter((t) => (t.tutarTahmini ?? 0) >= esik);
+        }
+        sonuc = sonuc.sort((a, b) => {
+          if (siralama === 'aciliyet') {
+            const siralamaAciliyet = (t: Talep) =>
+              t.aciliyet === 'YUKSEK' ? 3 : t.aciliyet === 'ORTA' ? 2 : 1;
+            return siralamaAciliyet(b) - siralamaAciliyet(a);
+          }
+          if (siralama === 'tutar') {
+            return (b.tutarTahmini ?? 0) - (a.tutarTahmini ?? 0);
+          }
+          return b.createdAt.localeCompare(a.createdAt);
+        });
         if (!iptal) {
           setTalepler(sonuc);
         }
@@ -101,7 +108,7 @@ export function TalepListesi() {
       iptal = true;
       clearTimeout(zamanlayici);
     };
-  }, [durum, kategori, arama, kapsam, kullanici, siralama, aciliyet, ikinciOnay]);
+  }, [durum, kategori, arama, kapsam, kullanici, siralama, aciliyet, ikinciOnay, esik]);
 
   const varsayilanKapsamEtiketi =
     kullanici?.rol === 'CALISAN' ? t('liste.kendiTaleplerim') : t('liste.birimim');
@@ -177,7 +184,7 @@ export function TalepListesi() {
           onClick={() => setIkinciOnay((v) => !v)}
           aria-pressed={ikinciOnay}
         >
-          {t('liste.ikinciOnayChip')}
+          {t('liste.ikinciOnayChip', { esik: tutarBicimle(esik, dil) ?? '' })}
         </button>
         {kapsamSecilebilir ? (
           <select

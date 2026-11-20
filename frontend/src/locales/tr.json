@@ -4,7 +4,8 @@
                      "dilSec":  "Dil seçimi"
                  },
     "menu":  {
-                 "talepler":  "Talepler",
+                  "anaMenu":  "Ana menü",
+                  "talepler":  "Talepler",
                  "yeniTalep":  "Yeni Talep",
                  "copKutusu":  "Çöp Kutusu",
                  "kullanicilar":  "Kullanıcılar",
@@ -82,7 +83,7 @@
                   "siralamaYeni":  "En Yeni (Varsayılan)",
                   "siralamaAciliyet":  "Aciliyet (Yüksek → Düşük)",
                   "siralamaTutar":  "Tutar (Büyük → Küçük)",
-                  "ikinciOnayChip":  "≥ 5.000 TL (İkinci Onay Bekleyenler)"
+                   "ikinciOnayChip":  "≥ {{esik}} (İkinci Onay Bekleyenler)"
               },
     "copKutusu":  {
                       "baslik":  "Çöp Kutusu",
@@ -164,9 +165,19 @@
                  "hataAciliyet":  "Lütfen bir aciliyet seçin.",
                  "tedarikciButceEtiket":  "Tedarikçi / Bütçe",
                  "tedarikciButcePlaceholder":  "Tedarikçi veya bütçe bilgisi",
-                 "yorumEksikBilgiEtiket":  "Yorum / Eksik Bilgi",
-                 "yorumEksikBilgiPlaceholder":  "Ek bilgi veya eksik bilgi..."
-             },
+                   "yorumEksikBilgiEtiket":  "Yorum / Eksik Bilgi",
+                   "yorumEksikBilgiPlaceholder":  "Ek bilgi veya eksik bilgi...",
+                   "olusturuldu":  "Talebiniz oluşturuldu (#{{id}}). Birim amirinizin onayının ardından satın alma süreci başlar."
+              },
+     "duzenleme":  {
+                       "baslik":  "Talebi düzenle",
+                       "kaydet":  "Değişiklikleri kaydet",
+                       "hataAlanlar":  "Başlık, açıklama, kategori ve miktar alanlarını geçerli biçimde doldurun.",
+                       "guncellendi":  "Talep güncellendi."
+                   },
+     "ayar":  {
+                  "degerGecersiz":  "Lütfen sıfırdan büyük, en fazla iki ondalık basamaklı bir eşik giriniz."
+              },
     "aciliyet":  {
                      "DUSUK":  "Düşük",
                      "ORTA":  "Orta",
@@ -174,8 +185,9 @@
                  },
     "detay":  {
                   "geri":  "← Talepler",
-                  "silButon":  "Talebi Sil",
-                  "aciklama":  "Açıklama",
+                   "silButon":  "Talebi Sil",
+                   "kararaGit":  "Karara git",
+                   "aciklama":  "Açıklama",
                   "bilgiler":  "Talep bilgileri",
                   "talepEden":  "Talep eden",
                   "birim":  "Birim",
@@ -197,7 +209,7 @@
                   "ikinciOnayTarihi":  "2. onay tarihi",
                   "ikinciOnayNotu":  "2. onay notu",
                   "ikinciOnayBaslik":  "İkinci onay ver",
-                  "ikinciOnayAciklama":  "5.000 TL ve üzeri talepler için ikinci onay gereklidir; bu onayı Yönetici verir.",
+                   "ikinciOnayAciklama":  "{{esik}} ve üzeri talepler için ikinci onay gereklidir; bu onayı Yönetici verir.",
                   "ikinciOnayNotuEtiket":  "Not (opsiyonel)",
                   "ikinciOnayNotuPlaceholder":  "İkinci onay notu ekleyebilirsiniz.",
                   "ikinciOnayButon":  "İkinci onay ver",
@@ -232,10 +244,12 @@
                   "beklenmeyen":  "Beklenmeyen bir hata oluştu."
               },
     "hata":  {
-                 "sunucuyaUlasilamadi":  "Sunucuya ulaşılamıyor. Servisler kapalı olabilir; kök dizinde basla.ps1 çalıştırın.",
-                 "istekBasarisiz":  "İstek başarısız oldu.",
-                 "bilinmeyen":  "Bilinmeyen bir hata oluştu."
-             },
+                  "sunucuyaUlasilamadi":  "Sunucuya ulaşılamıyor. Servisler kapalı olabilir; kök dizinde basla.ps1 çalıştırın.",
+                  "istekBasarisiz":  "İstek başarısız oldu.",
+                  "bulunamadi":  "İstenen kaynak bulunamadı.",
+                  "bilinmeyen":  "Bilinmeyen bir hata oluştu."
+              },
+
     "auth":  {
                  "gecersizKimlik":  "E-posta veya şifre hatalı.",
                  "kullaniciYok":  "Geçersiz kullanıcı.",
@@ -310,9 +324,15 @@
                     "guncellendi":  "Kullanıcı güncellendi.",
                     "pasiflestirildi":  "Kullanıcı pasifleştirildi.",
                     "aktiflestirildi":  "Kullanıcı aktifleştirildi.",
-                    "sifreSifirlaGonderildi":  "Şifre sıfırlama e-postası gönderildi.",
-                    "sifreSifirlaCalisiyor":  "E-posta gönderiliyor…"
-                },
+                     "sifreSifirlaGonderildi":  "Şifre sıfırlama e-postası gönderildi.",
+                     "sifreSifirlaCalisiyor":  "E-posta gönderiliyor…",
+                     "esikBaslik":  "Satın alma ikinci onay eşiği",
+                     "esikAciklama":  "Bu eşiğin üzerindeki onaylı talepler satın alınmadan önce Yönetici onayı gerektirir. Varsayılan değer 5.000 TL'dir.",
+                     "esikEtiket":  "Eşik tutarı (TL)",
+                     "esikKaydet":  "Eşiği kaydet",
+                     "esikKaydediliyor":  "Kaydediliyor…",
+                     "esikGuncellendi":  "İkinci onay eşiği güncellendi."
+                 },
     "talep":  {
                   "olusturmaGiris":  "Talep açmak için giriş yapmalısınız.",
                   "kararGiris":  "Karar vermek için giriş yapmalısınız.",
@@ -342,7 +362,7 @@
                   "teslimDurum":  "Sadece satın alınan talepler teslim edilebilir.",
                   "zatenSatinAlindi":  "Bu talep zaten satın alınmış.",
                   "zatenTeslimEdildi":  "Bu talep zaten teslim edilmiş.",
-                  "ikinciOnayGerekli":  "5.000 TL ve üzeri talepler için ikinci farklı onay gereklidir.",
+                   "ikinciOnayGerekli":  "Belirlenen eşik ve üzeri talepler için ikinci farklı onay gereklidir.",
                   "miktarGecersiz":  "Miktar en az 1 olmalıdır.",
                   "aciliyetGecersiz":  "Geçersiz aciliyet değeri.",
                   "mukerrerUyarisi":  "Bu başlık ve aciliyet ile son 24 saatte benzer bir talep oluşturuldu.",
@@ -577,10 +597,10 @@
                       "teslimEtOnay":  "Bu talebi teslim edildi olarak işaretlemek istediğinize emin misiniz?",
                       "satinAlindi":  "Talep satın alındı.",
                       "teslimEdildi":  "Talep teslim edildi.",
-                      "satinAlan":  "Satın alan: {{ad}}",
-                      "teslimEden":  "Teslim eden: {{ad}}",
-                      "birOnay":  "1. onay: {{ad}}",
-                      "ikinciOnayVar":  "2. onay: {{ad}} • {{tarih}}",
+                       "satinAlan":  "Satın alan:",
+                       "teslimEden":  "Teslim eden:",
+                       "birOnay":  "1. onay:",
+                       "ikinciOnayVar":  "2. onay:",
                       "ikinciOnayBekleniyor":  "2. onay bekleniyor",
                       "yukleniyor":  "Yükleniyor…"
                   },

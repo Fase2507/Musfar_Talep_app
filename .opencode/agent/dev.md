@@ -41,11 +41,11 @@ npm --prefix frontend run build
 
 Komutlardan biri başarısızsa düzeltmeden bitirme.
 
-**Test sahipliği:** `mvn -f backend test`, Playwright E2E (`test:e2e`) ve benzeri
-tam test koşuları **senin görevin değildir**; bunları koşma ve raporunda test
-sonucu iddia etme. Tam test/E2E yalnızca `tester` ajanı tarafından, kullanıcı
-`tester start` ile tetiklediğinde koşulur. Görev dosyalarındaki "Doğrulama
-Komutları" bölümü tester içindir.
+**Test kuralı:** `mvn -f backend test`, Playwright E2E (`test:e2e`) ve benzeri
+test koşularını **asla koşma**. Yalnızca kullanıcı bu göreve özel açıkça
+"test yap" derse test çalıştırılabilir. `tester` ajanı kaldırıldı; test denetimi
+için ayrı ajan çağrılmaz. Görev dosyalarındaki "Doğrulama Komutları" bölümü
+dev için bağlayıcı değildir; sen yalnızca derleme yaparsın.
 
 ## Rapor formatı
 

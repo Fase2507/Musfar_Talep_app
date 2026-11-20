@@ -93,18 +93,20 @@ a {
 }
 
 .ustbar-ic {
-  max-width: 1120px;
+  max-width: 1440px;
   margin: 0 auto;
-  padding: 12px 20px;
+  padding: 10px 20px;
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: 18px;
+  min-width: 0;
 }
 
 .marka {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex: 0 0 auto;
   color: #fff;
   text-decoration: none;
   font-weight: 700;
@@ -135,16 +137,25 @@ a {
 
 .menu {
   display: flex;
-  gap: 6px;
-  flex: 1;
+  align-items: center;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: wrap;
 }
 
 .menu a {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
   color: #dbe6f0;
   text-decoration: none;
-  padding: 7px 12px;
+  padding: 8px 12px;
   border-radius: 8px;
+  font-size: 13px;
   font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 .menu a:hover {
@@ -159,7 +170,8 @@ a {
 .kullanici-kutu {
   display: flex;
   align-items: center;
-  gap: 14px;
+  flex: 0 0 auto;
+  gap: 10px;
 }
 
 .kullanici-bilgi {
@@ -168,6 +180,15 @@ a {
   text-align: right;
   color: #fff;
   line-height: 1.25;
+}
+
+.kullanici-bilgi strong {
+  display: block;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
 }
 
 .kullanici-bilgi span {
@@ -291,6 +312,16 @@ a {
 
 .ustbar .dugme.ikincil:hover {
   background: rgba(255, 255, 255, 0.12);
+}
+
+.ustbar .dil-secici button {
+  padding: 6px 10px;
+}
+
+.ustbar .dugme.kucuk {
+  padding: 7px 14px;
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .form {
@@ -788,6 +819,14 @@ input[type='file'] {
   margin: 8px 0 4px;
 }
 
+.detay-aksiyonlar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .rozet-satiri {
   display: flex;
   gap: 8px;
@@ -807,6 +846,21 @@ input[type='file'] {
   border-radius: var(--yaricap);
   padding: 22px;
   box-shadow: var(--golge);
+}
+
+.ayar-kart {
+  margin-bottom: 20px;
+}
+
+.ayar-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.ayar-form .alan {
+  max-width: 220px;
 }
 
 .aciklama-metni {
@@ -901,6 +955,13 @@ input[type='file'] {
   max-width: 440px;
   width: 100%;
 }
+
+.talep-duzenleme-dialog {
+  max-width: 640px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
 
 .silme-dialog h2 {
   margin-bottom: 10px;
@@ -1037,16 +1098,13 @@ input[type='file'] {
 @media (max-width: 720px) {
   .ustbar-ic {
     flex-wrap: wrap;
-    gap: 10px 16px;
+    gap: 10px 14px;
   }
 
   .menu {
     order: 3;
     width: 100%;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: thin;
+    flex-wrap: wrap;
   }
 
   .kullanici-kutu {
@@ -1055,11 +1113,7 @@ input[type='file'] {
   }
 
   .kullanici-bilgi strong {
-    display: block;
     max-width: 110px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .kullanici-bilgi span {
@@ -1093,6 +1147,12 @@ input[type='file'] {
   .detay-baslik .dugme {
     width: 100%;
   }
+
+  .detay-aksiyonlar {
+    width: 100%;
+    justify-content: stretch;
+  }
+
 
   .kapsayici {
     padding: 20px 14px 48px;
@@ -1795,8 +1855,10 @@ input[type='file'] {
   background: #dc2626;
   color: #fff;
   border-radius: 999px;
-  padding: 0 6px;
-  font-size: 0.75rem;
+  padding: 1px 6px;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  white-space: nowrap;
 }
 .aciliyet-rozeti {
   display: inline-flex;

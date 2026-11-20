@@ -4,7 +4,8 @@
                      "dilSec":  "Language selection"
                  },
     "menu":  {
-                 "talepler":  "Requests",
+        "anaMenu":  "Main menu",
+        "talepler":  "Requests",
                  "yeniTalep":  "New Request",
                  "copKutusu":  "Trash",
                  "kullanicilar":  "Users",
@@ -78,7 +79,7 @@
                   "siralamaYeni":  "Newest (Default)",
                   "siralamaAciliyet":  "Urgency (High → Low)",
                   "siralamaTutar":  "Amount (High → Low)",
-                  "ikinciOnayChip":  "≥ 5,000 TL (Second Approval Pending)"
+                   "ikinciOnayChip":  "≥ {{esik}} (Second Approval Pending)"
               },
     "copKutusu":  {
                       "baslik":  "Trash",
@@ -160,9 +161,19 @@
                  "hataAciliyet":  "Please select an urgency.",
                  "tedarikciButceEtiket":  "Supplier / Budget",
                  "tedarikciButcePlaceholder":  "Supplier or budget information",
-                 "yorumEksikBilgiEtiket":  "Comment / Missing Information",
-                 "yorumEksikBilgiPlaceholder":  "Additional or missing information..."
-             },
+                   "yorumEksikBilgiEtiket":  "Comment / Missing Information",
+                   "yorumEksikBilgiPlaceholder":  "Additional or missing information...",
+                   "olusturuldu":  "Your request was created (#{{id}}). The purchase process starts after your unit manager approves it."
+              },
+     "duzenleme":  {
+                       "baslik":  "Edit request",
+                       "kaydet":  "Save changes",
+                       "hataAlanlar":  "Please fill in the title, description, category and quantity fields correctly.",
+                       "guncellendi":  "Request updated."
+                   },
+     "ayar":  {
+                  "degerGecersiz":  "Please enter a threshold greater than zero with at most two decimals."
+              },
     "aciliyet":  {
                      "DUSUK":  "Low",
                      "ORTA":  "Medium",
@@ -170,8 +181,9 @@
                  },
     "detay":  {
                    "geri":  "← Requests",
-                   "silButon":  "Delete Request",
-                   "aciklama":  "Description",
+                    "silButon":  "Delete Request",
+                    "kararaGit":  "Go to decision",
+                    "aciklama":  "Description",
                    "bilgiler":  "Request details",
                    "talepEden":  "Requested by",
                    "birim":  "Department",
@@ -193,7 +205,7 @@
                   "ikinciOnayTarihi":  "2nd approval date",
                   "ikinciOnayNotu":  "2nd approval note",
                   "ikinciOnayBaslik":  "Grant second approval",
-                  "ikinciOnayAciklama":  "Requests of 5,000 TL and above require a second approval, granted by the administrator.",
+                   "ikinciOnayAciklama":  "Requests of {{esik}} and above require a second approval, granted by the administrator.",
                   "ikinciOnayNotuEtiket":  "Note (optional)",
                   "ikinciOnayNotuPlaceholder":  "You can add a second-approval note.",
                   "ikinciOnayButon":  "Grant second approval",
@@ -228,10 +240,12 @@
                   "beklenmeyen":  "An unexpected error occurred."
               },
     "hata":  {
-                 "sunucuyaUlasilamadi":  "The server cannot be reached. Services may be down; run basla.ps1 from the project root.",
-                 "istekBasarisiz":  "Request failed.",
-                 "bilinmeyen":  "An unknown error occurred."
-             },
+                  "sunucuyaUlasilamadi":  "The server cannot be reached. Services may be down; run basla.ps1 from the project root.",
+                  "istekBasarisiz":  "Request failed.",
+                  "bulunamadi":  "The requested resource was not found.",
+                  "bilinmeyen":  "An unknown error occurred."
+              },
+
     "auth":  {
                  "gecersizKimlik":  "Invalid email or password.",
                  "kullaniciYok":  "Invalid user.",
@@ -306,9 +320,15 @@
                     "guncellendi":  "User updated.",
                     "pasiflestirildi":  "User deactivated.",
                     "aktiflestirildi":  "User activated.",
-                    "sifreSifirlaGonderildi":  "Password reset email sent.",
-                    "sifreSifirlaCalisiyor":  "Sending email..."
-                },
+                     "sifreSifirlaGonderildi":  "Password reset email sent.",
+                     "sifreSifirlaCalisiyor":  "Sending email...",
+                     "esikBaslik":  "Second approval threshold",
+                     "esikAciklama":  "Approved requests above this threshold require administrator approval before purchase. The default value is 5,000 TRY.",
+                     "esikEtiket":  "Threshold amount (TRY)",
+                     "esikKaydet":  "Save threshold",
+                     "esikKaydediliyor":  "Saving...",
+                     "esikGuncellendi":  "Second approval threshold updated."
+                 },
     "talep":  {
                   "olusturmaGiris":  "You must sign in to create a request.",
                   "kararGiris":  "You must sign in to make a decision.",
@@ -338,7 +358,7 @@
                   "teslimDurum":  "Only purchased requests can be delivered.",
                   "zatenSatinAlindi":  "This request has already been purchased.",
                   "zatenTeslimEdildi":  "This request has already been delivered.",
-                  "ikinciOnayGerekli":  "Requests of 5,000 TL and above require a second different approval.",
+                   "ikinciOnayGerekli":  "Requests at or above the configured threshold require a second different approval.",
                   "miktarGecersiz":  "Quantity must be at least 1.",
                   "aciliyetGecersiz":  "Invalid urgency value.",
                    "mukerrerUyarisi":  "A similar request with this title and urgency was already created in the last 24 hours.",
@@ -549,10 +569,10 @@
                       "teslimEtOnay":  "Mark this request as delivered?",
                       "satinAlindi":  "Request purchased.",
                       "teslimEdildi":  "Request delivered.",
-                      "satinAlan":  "Purchaser: {{ad}}",
-                      "teslimEden":  "Delivered by: {{ad}}",
-                      "birOnay":  "1st approval: {{ad}}",
-                      "ikinciOnayVar":  "2nd approval: {{ad}} • {{tarih}}",
+                       "satinAlan":  "Purchaser:",
+                       "teslimEden":  "Delivered by:",
+                       "birOnay":  "1st approval:",
+                       "ikinciOnayVar":  "2nd approval:",
                       "ikinciOnayBekleniyor":  "2nd approval pending",
                       "yukleniyor":  "Loading..."
                   },

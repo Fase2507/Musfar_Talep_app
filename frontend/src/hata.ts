@@ -3,12 +3,13 @@ import { ApiHatasi } from './api';
 
 export function hataMetni(hata: unknown, t: TFunction): string {
   if (hata instanceof ApiHatasi) {
+    const mesaj = hata.mesaj?.trim();
+    if (mesaj && mesaj !== hata.kod) {
+      return mesaj;
+    }
     const ceviri = t(hata.kod, { defaultValue: '' });
     if (ceviri) {
       return ceviri;
-    }
-    if (hata.mesaj) {
-      return hata.mesaj;
     }
     return t('hata.bilinmeyen');
   }

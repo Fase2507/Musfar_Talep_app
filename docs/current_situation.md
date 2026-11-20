@@ -1,7 +1,7 @@
 # Musfar Talep Sistemi — Mevcut Durum
+Tarih: 2026-11-20
 
-Tarih: 2026-11-18
-Durum: **Faz 1 + Faz 2a/2b + Pazar Araştırması/Tedarikçi (13–18) çalışıyor; Görev 19–27 tamamlandı. Görev 24 tester PASS; Görev 23/25/26/27 tester denetimi bekliyor. Mobil en sona ertelendi; Amir onay ayrılığı (B20) şirket toplantısı sonrasına bırakıldı. Test sahipliği netleştirildi: dev yalnızca derleme yapar; mvn test/E2E yalnızca tester tarafından, kullanıcı tetiklemesiyle koşulur.**
+Durum: **Faz 1 + Faz 2a/2b + Pazar Araştırması/Tedarikçi (13–18) çalışıyor; Görev 19–30 tamamlandı. Görev 24 tester PASS; Görev 23/25/26/27/28/30 tester denetimi bekliyor; Görev 29 CSS-only olduğu için tester tetiklenmedi. Görev 30'da eşik ayarı Form Onay sayfasına taşındı ve canlı API üzerinden doğrulandı. Backend Docker build'i Maven `dependency:go-offline` adımında takıldığı için güncel JAR yerel derleme çıktısından servise alındı; eşik API'leri 5000 döndürüyor. Son genel UX provası 2026-11-20'de yapıldı ve yüksek/orta bulguları Görev 28'de ele alındı; kullanıcı geri bildirimiyle navbar scroll'u Görev 29'da kaldırıldı. Mobil en sona ertelendi; Amir onay ayrılığı (B20) şirket toplantısı sonrasına bırakıldı. Test sahipliği netleştirildi: dev yalnızca derleme yapar; mvn test/E2E yalnızca tester tarafından, kullanıcı tetiklemesiyle koşulur.**
 
 Özet:
 - Görev 01–12: önceki kapsam (talep, onay/red, soft delete, loglama, i18n, satın alma kuyruğu, hesap yönetimi, çöp kutusu, talep kalitesi) korunuyor.
@@ -12,6 +12,9 @@ Durum: **Faz 1 + Faz 2a/2b + Pazar Araştırması/Tedarikçi (13–18) çalış�
 - Görev 25: ikinci onay için bağımsız audit olayı (`TALEP_IKINCI_ONAYLANDI`), tedarikçi form olaylarının standardizasyonu, `docs/log-sozlesmesi.md` senkronu — dev **TAMAM** (118 test).
 - Görev 26: kuyruk sıralama deadlock çözümü (`PESSIMISTIC_WRITE` + `ORDER BY id ASC`), DB seviyesinde Türkçe arama (V16 `utf8mb4_turkish_ci`), 415/400 Content-Type; revizyonda HikariCP, Caffeine cache, `satinAlmaOzet`/`copKutusu` DB aggregate/JPQL — dev **TAMAM** (131 test, build OK). Tester tetiklenmedi.
 - Görev 27: tedarikçi bazlı teklif fiyatı/teslim süresi/not (V17), çoklu teklif karşılaştırma matrisi, "En Uygun Fiyat"/"Teklif Bekleniyor", yazdırılabilir form dökümü — dev **TAMAM** (yalnızca derleme; test/E2E koşulmadı). Tester tetiklenmedi.
+- Görev 28: son UX raporlarındaki hatalar (kuyruk `{ad}` placeholder'ı, form/geribildirim ve amir karar deneyimi) düzeltildi; 5.000 TL ikinci onay eşiği yönetici tarafından değiştirilebilir hale getirildi (V18 `sistem_ayarlari`, admin GET/PUT endpoint'i) — dev **TAMAM** (yalnızca derleme; test/E2E koşulmadı). Tester/UX tetiklenmedi.
+- Görev 29: kullanıcı şikayeti üzerine navbar'daki yatay scroll tamamen kaldırıldı; `.ustbar-ic` genişliği 1440px'e çıkarıldı; yalnızca navbar buton/link padding ve boşlukları estetik olarak düzenlendi — dev **TAMAM**, `npm --prefix frontend run build` başarılı. Görsel/E2E doğrulama yapılmadı.
+- Görev 30: satın alma eşiği kartı Kullanıcı Yönetimi'nden `/form-onaylar` sayfasına taşındı; yalnızca ADMIN'e gösteriliyor. Eşik değiştirme API'si canlı backend üzerinde 5100'e güncellenip kalıcılığı doğrulandı, ardından mevcut değer 5000'e geri alındı. Runtime hatasını gidermek için kaynak kod değişikliği yapılmadı; neden eski backend JAR'ının eşik controller'larını içermemesiydi.
 - Gelen form badge düzeltmesi: backend `bekleyenFormSayisi` ile gerçek bekleyen form sayısı; FormOnayYazismalar bekleyen formlu talebi önce seçiyor. Kullanıcı isteğiyle App.tsx'teki "gelen form" badge span'ı kaldırıldı; link/rota korundu.
 - UI: buton padding/margin düzeltmeleri ve talep kartı aciliyet renkleri uygulandı.
 - Mobil: **M01** (`docs/tasks/M01-mobil-iskelet.md`) — Flutter iskelet; login gerçek backend'e bağlı, token secure storage; `flutter analyze` 0 issue, `flutter test` 11/11, `flutter build apk --debug` PASS. Canlı emülatör provası yapılmadı.
@@ -48,7 +51,8 @@ Faz dışı / bilinçli ertelenen: gerçek dış entegrasyonlar, otomatik sipari
 | Log | `log-verisi` hacmi, `TALEP_LOG_DIR`, `MUSFAR_AUDIT` logger; 50MB dosya, 90 gün, 3GB cap |
 | E-posta | Gmail SMTP (.env, gitignored); Docker'da `app.mail.enabled=false` — gönderim işaretlenir, mail gitmez (çalışan ortamda `MAIL_ENABLED=true` gözlemi için tester notu) |
 | Konteyner | Docker Compose: mysql, backend, frontend (nginx) |
-| Test | JUnit/Spring Boot Test (**131**, Görev 26 revizyonu sonrası), Playwright (**62**, son tam koşum Görev 23), Flutter test (**11**) |
+| Test | JUnit/Spring Boot Test (**131**, Görev 26 revizyonu sonrası; Görev 28 yalnız derleme), Playwright (**62**, son tam koşum Görev 23), Flutter test (**11**) |
+| Sistem ayarı | `sistem_ayarlari` tablosu (V18), `satin_alma_esigi` varsayılan **5000**, Caffeine cache'li `AyarlarService`, ADMIN GET/PUT endpoint'i |
 
 Kod düzeni (öne çıkan):
 - `backend/.../domain/`: `Talep`, `Kullanici`, `Tedarikci`, `TalepTedarikci` (teklif kolonları), `TalepTedarikciFormu`, `SatinAlmaFormuDurumu`, `AmirFormDurumu`
@@ -67,7 +71,7 @@ Talep durumları: `YENI`, `ONAY_BEKLIYOR`, `ONAYLANDI`, `REDDEDILDI`, `SATIN_ALI
 Form durumları: `SatinAlmaFormuDurumu` (7 değer — enum sadeleştirmesi hâlâ borç B30), `AmirFormDurumu` (`BEKLIYOR`, `ONAYLANDI`, `REDDEDILDI`)
 Kategoriler: `SARF_MALZEME`, `KIRTASIYE`, `IT_EKIPMAN`, `ATOLYE_IG`, `TEMIZLIK`, `DIGER`
 
-Migration (Flyway): **V1–V17** uygulandı.
+Migration (Flyway): **V1–V18** uygulandı.
 - V1–V8: çekirdek, onay, soft delete, hesap/oturum, satın alma kuyruğu
 - V9: talep kalitesi; V10: pazar araştırması; V11: tedarikçi yönetimi
 - V12: tedarikçi seed (4); V13: tedarikçi mock veri (15; toplam 19)
@@ -75,6 +79,7 @@ Migration (Flyway): **V1–V17** uygulandı.
 - V15: `talepler.onay2_ad`, `onay2_notu` — ikinci onay kaydı (Görev 21)
 - **V16: `baslik`, `aciklama`, `birim` → `utf8mb4_turkish_ci` + JDBC `connectionCollation` (Görev 26)**
 - **V17: `talep_tedarikci` teklif kolonları + veri göçü (Görev 27)**
+- **V18: `sistem_ayarlari` tablosu + `satin_alma_esigi` varsayılan 5000 (Görev 28)**
 
 Gerçek tedarikçiler (V14, e-postalar gerçek — canlıda gönderim yapılmaz test dışında):
 fthsvr2026@gmail.com (Kırtasiye), fase2507@gmail.com (Gıda), fatihsever2002@gmail.com (Tekstil), emine43senlik@gmail.com (Elektrik-Elektronik).
@@ -103,8 +108,11 @@ Demo hesaplar (şifre `1234`): elif id1 (ÇALISAN, İdari İşler), burak id2, m
 | POST | `/api/talepler/{id}/ikinci-onay` | Görev 21: ADMIN ikinci onay (5.000 TL+ ONAYLANDI talep) |
 | GET/POST/PUT/DELETE | `/api/tedarikciler` | tedarikçi CRUD (ADMIN/SATIN_ALMA); liste Caffeine cache'li |
 | GET | `/api/tedarikciler/talep/{talepId}` | talebe bağlı tedarikçiler + teklif bilgileri |
+| GET/PUT | `/api/admin/ayar/satin-alma-esigi` | **Görev 28:** ADMIN satın alma eşiğini okur/günceller (varsayılan 5000) |
+| GET | `/api/ayar/satin-alma-esigi` | **Görev 28:** frontend için güncel eşik |
+| PUT | `/api/talepler/{id}` | **Görev 28:** çalışan kendi "Yeni" talebini düzenler |
 
-Hata gövdesi: `{"hata": "...", "hataKodu": "..."}` (i18n/Accept-Language ile). Desteklenmeyen Content-Type artık **415** döner (`istek.medyaTuru`); 500 değil.
+Hata gövdesi: `{"hata": "...", "hataKodu": "..."}` (i18n/Accept-Language ile). Desteklenmeyen Content-Type artık **415** döner (`istek.medyaTuru`); 500 değil. 5.000 TL eşiği artık hardcoded değil; `sistem_ayarlari.satin_alma_esigi` üzerinden ADMIN tarafından güncellenebilir.
 
 ## 5. Arayüz
 
@@ -112,7 +120,11 @@ Hata gövdesi: `{"hata": "...", "hataKodu": "..."}` (i18n/Accept-Language ile). 
 - Form Onay / Yazışmalar: `/form-onaylar` (SATIN_ALMA + BIRIM_AMIRI + ADMIN) — satın alma sorumlusu gelen formu notla amire iletir, amir karar verir; zaman çizelgesi; bağlamlı karar diyaloğu; tedarikçi bazlı teklif karşılaştırma
 - Satın alma formu: `/talep/:id/satin-alma-formu?print=1` — yazdırılabilir A4 form; tüm tedarikçilerin kendi teklifleri dökümde
 - Tedarikçi Yönetimi: `/tedarikciler` (ADMIN/SATIN_ALMA), liste/filtre/CRUD, e-posta alanı
-- Talep listesi: aciliyet/tutar sıralama, aciliyet ve ≥5.000 TL filtreleri, aciliyet renk rozetleri, sayfa başına sayaç/badge
+- Talep listesi: aciliyet/tutar sıralama, aciliyet ve ≥5.000 TL filtreleri (eşik güncel değerden okunur), aciliyet renk rozetleri, sayfa başına sayaç/badge
+- Satın alma kuyruğu: onay sütununda gerçek karar veren adı; `{ad}` placeholder kaldırıldı
+- Form Onay / Yazışmalar: satın alma eşiği kartı yalnızca ADMIN'e görünür; GET/PUT ile eşik güncellenebilir (Görev 30)
+- Navbar: buton padding/margin düzeltildi
+- Talep detayı: mükerrer uyarısı, "Karara git" kısayolu; çalışan kendi "Yeni" talebini düzenleyebilir; form gönderim geri bildirimi iyileştirildi
 - Çöp kutusu: seçim yokken "Hepsini Kalıcı Sil" pasif; açık Türkçe onay diyaloğu
 - Menü: BIRIM_AMIRI için karar bekleyen sayaç rozeti; "gelen form" badge span'ı kullanıcı isteğiyle kaldırıldı (link/rota korunuyor)
 - Önceki sayfalar: giriş/kayıt/şifre, talep listesi/detay/yeni talep, çöp kutusu, kullanıcı yönetimi, satın alma kuyruğu
@@ -129,15 +141,19 @@ Portlar:
 
 Başlatma: `powershell -ExecutionPolicy Bypass -File .\basla.ps1` (Docker + Vite). Kod/migration değişikliğinden sonra `docker compose up -d --build`.
 
+2026-11-20 backend runtime notu: `docker compose build backend` Maven `dependency:go-offline` aşamasında uzun süre ilerlemedi. Mevcut yerel `backend/target/talep-sistemi-0.1.0.jar` doğrulanıp backend container'ına alındı; güncel container image etiketi bu JAR ile saklandı ve servis yeniden oluşturuldu. Frontend yerel Vite ile çalıştığından frontend container'ı build edilmedi. Bu image güncellemesi çalışma ortamına özeldir; image build adımındaki Maven beklemesi ayrıca çözülmüş sayılmaz.
+
 E-posta: Gmail SMTP bilgileri `.env`'de (gitignored). Docker'da `app.mail.enabled=false` hedeflenir; tester 19/20 raporunda çalışan konteynerde `MAIL_ENABLED=true` gözlemi vardır, demo/test öncesi kontrol edilmeli. Tedarikçi e-postaları gerçek — test sırasında toplu/otomatik gönderim yok.
 
 ## 7. Doğrulama durumu
 
-- Backend: **131/131 PASS** (Görev 26 revizyonu; 118 → Hikari/Caffeine/aggregate testleri ile 131). Görev 27 yalnızca derleme ile doğrulandı; test koşulmadı.
-- Frontend build: **başarılı** (Görev 27 dahil). Playwright: **62/62 PASS** (son tam koşum Görev 23; Görev 27 sonrası koşulmadı).
+- Backend: **131/131 PASS** (Görev 26 revizyonu; 118 → Hikari/Caffeine/aggregate testleri ile 131). Görev 27/28 yalnızca derleme ile doğrulandı; test koşulmadı. Görev 28 yalnızca test kaynaklarını yeni `AyarlarService` kurucu imzasına uyarladı.
+- Eşik runtime doğrulaması: yeni backend JAR ile `/api/ayar/satin-alma-esigi` ve `/api/admin/ayar/satin-alma-esigi` GET uçları `5000` döndürdü. Admin PUT ile geçici `5100` güncellemesi ve geri okuma başarılı oldu; değer ardından `5000`'e geri yüklendi. Görev 30 için bağımsız tester koşusu yapılmadı.
+- Frontend build: **başarılı** (Görev 27, 28 ve 29 dahil). Playwright: **62/62 PASS** (son tam koşum Görev 23; Görev 27/28/29 sonrası koşulmadı).
 - Flutter: analyze 0 issue, test 11/11, `flutter build apk --debug` PASS.
 - Docker/Flyway: V16 uygulandı (Türkçe collation); V17 migration dosyası mevcut ancak Docker imajı yeniden build edilmeden eski imaj çalışır.
-- Tester: Görev 13-v2 PASS; Görev 19/20 PASS (19/19 AC); Görev 24 PASS (AC-1..AC-5). Görev 23/25/26/27 için `tester start` tetiklenmedi → **denetlenmedi**.
+- UX: **2026-11-20 genel prova** yapıldı (`docs/feedback/ux/2026-11-20-ux-genel-prova.md`, ekranlar `docs/feedback/ekranlar/2026-11-20-uxgenel-*.png`); backend 502, 5.000 TL+ ikinci onay netliği, kuyruk `{ad}` placeholder'ı vb. bulgular Görev 28'de ele alındı; yeniden UX provası tetiklenmedi.
+- Tester: Görev 13-v2 PASS; Görev 19/20 PASS (19/19 AC); Görev 24 PASS (AC-1..AC-5). Görev 23/25/26/27/28 için `tester start` tetiklenmedi → **denetlenmedi**.
 - UX: dört koşu raporu; Görev 22 doğrulaması 12/12 PASS; ekran görüntüleri `docs/feedback/ekranlar/`.
 - Test sahipliği: `.opencode/agent/dev.md` ve `AGENTS.md` gereği dev yalnızca `mvn -DskipTests package` + frontend build koşar; `mvn test`/Playwright E2E tester'a aittir.
 
@@ -166,6 +182,9 @@ E-posta: Gmail SMTP bilgileri `.env`'de (gitignored). Docker'da `app.mail.enable
 | **25** | **Audit log kapsam + ikinci onay olayı** | **TAMAM** | 118 test; `TALEP_IKINCI_ONAYLANDI`, `docs/log-sozlesmesi.md` |
 | **26** | **Kuyruk deadlock + Türkçe arama + DB koruma revizyonu** | **TAMAM** | V16; 131 test; HikariCP, Caffeine, DB aggregate; tester tetiklenmedi |
 | **27** | **Tedarikçi teklif fiyat modeli + çoklu teklif matrisi (B30)** | **TAMAM (dev)** | V17; yalnızca derleme; test/E2E tester'da bekliyor |
+| **28** | **Son UX hataları + navbar + yönetici 5.000 TL eşiği** | **TAMAM (dev)** | V18 `sistem_ayarlari`; `{ad}` placeholder kaldırıldı; navbar spacing; kendi talebini düzenleme; yalnızca derleme; tester/UX bekliyor |
+| **29** | **Navbar scroll kaldırma ve buton boşlukları** | **TAMAM (dev)** | CSS-only; frontend build başarılı; görsel/E2E doğrulama yapılmadı |
+| **30** | **Eşik ayarını Form Onay sayfasına taşıma ve denetim** | **TAMAM (çalışma ortamında doğrulandı)** | UI kartı `/form-onaylar` sayfasında ADMIN'e özel; GET/PUT ve kalıcılık API'den doğrulandı; eski Docker JAR güncellendi. Tester tetiklenmedi |
 | **M01** | **Flutter mobil iskelet** | **TAMAM** | 11/11 test; canlı emülatör provası yok |
 
 ## 9. Bilinen sorunlar ve teknik borç
@@ -202,7 +221,7 @@ V1 seed + prova/test artıkları nedeniyle DB kirlidir. **Veri silme yapılmadı
 
 ## 11. Kalan işler ve gelecek görevler
 
-1. **Tester denetimleri (kullanıcı tetiklemesiyle):** Görev 23, 25, 26, 27. Özellikle Görev 27 için AC-1..AC-5 ve Görev 26 için AC-1..AC-9.
+1. **Tester denetimleri (kullanıcı tetiklemesiyle):** Görev 23, 25, 26, 27, 28, 30. Özellikle Görev 28 için AC-1..AC-5 (admin eşiği, `{ad}` placeholder, navbar, geri bildirim), Görev 30 için eşik ayarı taşıma/değiştirme ve Görev 26 için AC-1..AC-9.
 2. **Çöp kutusu toplu silme FK hatası:** formlar → talep_tedarikci → talep silme sırası ve form dosyası temizliği; ayrı görev.
 3. **Görev 23 sayfalama:** Görev 26 kapsamından devredilen sayfalama/API sözleşmesi işi.
 4. **Async mail/PDF:** transaction dışına alma; ayrı görev.
@@ -211,7 +230,7 @@ V1 seed + prova/test artıkları nedeniyle DB kirlidir. **Veri silme yapılmadı
 7. **B20 (Amir onay ayrılığı):** Şirket toplantısı sonrası (alternatif: amir talebini yönetici onaylar).
 8. **B30 kalanı:** `SatinAlmaFormuDurumu` enum sadeleştirmesi + boolean temizliği.
 9. **Demo veri sıfırlama:** Kullanıcı onayıyla `docker compose down -v && docker compose up -d`.
-10. **Docker imaj tazeleme:** V16/V17 ve Görev 25–27 kodu için `docker compose up -d --build`.
+10. **Docker imaj tazeleme:** V16/V17/V18 ve Görev 25–30 kodu için `docker compose up -d --build`; Maven Docker build'i `dependency:go-offline` aşamasında takıldığı için build sorunu ayrıca incelenmeli.
 
 ## 12. Ajan süreci
 

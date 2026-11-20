@@ -9,6 +9,7 @@ import type {
   SatinAlmaOzet,
   Talep,
   TalepFiltresi,
+  TalepGuncellemeIstegi,
   TalepTedarikciFormu,
   Tedarikci,
   TedarikciFiltresi,
@@ -436,6 +437,26 @@ export function satinAlmaOzet(): Promise<SatinAlmaOzet> {
 
 export function talepOlustur(veri: FormData): Promise<Talep> {
   return istek<Talep>('/talepler', { method: 'POST', body: veri });
+}
+
+export function talepGuncelle(id: number | string, veri: TalepGuncellemeIstegi): Promise<Talep> {
+  return istek<Talep>(`/talepler/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(veri),
+  });
+}
+
+export function satinAlmaEsigiGetir(): Promise<{ deger: number }> {
+  return istek<{ deger: number }>('/ayar/satin-alma-esigi');
+}
+
+export function satinAlmaEsigiGuncelle(deger: number): Promise<{ deger: number }> {
+  return istek<{ deger: number }>('/admin/ayar/satin-alma-esigi', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ deger }),
+  });
 }
 
 export interface KullaniciYaniti2 {

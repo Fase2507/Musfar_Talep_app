@@ -1,18 +1,28 @@
 import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { talebiIkinciOnayla, talebiOnayla, talebiReddet, talebiSil, talepGetir } from '../api';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import {
+  satinAlmaEsigiGetir,
+  talebiIkinciOnayla,
+  talebiOnayla,
+  talebiReddet,
+  talebiSil,
+  talepGetir,
+  talepGuncelle,
+} from '../api';
 import { useKimlik } from '../auth';
 import { DurumEtiketi } from '../components/DurumEtiketi';
 import { TokyleGorsel } from '../components/TokyleGorsel';
 import { hataMetni } from '../hata';
-import { tarihBicimle, tutarBicimle } from '../types';
-import type { Talep } from '../types';
+import { ACILIYET_KODLARI, KATEGORI_KODLARI, tarihBicimle, tutarBicimle } from '../types';
+import type { Talep, TalepGuncellemeIstegi } from '../types';
 
 export function TalepDetay() {
   const { t, i18n } = useTranslation();
   const { id } = useParams();
   const navigate = useNavigate();
+  const konum = useLocation();
   const { kullanici } = useKimlik();
   const dil = i18n.resolvedLanguage ?? i18n.language;
   const [talep, setTalep] = useState<Talep | null>(null);
@@ -26,6 +36,17 @@ export function TalepDetay() {
   const [basariKodu, setBasariKodu] = useState<string | null>(null);
   const [silmeOnayi, setSilmeOnayi] = useState(false);
   const [siliniyor, setSiliniyor] = useState(false);
+  const [esik, setEsik] = useState(5000);
+  const [duzenlemeAcik, setDuzenlemeAcik] = useState(false);
+  const [duzenleniyor, setDuzenleniyor] = useState(false);
+
+  const bildirim = konum.state as { basari?: string; mukerrer?: boolean } | null;
+
+  useEffect(() => {
+    satinAlmaEsigiGetir()
+      .then((sonuc) => setEsik(sonuc.deger))
+      .catch(() => setEsik(5000));
+  }, []);
 
   useEffect(() => {
     let iptal = false;
@@ -146,6 +167,48 @@ export function TalepDetay() {
     }
   }
 
+  async function duzenlemeKaydet(olay: FormEvent<HTMLFormElement>) {
+    olay.preventDefault();
+    if (!talep || duzenleniyor) {
+      return;
+    }
+    const veri = new FormData(olay.currentTarget);
+    const baslik = String(veri.get('baslik') ?? '').trim();
+    const aciklama = String(veri.get('aciklama') ?? '').trim();
+    const kategori = String(veri.get('kategori') ?? '');
+    const miktar = Number(veri.get('miktar'));
+    const tutarMetin = String(veri.get('tutarTahmini') ?? '').trim();
+    const tutarTahmini = tutarMetin ? Number(tutarMetin) : null;
+    if (baslik.length < 3 || aciklama.length < 5 || !kategori ||
+        !Number.isFinite(miktar) || miktar < 1 ||
+        (tutarTahmini !== null && (!Number.isFinite(tutarTahmini) || tutarTahmini < 0))) {
+      setIslemHatasi('duzenleme.hataAlanlar');
+      return;
+    }
+    const istek: TalepGuncellemeIstegi = {
+      baslik,
+      aciklama,
+      kategori,
+      miktar,
+      tutarTahmini,
+      aciliyet: String(veri.get('aciliyet') ?? ''),
+      tedarikciButce: String(veri.get('tedarikciButce') ?? '').trim() || null,
+      yorumEksikBilgi: String(veri.get('yorumEksikBilgi') ?? '').trim() || null,
+    };
+    setDuzenleniyor(true);
+    setIslemHatasi(null);
+    try {
+      const guncel = await talepGuncelle(talep.id, istek);
+      setTalep(guncel);
+      setDuzenlemeAcik(false);
+      setBasariKodu('duzenleme.guncellendi');
+    } catch (e) {
+      setIslemHatasi(e);
+    } finally {
+      setDuzenleniyor(false);
+    }
+  }
+
   if (yukleniyor) {
     return <p className="soluk">{t('detay.yukleniyor')}</p>;
   }
@@ -173,7 +236,12 @@ export function TalepDetay() {
     talep.durum === 'ONAYLANDI' &&
     !talep.satinAlindiMi &&
     talep.onay2Id === null &&
-    (talep.tutarTahmini ?? 0) >= 5000;
+    (talep.tutarTahmini ?? 0) >= esik;
+  const duzenlenebilir =
+    kullanici !== null &&
+    talep.talepEdenId === kullanici.id &&
+    talep.durum === 'YENI';
+  const kararHedefi = kararVerilebilir ? 'karar-paneli' : 'ikinci-onay-paneli';
   const kararBilgisiVar = talep.kararVerenAd !== null || talep.kararTarihi !== null;
   const silinebilir =
     kullanici !== null &&
@@ -199,19 +267,50 @@ export function TalepDetay() {
             {talep.talepEdenAd} • {talep.birim} • {tarihBicimle(talep.createdAt, dil)}
           </p>
         </div>
-        {silinebilir && (
-          <button
-            type="button"
-            className="dugme tehlike"
-            onClick={() => {
-              setIslemHatasi(null);
-              setSilmeOnayi(true);
-            }}
-          >
-            {t('detay.silButon')}
-          </button>
-        )}
+        <div className="detay-aksiyonlar">
+          {(kararVerilebilir || ikinciOnayVerilebilir) && (
+            <button
+              type="button"
+              className="dugme ikincil"
+              onClick={() => document.getElementById(kararHedefi)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            >
+              {t('detay.kararaGit')}
+            </button>
+          )}
+          {duzenlenebilir && (
+            <button
+              type="button"
+              className="dugme ikincil"
+              onClick={() => {
+                setIslemHatasi(null);
+                setBasariKodu(null);
+                setDuzenlemeAcik(true);
+              }}
+            >
+              {t('duzenleme.baslik')}
+            </button>
+          )}
+          {silinebilir && (
+            <button
+              type="button"
+              className="dugme tehlike"
+              onClick={() => {
+                setIslemHatasi(null);
+                setSilmeOnayi(true);
+              }}
+            >
+              {t('detay.silButon')}
+            </button>
+          )}
+        </div>
       </div>
+
+      {bildirim?.basari && (
+        <div className="uyari uyari-basari">{t(bildirim.basari, { id: talep.id })}</div>
+      )}
+      {bildirim?.mukerrer && (
+        <div className="uyari uyari-bilgi">{t('talep.mukerrerUyarisi')}</div>
+      )}
 
       <div className="detay-izgara">
         <section className="detay-kart">
@@ -327,7 +426,7 @@ export function TalepDetay() {
       )}
 
       {kararVerilebilir && (
-        <section className="detay-kart">
+        <section className="detay-kart" id="karar-paneli">
           <h2>{t('detay.karar')}</h2>
           <div className="karar-aksiyonlari">
             <div className="karar-blok">
@@ -369,9 +468,9 @@ export function TalepDetay() {
       )}
 
       {ikinciOnayVerilebilir && (
-        <section className="detay-kart">
+        <section className="detay-kart" id="ikinci-onay-paneli">
           <h2>{t('detay.ikinciOnayBaslik')}</h2>
-          <p className="soluk">{t('detay.ikinciOnayAciklama')}</p>
+          <p className="soluk">{t('detay.ikinciOnayAciklama', { esik: tutarBicimle(esik, dil) ?? '' })}</p>
           <div className="karar-blok">
             <label className="alan">
               <span>{t('detay.ikinciOnayNotuEtiket')}</span>
@@ -387,6 +486,88 @@ export function TalepDetay() {
             </button>
           </div>
         </section>
+      )}
+
+      {duzenlemeAcik && (
+        <div
+          className="silme-dialog-arka"
+          role="presentation"
+          onClick={() => {
+            if (!duzenleniyor) {
+              setDuzenlemeAcik(false);
+            }
+          }}
+        >
+          <div
+            className="silme-dialog talep-duzenleme-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="duzenleme-dialog-basligi"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 id="duzenleme-dialog-basligi">{t('duzenleme.baslik')}</h2>
+            <form onSubmit={duzenlemeKaydet} className="form">
+              <label className="alan">
+                <span>{t('yeni.baslikEtiket')}</span>
+                <input name="baslik" defaultValue={talep.baslik} maxLength={120} required />
+              </label>
+              <label className="alan">
+                <span>{t('yeni.aciklamaEtiket')}</span>
+                <textarea name="aciklama" defaultValue={talep.aciklama} maxLength={1000} rows={4} required />
+              </label>
+              <div className="alan-ikili">
+                <label className="alan">
+                  <span>{t('yeni.kategoriEtiket')}</span>
+                  <select name="kategori" defaultValue={talep.kategori}>
+                    {KATEGORI_KODLARI.map((kod) => (
+                      <option key={kod} value={kod}>{t(`kategori.${kod}`)}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="alan">
+                  <span>{t('yeni.miktarEtiket')}</span>
+                  <input name="miktar" type="number" min="1" defaultValue={talep.miktar ?? 1} required />
+                </label>
+              </div>
+              <div className="alan-ikili">
+                <label className="alan">
+                  <span>{t('yeni.aciliyetEtiket')}</span>
+                  <select name="aciliyet" defaultValue={talep.aciliyet ?? ''}>
+                    <option value="">{t('yeni.aciliyetSeciniz')}</option>
+                    {ACILIYET_KODLARI.map((kod) => (
+                      <option key={kod} value={kod}>{t(`aciliyet.${kod}`)}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="alan">
+                  <span>{t('yeni.tutarEtiket')}</span>
+                  <input name="tutarTahmini" type="number" min="0" step="0.01" defaultValue={talep.tutarTahmini ?? ''} />
+                </label>
+              </div>
+              <label className="alan">
+                <span>{t('yeni.tedarikciButceEtiket')}</span>
+                <input name="tedarikciButce" defaultValue={talep.tedarikciButce ?? ''} maxLength={255} />
+              </label>
+              <label className="alan">
+                <span>{t('yeni.yorumEksikBilgiEtiket')}</span>
+                <textarea name="yorumEksikBilgi" defaultValue={talep.yorumEksikBilgi ?? ''} maxLength={1000} rows={3} />
+              </label>
+              <div className="silme-dialog-aksiyonlari">
+                <button
+                  type="button"
+                  className="dugme ikincil"
+                  disabled={duzenleniyor}
+                  onClick={() => setDuzenlemeAcik(false)}
+                >
+                  {t('detay.vazgec')}
+                </button>
+                <button type="submit" className="dugme" disabled={duzenleniyor}>
+                  {duzenleniyor ? t('detay.isleniyor') : t('duzenleme.kaydet')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {silmeOnayi && (

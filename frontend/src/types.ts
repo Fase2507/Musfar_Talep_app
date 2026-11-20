@@ -98,6 +98,17 @@ export interface TalepFiltresi {
   talepEdenId?: number;
 }
 
+export interface TalepGuncellemeIstegi {
+  baslik: string;
+  aciklama: string;
+  kategori: string;
+  miktar: number;
+  tutarTahmini: number | null;
+  aciliyet: string;
+  tedarikciButce: string | null;
+  yorumEksikBilgi: string | null;
+}
+
 export const ACILIYET_KODLARI = ['DUSUK', 'ORTA', 'YUKSEK'] as const;
 
 export function aciliyetSinifi(aciliyet: string | null | undefined): string {

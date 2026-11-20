@@ -95,7 +95,8 @@ class TalepServiceKuyrukSiralaTest {
                 mock(TalepTedarikciRepository.class),
                 mock(TalepTedarikciFormuRepository.class),
                 mock(MailGonderici.class),
-                mock(TedarikciFormuPdfServisi.class));
+                mock(TedarikciFormuPdfServisi.class),
+                mock(AyarlarService.class));
     }
 
     private Talep talep(Long id) {

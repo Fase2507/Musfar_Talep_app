@@ -94,7 +94,8 @@ class TalepServiceFormGonderimTest {
                 .thenAnswer(cagri -> cagri.getArgument(0));
         MailGonderici mail = new MailGonderici(mailSender, mesajlar, "form@musfar.local", true);
         talepServisi = new TalepService(talepler, kimlikServisi, dosyaDeposu, olayYayinlayici,
-                mesajlar, tedarikciler, talepTedarikciler, formKayitlari, mail, new TedarikciFormuPdfServisi());
+                mesajlar, tedarikciler, talepTedarikciler, formKayitlari, mail, new TedarikciFormuPdfServisi(),
+                mock(AyarlarService.class));
 
         satinAlma = kullanici(6L, Rol.SATIN_ALMA, "Zeynep Kaya", "Satın Alma");
         talep = new Talep();
@@ -164,7 +165,8 @@ class TalepServiceFormGonderimTest {
     void mailKapaliykenGonderimSimulasyonOlarakIsaretlenir() {
         MailGonderici kapaliMail = new MailGonderici(mailSender, mesajlar, "form@musfar.local", false);
         TalepService servisKapali = new TalepService(talepler, kimlikServisi, dosyaDeposu, olayYayinlayici,
-                mesajlar, tedarikciler, talepTedarikciler, formKayitlari, kapaliMail, new TedarikciFormuPdfServisi());
+                mesajlar, tedarikciler, talepTedarikciler, formKayitlari, kapaliMail, new TedarikciFormuPdfServisi(),
+                mock(AyarlarService.class));
         when(kimlikServisi.bul(6L)).thenReturn(satinAlma);
         when(talepler.findByIdAndSilindiFalse(1L)).thenReturn(Optional.of(talep));
         when(tedarikciler.findById(10L)).thenReturn(Optional.of(tedarikci1));

@@ -6,7 +6,6 @@ import { talepOlustur } from '../api';
 import { useKimlik } from '../auth';
 import { hataMetni } from '../hata';
 import { ACILIYET_KODLARI, KATEGORI_KODLARI } from '../types';
-import type { Talep } from '../types';
 
 const ACILIYETLER = ACILIYET_KODLARI.map((deger) => ({
   deger,
@@ -30,7 +29,6 @@ export function YeniTalep() {
   const [onizleme, setOnizleme] = useState<string | null>(null);
   const [hata, setHata] = useState<unknown>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [mukerrerUyarisi, setMukerrerUyarisi] = useState(false);
   const [gonderiliyor, setGonderiliyor] = useState(false);
 
   useEffect(() => {
@@ -76,7 +74,6 @@ export function YeniTalep() {
   async function gonder(olay: FormEvent) {
     olay.preventDefault();
     setHata(null);
-    setMukerrerUyarisi(false);
 
     if (!dogrula()) {
       return;
@@ -108,10 +105,12 @@ export function YeniTalep() {
     setGonderiliyor(true);
     try {
       const olusan = await talepOlustur(veri);
-      if ((olusan as Talep & { mukerrerTalep?: boolean }).mukerrerTalep === true) {
-        setMukerrerUyarisi(true);
-      }
-      navigate(`/talep/${olusan.id}`);
+      navigate(`/talep/${olusan.id}`, {
+        state: {
+          basari: 'yeni.olusturuldu',
+          mukerrer: olusan.mukerrerTalep === true,
+        },
+      });
     } catch (e) {
       setHata(e);
     } finally {
@@ -130,10 +129,6 @@ export function YeniTalep() {
           <p className="soluk">{t('yeni.altBaslik')}</p>
         </div>
       </div>
-
-      {mukerrerUyarisi && (
-        <div className="uyari uyari-bilgi">{t('talep.mukerrerUyarisi')}</div>
-      )}
 
       <form onSubmit={gonder} className="form kart-form">
         <label className="alan">

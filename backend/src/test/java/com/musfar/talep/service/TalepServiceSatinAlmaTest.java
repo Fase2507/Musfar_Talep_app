@@ -10,6 +10,7 @@ import com.musfar.talep.domain.Rol;
 import com.musfar.talep.domain.Talep;
 import com.musfar.talep.dto.TalepYaniti;
 import com.musfar.talep.repo.TalepRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -27,6 +28,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -49,8 +51,16 @@ class TalepServiceSatinAlmaTest {
     @Mock
     private MessageSource mesajlar;
 
+    @Mock
+    private AyarlarService ayarlarServisi;
+
     @InjectMocks
     private TalepService servis;
+
+    @BeforeEach
+    void kur() {
+        lenient().when(ayarlarServisi.satinAlmaEsigi()).thenReturn(new BigDecimal("5000"));
+    }
 
     @Test
     void altEsikTalebiSatinalinir() {

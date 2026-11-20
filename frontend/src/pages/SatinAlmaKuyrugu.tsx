@@ -75,18 +75,15 @@ export function SatinAlmaKuyrugu() {
   const onayBilgisi = (talep: Talep): string => {
     const bos = t('genel.bosDeger');
     if (talep.teslimEdildiMi) {
-      return t('satinAlma.teslimEden', { ad: talep.teslimEdenAd ?? bos });
+      return `${t('satinAlma.teslimEden')} ${talep.teslimEdenAd ?? bos}`;
     }
     if (talep.satinAlindiMi) {
-      return t('satinAlma.satinAlan', { ad: talep.satinAlanAd ?? bos });
+      return `${t('satinAlma.satinAlan')} ${talep.satinAlanAd ?? bos}`;
     }
-    const birOnay = t('satinAlma.birOnay', { ad: talep.kararVerenAd ?? bos });
+    const birOnay = `${t('satinAlma.birOnay')} ${talep.kararVerenAd ?? bos}`;
     return talep.onay2Id != null
-      ? birOnay + ' \u2022 ' + t('satinAlma.ikinciOnayVar', {
-          ad: talep.onay2Ad ?? bos,
-          tarih: tarihBicimle(talep.onay2Tarihi, dil) ?? bos,
-        })
-      : birOnay + ' \u2022 ' + t('satinAlma.ikinciOnayBekleniyor');
+      ? `${birOnay} \u2022 ${t('satinAlma.ikinciOnayVar')} ${talep.onay2Ad ?? bos} (${tarihBicimle(talep.onay2Tarihi, dil) ?? bos})`
+      : `${birOnay} \u2022 ${t('satinAlma.ikinciOnayBekleniyor')}`;
   };
 
   const satinAlOnayla = async (talep: Talep) => {

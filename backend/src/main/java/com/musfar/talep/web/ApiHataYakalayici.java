@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.Locale;
 
@@ -59,6 +60,11 @@ public class ApiHataYakalayici {
     })
     public ResponseEntity<HataYaniti> gecersizIstek(Exception e) {
         return yanit(HttpStatus.BAD_REQUEST, ISTEK_GECERSIZ);
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<HataYaniti> bulunamayanKaynak(NoResourceFoundException e) {
+        return yanit(HttpStatus.NOT_FOUND, "hata.bulunamadi");
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

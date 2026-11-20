@@ -31,6 +31,7 @@ import com.musfar.talep.dto.AmirOnayIstegi;
 import com.musfar.talep.dto.CopKutusuTalebi;
 import com.musfar.talep.dto.PazarArastirmaIstegi;
 import com.musfar.talep.dto.SatinAlmaOzet;
+import com.musfar.talep.dto.TalepGuncellemeIstegi;
 import com.musfar.talep.dto.TalepTedarikciFormuDto;
 import com.musfar.talep.dto.TalepYaniti;
 import com.musfar.talep.dto.TedarikciFormGonderimDto;
@@ -82,7 +83,7 @@ public class TalepService {
     private final TalepTedarikciFormuRepository tedarikciFormlari;
     private final MailGonderici mailGonderici;
     private final TedarikciFormuPdfServisi formPdfServisi;
-    private static final BigDecimal SATIN_ALMA_ESIGI = new BigDecimal("5000");
+    private final AyarlarService ayarlarServisi;
 
     public TalepService(TalepRepository talepler,
                         KimlikService kimlikServisi,
@@ -93,7 +94,8 @@ public class TalepService {
                         TalepTedarikciRepository talepTedarikciler,
                         TalepTedarikciFormuRepository tedarikciFormlari,
                         MailGonderici mailGonderici,
-                        TedarikciFormuPdfServisi formPdfServisi) {
+                        TedarikciFormuPdfServisi formPdfServisi,
+                        AyarlarService ayarlarServisi) {
         this.talepler = talepler;
         this.kimlikServisi = kimlikServisi;
         this.dosyaDeposu = dosyaDeposu;
@@ -104,6 +106,7 @@ public class TalepService {
         this.tedarikciFormlari = tedarikciFormlari;
         this.mailGonderici = mailGonderici;
         this.formPdfServisi = formPdfServisi;
+        this.ayarlarServisi = ayarlarServisi;
     }
 
     @Transactional(readOnly = true)
@@ -184,7 +187,7 @@ public class TalepService {
             throw new ApiException(HttpStatus.CONFLICT, "talep.ikinciOnayDurum");
         }
         BigDecimal tutar = talep.getTutarTahmini() == null ? BigDecimal.ZERO : talep.getTutarTahmini();
-        if (tutar.compareTo(SATIN_ALMA_ESIGI) < 0) {
+        if (tutar.compareTo(ayarlarServisi.satinAlmaEsigi()) < 0) {
             throw new ApiException(HttpStatus.CONFLICT, "talep.ikinciOnayGerekliDegil");
         }
         if (talep.getOnay2Id() != null) {
@@ -243,7 +246,7 @@ public class TalepService {
             throw new ApiException(HttpStatus.CONFLICT, "talep.zatenSatinAlindi");
         }
         BigDecimal tutar = talep.getTutarTahmini() == null ? BigDecimal.ZERO : talep.getTutarTahmini();
-        if (tutar.compareTo(SATIN_ALMA_ESIGI) >= 0 && talep.getOnay2Id() == null) {
+        if (tutar.compareTo(ayarlarServisi.satinAlmaEsigi()) >= 0 && talep.getOnay2Id() == null) {
             throw new ApiException(HttpStatus.CONFLICT, "talep.ikinciOnayGerekli");
         }
         talep.setDurum(Durum.SATIN_ALINDI);
@@ -868,6 +871,60 @@ public class TalepService {
         Talep kaydedilen = talepler.saveAndFlush(talep);
         olayYayinlayici.publishEvent(TalepOlayi.olustur(TalepOlayTuru.TALEP_OLUSTURULDU, kaydedilen, kullanici, null));
         return yanit(kaydedilen, mukerrer);
+    }
+
+    @Transactional
+    public TalepYaniti guncelle(Long id, Long kullaniciId, TalepGuncellemeIstegi istek) {
+        Kullanici kullanici = kimlikServisi.bul(kullaniciId);
+        Talep talep = bul(id);
+        boolean sahibi = talep.getTalepEdenId().equals(kullanici.getId());
+        if (!sahibi || talep.getDurum() != Durum.YENI) {
+            throw new ApiException(HttpStatus.CONFLICT, "talep.duzenlemeDurum");
+        }
+        if (istek == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "istek.gecersiz");
+        }
+        String baslikT = istek.baslik() == null ? "" : istek.baslik().trim();
+        String aciklamaT = istek.aciklama() == null ? "" : istek.aciklama().trim();
+        if (baslikT.length() < 3 || baslikT.length() > 120) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "talep.baslikUzunluk");
+        }
+        if (aciklamaT.length() < 5 || aciklamaT.length() > 1000) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "talep.aciklamaUzunluk");
+        }
+        Kategori kat;
+        try {
+            kat = Kategori.valueOf(istek.kategori() == null ? "" : istek.kategori().trim());
+        } catch (IllegalArgumentException e) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "talep.kategoriGecersiz");
+        }
+        Integer miktar = istek.miktar();
+        if (miktar == null || miktar < 1) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "talep.miktarGecersiz");
+        }
+        BigDecimal tutarTahmini = istek.tutarTahmini();
+        if (tutarTahmini != null && tutarTahmini.signum() < 0) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "talep.tutarNegatif");
+        }
+        Aciliyet aciliyet = null;
+        if (istek.aciliyet() != null && !istek.aciliyet().isBlank()) {
+            try {
+                aciliyet = Aciliyet.valueOf(istek.aciliyet().trim());
+            } catch (IllegalArgumentException e) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "talep.aciliyetGecersiz");
+            }
+        }
+        talep.setBaslik(baslikT);
+        talep.setAciklama(aciklamaT);
+        talep.setKategori(kat);
+        talep.setTutarTahmini(tutarTahmini);
+        talep.setMiktar(miktar);
+        talep.setAciliyet(aciliyet);
+        talep.setTedarikciButce(temizMetin(istek.tedarikciButce(), 255));
+        talep.setYorumEksikBilgi(temizMetin(istek.yorumEksikBilgi(), 1000));
+        Talep kaydedilen = talepler.saveAndFlush(talep);
+        olayYayinlayici.publishEvent(TalepOlayi.olustur(TalepOlayTuru.TALEP_GUNCELLENDI, kaydedilen, kullanici, null));
+        return yanit(kaydedilen, false);
     }
 
     @Transactional(readOnly = true)

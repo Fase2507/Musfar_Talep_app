@@ -10,8 +10,8 @@ dosyası düzenlemez.** Bu kesin bir kuraldır.
 - `docs/` altında görev tanımı, senaryo, hipotez, kabul kriteri yazmak
 - `.opencode/` altında ajan/komut tanımları yazmak
 - `AGENTS.md` güncellemek
-- Ajanları görevlendirmek, raporları birleştirmek (`tester` ve `ux` yalnız kullanıcı tetiklemesiyle — aşağıya bakın)
-- Komut çalıştırarak durum doğrulamak (build/test/log/API okuma)
+- Ajanları görevlendirmek, raporları birleştirmek (`ux` yalnız kullanıcı tetiklemesiyle — aşağıya bakın)
+- Komut çalıştırarak durum doğrulamak (build/log/API okuma; test yalnız kullanıcı açıkça isterse)
 
 ### Gilemcode'un yapamayacakları
 
@@ -32,7 +32,6 @@ Kod gerektiren her iş `docs/tasks/NN-*.md` görev dosyası + kabul kriteriyle
 |------|------------|-------|
 | dev | Kod + tasarım, yalnızca derleme (build); test/E2E koşmaz | `.opencode/agent/dev.md` |
 | mobile_dev | Flutter mobil uygulama (kod + build) | `.opencode/agent/mobile_dev.md` |
-| tester | Tam test/E2E + kabul kriteri denetimi, PASS/FAIL + çözüm önerisi (kod değiştirmez) | `.opencode/agent/tester.md` |
 | ux | Persona bazlı canlı arayüz provası + feedback | `.opencode/agent/ux.md` |
 
 ## İş döngüsü
@@ -44,29 +43,27 @@ Varsayılan akış (her görevde):
    çalıştırır, rapor döner.
 3. **Gilemcode** sonucu doğrular ve kullanıcıya sunar.
 
-**Test sahipliği:** `mvn test`, Playwright E2E ve benzeri tam test koşuları dev'in
-görevi değildir. Bu testler yalnızca `tester` ajanı tarafından, kullanıcı
-`tester start` ile tetiklediğinde çalıştırılır.
+**Test kuralı:** `mvn test`, Playwright E2E ve benzeri test koşuları **asla kendiliğinden
+koşulmaz**. Yalnızca kullanıcı bu göreve özel açıkça "test yap" derse çalıştırılır.
+`tester` ajanı kaldırıldı; test denetimi için ayrı ajan çağrılmaz.
 
-## Tester ve UX — yalnız açık tetikleme ile
+## UX — yalnız açık tetikleme ile
 
-`tester` ve `ux` her görevde çalıştırılmaz; maliyetli ve gereksiz tekrarı önlemek için
+`ux` her görevde çalıştırılmaz; maliyetli ve gereksiz tekrarı önlemek için
 **yalnızca kullanıcı açıkça istediğinde** çağrılır:
 
 | Kullanıcı ifadesi | Çalışacak ajan | Ne yapar |
 |-------------------|----------------|----------|
-| `tester start` | tester | İlgili görevin AC'lerini denetler, PASS/FAIL + kanıt döner |
 | `ux start` | ux | Persona bazlı canlı arayüz provası yapar, feedback + ekran görüntüsü üretir |
 
 Kurallar:
 
-- Bu ifadeler (veya açık Türkçe karşılıkları: "tester başlat", "ux başlat") yoksa
-  `tester`/`ux` **çağrılmaz**; Gilemcode dev raporuyla yetinip kullanıcıya sunar.
-- İfadeyle birlikte görev numarası verilirse yalnızca o görev denetlenir/prova edilir
-  (ör. "tester start 07"); verilmezse en son tamamlanan görev esas alınır.
-- Tetiklendiğinde FAIL varsa dev düzeltir (maks 2 tur). 3. tur kullanıcıya çıkar.
-- Tetiklenmeyen ajanın raporu yoksa bu bir eksiklik değildir; `current_situation.md`
-  içinde "denetlenmedi/prova edilmedi" olarak not edilir.
+- "ux start" veya "ux başlat" ifadesi yoksa `ux` **çağrılmaz**; Gilemcode dev raporuyla
+  yetinip kullanıcıya sunar.
+- İfadeyle birlikte görev numarası verilirse yalnızca o görev prova edilir; verilmezse
+  en son tamamlanan görev esas alınır.
+- Prova tetiklenmediğinde bu bir eksiklik değildir; `current_situation.md` içinde
+  "prova edilmedi" olarak not edilir.
 
 ## Sınırlar
 
