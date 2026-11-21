@@ -213,16 +213,6 @@ export function CopKutusu() {
         </Link>
       </div>
 
-      <div className="filtreler cop-filtre">
-        <input
-          type="search"
-          value={arama}
-          onChange={(e) => setArama(e.target.value)}
-          placeholder={t('copKutusu.aramaPlaceholder')}
-          aria-label={t('copKutusu.aramaAria')}
-        />
-      </div>
-
       {admin && liste.length > 0 && (
         <div className="cop-islem-cubugu">
           <label className="secim-etiketi">
@@ -237,24 +227,37 @@ export function CopKutusu() {
           <span className="secim-sayisi">
             {t('copKutusu.seciliSayi', { count: seciliIds.size })}
           </span>
-          <button
-            type="button"
-            className={`dugme ${seciliIds.size > 0 ? 'tehlike' : ''}`}
-            disabled={calisiyor || seciliIds.size === 0}
-            onClick={() => setTopluIslem('secili')}
-          >
-            {t('copKutusu.seciliOlanlariSil')}
-          </button>
-           <button
-             type="button"
-             className="dugme tehlikeli"
-             disabled={calisiyor || seciliIds.size === 0}
-             onClick={() => setTopluIslem('hepsi')}
-           >
-            {t('copKutusu.hepsiniSil')}
-          </button>
+          {/* Seçili ve Hepsini Sil butonları: yan yana, bağımsız ayrı bloklar */}
+          <div className="cop-secilen-buton-bloklari">
+            <button
+              type="button"
+              className={`dugme ${seciliIds.size > 0 ? 'tehlike' : ''}`}
+              disabled={calisiyor || seciliIds.size === 0}
+              onClick={() => setTopluIslem('secili')}
+            >
+              {t('copKutusu.seciliOlanlariSil')}
+            </button>
+            <button
+              type="button"
+              className="dugme tehlikeli"
+              disabled={calisiyor || seciliIds.size === 0}
+              onClick={() => setTopluIslem('hepsi')}
+            >
+              {t('copKutusu.hepsiniSil')}
+            </button>
+          </div>
         </div>
       )}
+
+      <div className="filtreler cop-filtre">
+        <input
+          type="search"
+          value={arama}
+          onChange={(e) => setArama(e.target.value)}
+          placeholder={t('copKutusu.aramaPlaceholder')}
+          aria-label={t('copKutusu.aramaAria')}
+          />
+        </div>
 
       <p className="sonuc-sayisi">
         {yukleniyor ? t('copKutusu.yukleniyor') : t('copKutusu.sonuc', { count: liste.length })}
@@ -279,6 +282,16 @@ export function CopKutusu() {
       <div className="cop-liste">
         {liste.map((talep) => (
           <article key={talep.id} className={`cop-kart ${aciliyetSinifi(talep.aciliyet)}`}>
+            {admin && (
+              <label className="cop-secim">
+                <input
+                  type="checkbox"
+                  checked={seciliIds.has(talep.id)}
+                  onChange={() => toggleSecili(talep.id)}
+                  aria-label={t('copKutusu.talebiSec', { baslik: talep.baslik })}
+                />
+              </label>
+            )}
             <div className="cop-ust">
               <div className="rozet-satiri">
                 <span className={`kategori-etiketi kategori-${talep.kategori.toLowerCase()}`}>
@@ -330,17 +343,6 @@ export function CopKutusu() {
 
             {satirHatasi?.id === talep.id && (
               <div className="uyari uyari-hata">{hataMetni(satirHatasi.hata, t)}</div>
-            )}
-
-            {admin && (
-              <label className="cop-secim">
-                <input
-                  type="checkbox"
-                  checked={seciliIds.has(talep.id)}
-                  onChange={() => toggleSecili(talep.id)}
-                  aria-label={t('copKutusu.talebiSec', { baslik: talep.baslik })}
-                />
-              </label>
             )}
 
             <div className="cop-aksiyonlar">

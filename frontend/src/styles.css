@@ -540,6 +540,7 @@ input[type='file'] {
 /* Page headings */
 
 .sayfa {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -982,12 +983,30 @@ input[type='file'] {
   grid-template-columns: 1fr;
 }
 
+/* Cop kutusu işlem çubuğu — başlığın (Taleplere Git) hemen altında, sağda; sayfa yatayından kırılır */
+.cop-islem-cubugu {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+/* Seçili ve Hepsini Sil butonları — yan yana, bağımsız bloklar, araları 12px */
+.cop-secilen-buton-bloklari {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .cop-liste {
   display: grid;
   gap: 14px;
 }
 
 .cop-kart {
+  position: relative;
   min-width: 0;
   background: var(--yuzey);
   border: 1px solid var(--cizgi);
@@ -997,6 +1016,14 @@ input[type='file'] {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.cop-secim {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  z-index: 2;
+  pointer-events: auto;
 }
 
 .cop-kart h2 {
@@ -1138,6 +1165,16 @@ input[type='file'] {
 
   .sayfa-baslik .dugme {
     width: 100%;
+  }
+
+  /* Cop kutusu araç çubuğu: mobilde iki butonu alt alta sığdır */
+  .cop-islem-cubugu .dugme {
+    width: 100%;
+  }
+
+  .cop-secilen-buton-bloklari {
+    flex-direction: column;
+    gap: 8px;
   }
 
   .detay-baslik {

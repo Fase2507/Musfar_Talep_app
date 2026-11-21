@@ -1,7 +1,7 @@
 # Musfar Talep Sistemi — Mevcut Durum
 Tarih: 2026-11-20
 
-Durum: **Faz 1 + Faz 2a/2b + Pazar Araştırması/Tedarikçi (13–18) çalışıyor; Görev 19–30 tamamlandı. Görev 24 tester PASS; Görev 23/25/26/27/28/30 tester denetimi bekliyor; Görev 29 CSS-only olduğu için tester tetiklenmedi. Görev 30'da eşik ayarı Form Onay sayfasına taşındı ve canlı API üzerinden doğrulandı. Backend Docker build'i Maven `dependency:go-offline` adımında takıldığı için güncel JAR yerel derleme çıktısından servise alındı; eşik API'leri 5000 döndürüyor. Son genel UX provası 2026-11-20'de yapıldı ve yüksek/orta bulguları Görev 28'de ele alındı; kullanıcı geri bildirimiyle navbar scroll'u Görev 29'da kaldırıldı. Mobil en sona ertelendi; Amir onay ayrılığı (B20) şirket toplantısı sonrasına bırakıldı. Test sahipliği netleştirildi: dev yalnızca derleme yapar; mvn test/E2E yalnızca tester tarafından, kullanıcı tetiklemesiyle koşulur.**
+Durum: **Faz 1 + Faz 2a/2b + Pazar Araştırması/Tedarikçi (13–18) çalışıyor; Görev 19–31c tamamlandı. Görev 24 tester PASS; Görev 23/25/26/27/28/30 tester denetimi bekliyor; Görev 29 ve 31b/31c CSS/mantıksal düzenlemeler, tester tetiklenmedi. Görev 30'da eşik ayarı Form Onay sayfasına taşındı ve canlı API üzerinden doğrulandı; Backend Docker build'i Maven `dependency:go-offline` adımında takıldığı için güncel JAR yerel derleme çıktısından servise alındı; eşik API'leri 5000 döndürüyor. Son genel UX provası 2026-11-20'de yapıldı ve yüksek/orta bulguları Görev 28'de ele alındı; kullanıcı geri bildirimiyle navbar scroll'u Görev 29'da kaldırıldı. Mobil en sona ertelendi; Amir onay ayrılığı (B20) şirket toplantısı sonrasına bırakıldı. Test sahipliği netleştirildi: dev yalnızca derleme yapar; mvn test/E2E yalnızca tester tarafından, kullanıcı tetiklemesiyle koşulur.**
 
 Özet:
 - Görev 01–12: önceki kapsam (talep, onay/red, soft delete, loglama, i18n, satın alma kuyruğu, hesap yönetimi, çöp kutusu, talep kalitesi) korunuyor.
@@ -15,6 +15,8 @@ Durum: **Faz 1 + Faz 2a/2b + Pazar Araştırması/Tedarikçi (13–18) çalış�
 - Görev 28: son UX raporlarındaki hatalar (kuyruk `{ad}` placeholder'ı, form/geribildirim ve amir karar deneyimi) düzeltildi; 5.000 TL ikinci onay eşiği yönetici tarafından değiştirilebilir hale getirildi (V18 `sistem_ayarlari`, admin GET/PUT endpoint'i) — dev **TAMAM** (yalnızca derleme; test/E2E koşulmadı). Tester/UX tetiklenmedi.
 - Görev 29: kullanıcı şikayeti üzerine navbar'daki yatay scroll tamamen kaldırıldı; `.ustbar-ic` genişliği 1440px'e çıkarıldı; yalnızca navbar buton/link padding ve boşlukları estetik olarak düzenlendi — dev **TAMAM**, `npm --prefix frontend run build` başarılı. Görsel/E2E doğrulama yapılmadı.
 - Görev 30: satın alma eşiği kartı Kullanıcı Yönetimi'nden `/form-onaylar` sayfasına taşındı; yalnızca ADMIN'e gösteriliyor. Eşik değiştirme API'si canlı backend üzerinde 5100'e güncellenip kalıcılığı doğrulandı, ardından mevcut değer 5000'e geri alındı. Runtime hatasını gidermek için kaynak kod değişikliği yapılmadı; neden eski backend JAR'ının eşik controller'larını içermemesiydi.
+- Görev 31b: çöp kutusu her silinmiş talep `article.cop-kart` için selection checkbox'ını en sağ üstte (`CopKutusu.tsx`/`styles.css`, `top: 6px; right: 8px; z-index: 2`) konumlandırdı. Dev raporu: `docs/feedback/dev/2026-11-20-gorev31b-copkutusu-secim-checkbox-saag-ust.md`.
+- Görev 31c: kontrol raporu `docs/feedback/dev/2026-11-20-gorev31c-dogrulama.md`; kod analizinde `.cop-islem-cubugu` bloğu `.sayfa-baslik` hemen altına taşındı, absolute `top/right` kuralı kaldırıldı, `justify-content: flex-end`, `flex-wrap` ile header altına sağda hizalı bar olması sağlandı; 31b selection checkbox korundu; build başarılı. Screenshot `çöp_kutusu_secileni_sil3.png` mevcut, manuel görsel analiz yapılmadı (bu modelde image girişi yok).
 - Gelen form badge düzeltmesi: backend `bekleyenFormSayisi` ile gerçek bekleyen form sayısı; FormOnayYazismalar bekleyen formlu talebi önce seçiyor. Kullanıcı isteğiyle App.tsx'teki "gelen form" badge span'ı kaldırıldı; link/rota korundu.
 - UI: buton padding/margin düzeltmeleri ve talep kartı aciliyet renkleri uygulandı.
 - Mobil: **M01** (`docs/tasks/M01-mobil-iskelet.md`) — Flutter iskelet; login gerçek backend'e bağlı, token secure storage; `flutter analyze` 0 issue, `flutter test` 11/11, `flutter build apk --debug` PASS. Canlı emülatör provası yapılmadı.
@@ -221,7 +223,7 @@ V1 seed + prova/test artıkları nedeniyle DB kirlidir. **Veri silme yapılmadı
 
 ## 11. Kalan işler ve gelecek görevler
 
-1. **Tester denetimleri (kullanıcı tetiklemesiyle):** Görev 23, 25, 26, 27, 28, 30. Özellikle Görev 28 için AC-1..AC-5 (admin eşiği, `{ad}` placeholder, navbar, geri bildirim), Görev 30 için eşik ayarı taşıma/değiştirme ve Görev 26 için AC-1..AC-9.
+1. **Tester denetimleri (kullanıcı tetiklemesiyle):** Görev 23, 25, 26, 27, 28, 30. Özellikle Görev 28 için AC-1..AC-5 (admin eşiği, `{ad}` placeholder, navbar, geri bildirim), Görev 30 için eşik ayarı taşıma/değiştirme ve Görev 26 için AC-1..AC-9. (Görev 31b/31c CSS/mantıksal düzenlemeler — tester tetiklenmedi.)
 2. **Çöp kutusu toplu silme FK hatası:** formlar → talep_tedarikci → talep silme sırası ve form dosyası temizliği; ayrı görev.
 3. **Görev 23 sayfalama:** Görev 26 kapsamından devredilen sayfalama/API sözleşmesi işi.
 4. **Async mail/PDF:** transaction dışına alma; ayrı görev.

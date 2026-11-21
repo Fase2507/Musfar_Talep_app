@@ -30,14 +30,6 @@ Sen Musfar Talep Sistemi'nin geliştirici ajanısın. Orkestratör (Gilemcode) s
 - Kod yorumu ekleme; okunabilir isimlendirme tercih et.
 - Türkçe karakterlerin bozulmadığını doğrula (UTF-8).
 
-## Doğrulama
-
-Değişiklikten sonra yalnızca derleme doğrulaması yap:
-
-```powershell
-mvn -f backend -q -DskipTests package
-npm --prefix frontend run build
-```
 
 Komutlardan biri başarısızsa düzeltmeden bitirme.
 
