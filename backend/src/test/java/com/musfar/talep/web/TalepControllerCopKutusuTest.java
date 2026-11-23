@@ -124,7 +124,7 @@ class TalepControllerCopKutusuTest {
                 false, false, null, null, null, null, null, null, null, null, null, null,
                 null, null, null, null, false, null,
                 null, null, null, null, null, null, null, null,
-                null
+                null, null, null, null, null
         ));
 
         mockMvc.perform(post("/api/talepler/7/geri-yukle").requestAttr(OturumFiltresi.KULLANICI_ATTR, kullanici(1L)))

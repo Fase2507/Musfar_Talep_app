@@ -64,4 +64,4 @@ Talep oluşturma formunu daha nitelikli hale getirmek: alan bazlı form doğrula
 - Kod yorumu eklenmemiştir.
 - `.env` / sırlar commit edilmez, rapora yazılmaz.
 - Seed kullanıcıları ve mevcut demo verisi korunur; veri silme yapılmaz.
-- Bu görev kod seviyesinde tamamlandığında `tester start 12` tetiklenebilir.
+- Bu görev kod seviyesinde tamamlandı; ek doğrulama yalnızca kullanıcı `test yap` derse yapılır.

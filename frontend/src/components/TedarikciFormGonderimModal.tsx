@@ -10,9 +10,10 @@ interface Props {
   talep: Talep;
   acik: boolean;
   onKapat: () => void;
+  onUploaded: (talepId: number) => void;
 }
 
-export function TedarikciFormGonderimModal({ talep, acik, onKapat }: Props) {
+export function TedarikciFormGonderimModal({ talep, acik, onKapat, onUploaded }: Props) {
   const { t, i18n } = useTranslation();
   const dil = i18n.resolvedLanguage ?? i18n.language;
 
@@ -49,6 +50,7 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat }: Props) {
     try {
       await satinalmaFormuGonder(talep.id, [tedarikciId]);
       await yukle();
+      yuklemePaneliniAc(tedarikciId);
     } catch (e) {
       setHata(e);
     } finally {
@@ -80,6 +82,7 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat }: Props) {
       setSecilenDosya(null);
       setYuklemeNotu('');
       await yukle();
+      onUploaded(talep.id);
     } catch (e) {
       setHata(e);
     } finally {
@@ -96,6 +99,7 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat }: Props) {
       <div className="silme-dialog form-gonderim-dialog" onClick={(e) => e.stopPropagation()}>
         <h2>{t('formGonderim.baslik')}</h2>
         <p className="soluk">{talep.baslik}</p>
+        <p className="soluk">{t('formGonderim.akisAciklama')}</p>
 
         {hata !== null && <div className="uyari uyari-hata">{hataMetni(hata, t)}</div>}
 

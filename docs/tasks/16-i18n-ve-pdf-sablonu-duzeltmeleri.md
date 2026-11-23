@@ -1,10 +1,9 @@
 # Görev 16 - i18n Karakter Düzeltmeleri ve Resmi PDF Satın Alma Formu
 
 ## Amaç
-Tester bulgularına ve kullanıcı geri bildirimine göre: (1) TR/EN arayüz ve mesajlardaki Türkçe karakter bozulmalarını (mojibake) gidermek, (2) satın alma formu PDF çıktısını karşı kuruma gönderilecek resmi ve estetik bir belgeye dönüştürmek.
+Geçmiş denetim bulgularına ve kullanıcı geri bildirimine göre: (1) TR/EN arayüz ve mesajlardaki Türkçe karakter bozulmalarını (mojibake) gidermek, (2) satın alma formu PDF çıktısını karşı kuruma gönderilecek resmi ve estetik bir belgeye dönüştürmek.
 
 ## Kaynaklar
-- `docs/feedback/tester/2026-11-15-gorev15.md`
 - Kullanıcı notu: "i18n hataları var bazı karakterlerde bozulma var, ayrıca pdf şablonu daha resmi ve estetik olmalı bu formu karşı kuruma gönderilecek olarak farz et ve fiyat, miktar, firma ve yetkili isimleri vs yer alsın"
 
 ## Kapsam ve düzeltmeler

@@ -160,10 +160,10 @@ Dosya yolu: Docker **`/app/logs/talep.log`**, yerel **`./logs/talep.log`**.
 - **Alan değerlerinde `=`:** Değer tırnaklanarak belirsizlik önlenir; kaçış
   sözleşmesi `docs/log-sozlesmesi.md` içinde tanımlı.
 
-## 8. Düzeltme turu (tester FAIL sonrası)
+## 8. Düzeltme turu (bağımsız denetim FAIL sonrası)
 
 Tarih: 2026-11-01
-Tetikleyen: tester AC-10 bulgusu — onay/red yanıtındaki `updatedAt`, işlem
+Tetikleyen: AC-10 bulgusu — onay/red yanıtındaki `updatedAt`, işlem
 öncesi (`createdAt`) değerini döndürüyordu.
 
 ### Kök neden

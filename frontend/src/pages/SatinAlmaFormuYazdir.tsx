@@ -2,6 +2,8 @@
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { talepGetir, talepTedarikcileri, tedarikcileriGetir } from '../api';
+import { useKimlik } from '../auth';
+import { TokyleGorsel } from '../components/TokyleGorsel';
 import { hataMetni } from '../hata';
 import { tutarBicimle } from '../types';
 import type { Talep, Tedarikci, TedarikciSecim } from '../types';
@@ -57,6 +59,7 @@ export function SatinAlmaFormuYazdir() {
   const { id } = useParams();
   const [arama] = useSearchParams();
   const { t, i18n } = useTranslation();
+  const { kullanici } = useKimlik();
   const dil = i18n.resolvedLanguage ?? i18n.language ?? 'tr';
   const [talep, setTalep] = useState<Talep | null>(null);
   const [secimler, setSecimler] = useState<TedarikciSecim[]>([]);
@@ -73,12 +76,16 @@ export function SatinAlmaFormuYazdir() {
         aktif = false;
       };
     }
+    const tedarikciDetayIstegi =
+      kullanici?.rol === 'SATIN_ALMA' || kullanici?.rol === 'ADMIN'
+        ? tedarikcileriGetir().catch(() => [] as Tedarikci[])
+        : Promise.resolve([] as Tedarikci[]);
     (async () => {
       try {
         const [tData, sData, tdData] = await Promise.all([
           talepGetir(id),
           talepTedarikcileri(id).catch(() => [] as TedarikciSecim[]),
-          tedarikcileriGetir().catch(() => [] as Tedarikci[]),
+          tedarikciDetayIstegi,
         ]);
         if (!aktif) return;
         setTalep(tData);
@@ -93,7 +100,7 @@ export function SatinAlmaFormuYazdir() {
     return () => {
       aktif = false;
     };
-  }, [id]);
+  }, [id, kullanici?.rol]);
 
   const tedarikciSatirlari = useMemo(() => {
     const detayMap = new Map(tedarikciDetay.map((x) => [x.id, x]));
@@ -149,9 +156,12 @@ export function SatinAlmaFormuYazdir() {
   const belgeNo = `SAF-${talep.id}-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`;
   const belgeTarihi = bicimTarih(new Date().toISOString(), dil);
   const durumEtiket = t(`durum.${talep.durum}`, { defaultValue: talep.durum });
-  const formDurum = talep.satinAlmaFormuDurumu
-    ? t(`satinAlmaFormuDurumu.${talep.satinAlmaFormuDurumu}`, { defaultValue: talep.satinAlmaFormuDurumu })
+  const etkinFormDurumu = talep.etkinAmirFormDurumu ?? talep.satinAlmaFormuDurumu;
+  const formDurum = etkinFormDurumu
+    ? t(`satinAlmaFormuDurumu.${etkinFormDurumu}`, { defaultValue: etkinFormDurumu })
     : t('satinAlmaFormuDurumu.BEKLIYOR');
+  const etkinAmirTarih = talep.etkinAmirOnayTarihi ?? talep.amirOnayTarihi;
+  const etkinAmirNot = talep.etkinAmirOnayNotu ?? talep.amirOnayNotu;
   const aciliyet = talep.aciliyet ? t(`aciliyet.${talep.aciliyet}`, { defaultValue: talep.aciliyet }) : '-';
   const kategori = t(`kategori.${talep.kategori}`, { defaultValue: talep.kategori });
 
@@ -212,6 +222,20 @@ export function SatinAlmaFormuYazdir() {
               <tr>
                 <th>{t('detay.aciklama')}</th>
                 <td colSpan={3} className="form-aciklama">{metin(talep.aciklama)}</td>
+              </tr>
+              <tr>
+                <th>{t('satinAlmaFormuYazdir.fotoBaslik')}</th>
+                <td colSpan={3} className="form-foto">
+                  {talep.fotoUrl ? (
+                    <TokyleGorsel
+                      className="form-foto-gorsel"
+                      url={talep.fotoUrl}
+                      alt={talep.fotoAdi ?? t('genel.fotoAlt')}
+                    />
+                  ) : (
+                    <span className="soluk">{t('detay.fotoYok')}</span>
+                  )}
+                </td>
               </tr>
             </tbody>
           </table>
@@ -275,11 +299,15 @@ export function SatinAlmaFormuYazdir() {
               </tr>
               <tr>
                 <th>{t('detay.kararTarihi')}</th><td>{bicimTarihSaat(talep.kararTarihi, dil)}</td>
-                <th>{t('satinAlmaFormuYazdir.amirOnayTarihi')}</th><td>{bicimTarihSaat(talep.amirOnayTarihi, dil)}</td>
+                <th>{t('satinAlmaFormuYazdir.amirOnaylayan')}</th><td>{metin(talep.etkinAmirOnayVerenAd)}</td>
               </tr>
               <tr>
-                <th>{t('detay.not')}</th><td className="form-aciklama">{metin(talep.kararNotu)}</td>
-                <th>{t('satinAlmaFormuYazdir.amirNotu')}</th><td className="form-aciklama">{metin(talep.amirOnayNotu)}</td>
+                <th>{t('satinAlmaFormuYazdir.amirOnayTarihi')}</th><td>{bicimTarihSaat(etkinAmirTarih, dil)}</td>
+                <th>{t('satinAlmaFormuYazdir.amirNotu')}</th><td className="form-aciklama">{metin(etkinAmirNot)}</td>
+              </tr>
+              <tr>
+                <th>{t('detay.not')}</th>
+                <td colSpan={3} className="form-aciklama">{metin(talep.kararNotu)}</td>
               </tr>
               <tr>
                 <th>{t('detay.gerekce')}</th>

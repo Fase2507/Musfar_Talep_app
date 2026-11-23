@@ -50,6 +50,10 @@ public record TalepYaniti(
         String satinAlmaFormuDokumu,
         LocalDateTime amirOnayTarihi,
         String amirOnayNotu,
-        Integer bekleyenFormSayisi
+        Integer bekleyenFormSayisi,
+        String etkinAmirFormDurumu,
+        LocalDateTime etkinAmirOnayTarihi,
+        String etkinAmirOnayNotu,
+        String etkinAmirOnayVerenAd
 ) {
 }

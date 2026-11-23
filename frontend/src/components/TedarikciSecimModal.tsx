@@ -19,6 +19,7 @@ export function TedarikciSecimModal({ acik, onKapat, onSecim }: TedarikciSecimMo
   const [sektorler, setSektorler] = useState<string[]>([]);
   const [sektorSecim, setSektorSecim] = useState('');
   const [arama, setArama] = useState('');
+  const [gercekleriGoster, setGercekleriGoster] = useState(false);
   const [secili, setSecili] = useState<Set<number>>(new Set());
   const [yeniAcik, setYeniAcik] = useState(false);
   const [yeniAd, setYeniAd] = useState('');
@@ -64,7 +65,13 @@ export function TedarikciSecimModal({ acik, onKapat, onSecim }: TedarikciSecimMo
     };
   }, [acik]);
 
+  const provaMi = (tedarikci: Tedarikci) =>
+    (tedarikci.ePosta ?? '').toLowerCase().endsWith('@musfar.local');
+
   const filtreli = liste.filter((t) => {
+    if (provaMi(t) === gercekleriGoster) {
+      return false;
+    }
     if (sektorSecim && t.sektor !== sektorSecim) {
       return false;
     }
@@ -192,7 +199,21 @@ export function TedarikciSecimModal({ acik, onKapat, onSecim }: TedarikciSecimMo
                   aria-label={t('tedarikciSecim.aramaAria')}
                 />
               </div>
+              <label className="alan tedarikci-secim-kapsam">
+                <span>{t('tedarikciSecim.ortamEtiket')}</span>
+                <span className="kapsam-secimi">
+                  <input
+                    type="checkbox"
+                    checked={gercekleriGoster}
+                    onChange={(e) => setGercekleriGoster(e.target.checked)}
+                  />
+                  {t('tedarikciSecim.gercekGoster')}
+                </span>
+              </label>
             </div>
+            <p className="soluk kapsam-aciklama">
+              {t(gercekleriGoster ? 'tedarikciSecim.gercekAciklama' : 'tedarikciSecim.provaAciklama')}
+            </p>
             {hata !== null && <div className="uyari uyari-hata">{hataMetni(hata, t)}</div>}
             {yukleniyor && <p className="soluk">{t('liste.yukleniyor')}</p>}
             {!yukleniyor && filtreli.length === 0 && (
@@ -223,7 +244,14 @@ export function TedarikciSecimModal({ acik, onKapat, onSecim }: TedarikciSecimMo
                             aria-label={tedarikci.ad}
                           />
                         </td>
-                        <td>{tedarikci.ad}</td>
+                        <td>
+                          <div className="tedarikci-ad-hucre">
+                            <span>{tedarikci.ad}</span>
+                            <span className={`kapsam-rozeti ${gercekleriGoster ? 'gercek' : 'prova'}`}>
+                              {t(gercekleriGoster ? 'tedarikciSecim.gercekRozet' : 'tedarikciSecim.provaRozet')}
+                            </span>
+                          </div>
+                        </td>
                         <td>{tedarikci.sektor}</td>
                         <td>{tedarikci.yetkiliKisi ?? t('genel.bosDeger')}</td>
                         <td>{tedarikci.iletisimBilgisi}</td>

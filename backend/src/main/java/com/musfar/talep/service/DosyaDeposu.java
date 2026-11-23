@@ -82,7 +82,7 @@ public class DosyaDeposu {
         if (ad == null || ad.isBlank()) {
             return;
         }
-        if (!ad.matches("[a-f0-9]{32}\\.(jpg|png|webp)")) {
+        if (!ad.matches("[a-f0-9]{32}\\.(jpg|png|webp|pdf)")) {
             log.warn("Geçersiz fotoğraf adı silinemedi: {}", ad);
             return;
         }

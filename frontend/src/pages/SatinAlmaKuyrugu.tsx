@@ -5,13 +5,15 @@ import { useKimlik } from '../auth';
 import {
   kuyrukListele,
   kuyrukSirala,
+  satinAlmaEsigiGetir,
   satinAlmaOzet,
   satinAl,
   teslimEt,
 } from '../api';
 import { DurumEtiketi } from '../components/DurumEtiketi';
+import { OnayPenceresi } from '../components/OnayPenceresi';
 import { hataMetni } from '../hata';
-import { aciliyetSinifi, tarihBicimle, tutarBicimle } from '../types';
+import { aciliyetSinifi, tarihBicimle, tutarBicimle, VARSAYILAN_SATIN_ALMA_ESIGI } from '../types';
 import type { SatinAlmaOzet, Talep } from '../types';
 
 export function SatinAlmaKuyrugu() {
@@ -30,6 +32,18 @@ export function SatinAlmaKuyrugu() {
   const [girdiSiralar, setGirdiSiralar] = useState<Map<number, number>>(new Map());
   const [kaydediliyor, setKaydediliyor] = useState(false);
   const [bildirim, setBildirim] = useState<string | null>(null);
+  const [esik, setEsik] = useState(VARSAYILAN_SATIN_ALMA_ESIGI);
+  const [islemPenceresi, setIslemPenceresi] = useState<{
+    tur: 'satinAl' | 'teslimEt';
+    talep: Talep;
+  } | null>(null);
+  const [islemde, setIslemde] = useState(false);
+
+  useEffect(() => {
+    satinAlmaEsigiGetir()
+      .then((sonuc) => setEsik(sonuc.deger))
+      .catch(() => setEsik(VARSAYILAN_SATIN_ALMA_ESIGI));
+  }, []);
 
   const yukle = useCallback(async () => {
     if (!yetkili) {
@@ -81,36 +95,41 @@ export function SatinAlmaKuyrugu() {
       return `${t('satinAlma.satinAlan')} ${talep.satinAlanAd ?? bos}`;
     }
     const birOnay = `${t('satinAlma.birOnay')} ${talep.kararVerenAd ?? bos}`;
-    return talep.onay2Id != null
-      ? `${birOnay} \u2022 ${t('satinAlma.ikinciOnayVar')} ${talep.onay2Ad ?? bos} (${tarihBicimle(talep.onay2Tarihi, dil) ?? bos})`
-      : `${birOnay} \u2022 ${t('satinAlma.ikinciOnayBekleniyor')}`;
+    if (talep.onay2Id != null) {
+      return `${birOnay} \u2022 ${t('satinAlma.ikinciOnayVar')} ${talep.onay2Ad ?? bos} (${tarihBicimle(talep.onay2Tarihi, dil) ?? bos})`;
+    }
+    if ((talep.tutarTahmini ?? 0) >= esik) {
+      return `${birOnay} \u2022 ${t('satinAlma.ikinciOnayBekleniyor')}`;
+    }
+    return `${birOnay} \u2022 ${t('satinAlma.onayTamam')}`;
   };
 
-  const satinAlOnayla = async (talep: Talep) => {
-    if (!window.confirm(t('satinAlma.satinAlOnay'))) {
+  const satinAlOnayla = (talep: Talep) => setIslemPenceresi({ tur: 'satinAl', talep });
+
+  const teslimEtOnayla = (talep: Talep) => setIslemPenceresi({ tur: 'teslimEt', talep });
+
+  const islemiUygula = async () => {
+    if (!islemPenceresi || islemde) {
       return;
     }
+    setIslemde(true);
+    setHata(null);
+    setBildirim(null);
     try {
-      await satinAl(talep.id);
-      setBildirim(t('satinAlma.satinAlindi'));
-      setHata(null);
+      if (islemPenceresi.tur === 'satinAl') {
+        await satinAl(islemPenceresi.talep.id);
+        setBildirim(t('satinAlma.satinAlindi'));
+      } else {
+        await teslimEt(islemPenceresi.talep.id);
+        setBildirim(t('satinAlma.teslimEdildi'));
+      }
+      setIslemPenceresi(null);
       yukle();
     } catch (e) {
       setHata(e);
-    }
-  };
-
-  const teslimEtOnayla = async (talep: Talep) => {
-    if (!window.confirm(t('satinAlma.teslimEtOnay'))) {
-      return;
-    }
-    try {
-      await teslimEt(talep.id);
-      setBildirim(t('satinAlma.teslimEdildi'));
-      setHata(null);
-      yukle();
-    } catch (e) {
-      setHata(e);
+      setIslemPenceresi(null);
+    } finally {
+      setIslemde(false);
     }
   };
 
@@ -287,6 +306,28 @@ export function SatinAlmaKuyrugu() {
           {kaydediliyor ? t('satinAlma.siralaKaydediliyor') : t('satinAlma.siralaKaydet')}
         </button>
       </div>
+      <p className="soluk sira-kurali">{t('satinAlma.siraKurali')}</p>
+
+      {islemPenceresi && (
+        <OnayPenceresi
+          baslik={
+            islemPenceresi.tur === 'satinAl'
+              ? t('satinAlma.satinAlOnay')
+              : t('satinAlma.teslimEtOnay')
+          }
+          talepBasligi={islemPenceresi.talep.baslik}
+          tutar={tutarBicimle(islemPenceresi.talep.tutarTahmini, dil) ?? t('genel.bosDeger')}
+          miktar={islemPenceresi.talep.miktar ?? null}
+          onayEtiket={
+            islemPenceresi.tur === 'satinAl'
+              ? t('satinAlma.satinAl')
+              : t('satinAlma.teslimEt')
+          }
+          isleniyor={islemde}
+          onVazgec={() => setIslemPenceresi(null)}
+          onOnayla={islemiUygula}
+        />
+      )}
     </div>
   );
 }

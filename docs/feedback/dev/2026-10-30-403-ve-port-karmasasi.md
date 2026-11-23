@@ -9,7 +9,7 @@ isteğinde `Origin` başlığı gönderiyor; Vite proxy bu başlığı backend'e
 Olay anındaki **çalışan backend imajı** (sha `546eb063d5e3`, 21 Eki) yalnız
 `http://localhost:3000` ve `http://localhost:5173` origin'lerini kabul ediyordu;
 `5174`/`5175` kaynaklı istekler Spring tarafından reddediliyordu. (Düzeltme: bu raporda
-önce "yalnız 5173" yazıyordu; tester denetimi çalışan imajın `3000`'i de kabul ettiğini
+önce "yalnız 5173" yazıyordu; bağımsız denetim çalışan imajın `3000`'i de kabul ettiğini
 gösterdi.)
 
 Kaynak koddaki `WebConfig` ise `http://localhost:[*]` ve `http://127.0.0.1:[*]`
@@ -99,7 +99,7 @@ Bu, kullanıcının durumu değil: bu senaryoda sayfanın kendisi de 403 alır, 
 
 ## Bu düzeltme turunda yapılanlar
 
-- Tester bulgusu doğrultusunda bu rapor düzeltildi: `WebConfig.java` "Değişen dosyalar"
+- Bağımsız denetim bulgusu doğrultusunda bu rapor düzeltildi: `WebConfig.java` "Değişen dosyalar"
   listesine eklendi ve gerekçesi yazıldı.
 - Yanlış iddialar düzeltildi: olay anındaki çalışan imajın allowlist'i **3000 + 5173**
   (yalnız 5173 değil); kaynak allowlist'i **localhost:[*] + 127.0.0.1:[*]**.

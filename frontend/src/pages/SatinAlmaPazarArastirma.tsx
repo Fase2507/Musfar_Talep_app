@@ -1,6 +1,6 @@
-﻿import { useCallback, useEffect, useState } from 'react';
+﻿import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useKimlik } from '../auth';
 import {
   amirOnay,
@@ -51,6 +51,7 @@ function enDusukTeklif(secimler: TedarikciSecim[]): number | null {
 export function SatinAlmaPazarArastirma() {
   const { t, i18n } = useTranslation();
   const { kullanici } = useKimlik();
+  const navigate = useNavigate();
   const dil = i18n.resolvedLanguage ?? i18n.language;
 
   const yetkili =
@@ -62,6 +63,7 @@ export function SatinAlmaPazarArastirma() {
   const [durumSecim, setDurumSecim] = useState('');
   const [birimSecim, setBirimSecim] = useState('');
   const [arama, setArama] = useState('');
+  const [siralama, setSiralama] = useState<'yeni' | 'eski'>('yeni');
   const [talepler, setTalepler] = useState<Talep[]>([]);
   const [bildirim, setBildirim] = useState<string | null>(null);
 
@@ -133,6 +135,36 @@ export function SatinAlmaPazarArastirma() {
     yukle();
   }, [kullanici, yukle]);
 
+  const siraliTalepler = useMemo(() => {
+    const zamanAl = (talep: Talep): number | null => {
+      if (!talep.createdAt) {
+        return null;
+      }
+      const zaman = new Date(talep.createdAt).getTime();
+      return Number.isNaN(zaman) ? null : zaman;
+    };
+    const idKarsilastir = (a: Talep, b: Talep) =>
+      (siralama === 'yeni' ? b.id - a.id : a.id - b.id);
+    const yon = siralama === 'yeni' ? -1 : 1;
+    return [...talepler].sort((a, b) => {
+      const aZaman = zamanAl(a);
+      const bZaman = zamanAl(b);
+      if (aZaman === null && bZaman === null) {
+        return idKarsilastir(a, b);
+      }
+      if (aZaman === null) {
+        return 1;
+      }
+      if (bZaman === null) {
+        return -1;
+      }
+      if (aZaman !== bZaman) {
+        return (aZaman - bZaman) * yon;
+      }
+      return idKarsilastir(a, b);
+    });
+  }, [talepler, siralama]);
+
   const birimler = [...new Set(talepler.map((talep) => talep.birim))].sort();
 
   const teklifDurumu = (talep: Talep): string => {
@@ -141,17 +173,6 @@ export function SatinAlmaPazarArastirma() {
       return t('satinAlmaFormuDurumu.BEKLIYOR');
     }
     return t(`satinAlmaFormuDurumu.${d}`, { defaultValue: d });
-  };
-
-  const formButonEtiketi = (talep: Talep): string => {
-    const d = talep.satinAlmaFormuDurumu;
-    if (!d || d === 'BEKLIYOR' || d === 'TEKLIF_GONDERILDI' || d === 'TEKLIF_ALINDI') {
-      if (d === 'TEKLIF_GONDERILDI' || d === 'TEKLIF_ALINDI') {
-        return t('satinAlmaPazarArastirma.yazismalarFormYukle');
-      }
-      return t('satinAlmaPazarArastirma.formuEpostaGonder');
-    }
-    return t('satinAlmaPazarArastirma.yazismalarFormDetayi');
   };
 
   const baslatPazarArastirmasi = (talep: Talep) => {
@@ -225,8 +246,19 @@ export function SatinAlmaPazarArastirma() {
         not: form.not.trim(),
       });
       const guncel = await talepTedarikcileri(teklifTalep.id);
+      const kaydedilen = guncel.find((secim) => secim.id === tedarikciId);
       setTeklifTedarikcileri(guncel);
-      setTeklifFormlari(teklifFormlariOlustur(guncel));
+      setTeklifFormlari((mevcut) => {
+        const sonraki = { ...mevcut };
+        if (kaydedilen) {
+          sonraki[tedarikciId] = {
+            fiyat: kaydedilen.teklifFiyati != null ? String(kaydedilen.teklifFiyati) : form.fiyat,
+            teslimSuresi: kaydedilen.teslimSuresi ?? form.teslimSuresi,
+            not: kaydedilen.teklifNotu ?? form.not,
+          };
+        }
+        return sonraki;
+      });
       setBildirim(t('satinAlmaPazarArastirma.teklifKaydedildi'));
       yukle();
     } catch (e) {
@@ -318,7 +350,7 @@ export function SatinAlmaPazarArastirma() {
       case 'baslat':
         return anaDurum === 'ONAYLANDI' && (d == null || d === 'BEKLIYOR');
       case 'teklif':
-        return d === 'TEKLIF_GONDERILDI' || d === 'TEKLIF_ALINDI';
+        return d != null && d !== 'BEKLIYOR';
       case 'form':
         return d === 'TEKLIF_ALINDI';
       case 'mailGonder':
@@ -392,6 +424,14 @@ export function SatinAlmaPazarArastirma() {
             <option key={b} value={b}>{b}</option>
           ))}
         </select>
+        <select
+          value={siralama}
+          onChange={(e) => setSiralama(e.target.value as 'yeni' | 'eski')}
+          aria-label={t('satinAlmaPazarArastirma.siralamaAria')}
+        >
+          <option value="yeni">{t('satinAlmaPazarArastirma.siralamaYeni')}</option>
+          <option value="eski">{t('satinAlmaPazarArastirma.siralamaEski')}</option>
+        </select>
       </div>
 
       <p className="sonuc-sayisi">
@@ -421,7 +461,7 @@ export function SatinAlmaPazarArastirma() {
             </tr>
           </thead>
           <tbody>
-            {talepler.map((talep) => (
+            {siraliTalepler.map((talep) => (
               <tr key={talep.id}>
                 <td>
                   <Link to={`/talep/${talep.id}`} className="talep-baslik">
@@ -480,7 +520,7 @@ export function SatinAlmaPazarArastirma() {
                         }}
                         disabled={yukleniyor || islemde !== null}
                        >
-                         {formButonEtiketi(talep)}
+                          {t('satinAlmaPazarArastirma.teklifVeFormuIlet')}
                        </button>
                     )}
                     {eylemGorunur(talep, 'form') && yetkili && (
@@ -534,6 +574,7 @@ export function SatinAlmaPazarArastirma() {
           talep={formGonderimTalep}
           acik
           onKapat={() => setFormGonderimTalep(null)}
+          onUploaded={(talepId) => navigate('/form-onaylar', { state: { talepId } })}
         />
       )}
 

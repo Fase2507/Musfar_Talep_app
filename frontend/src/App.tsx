@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { BrowserRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { KimlikSaglayici, useKimlik } from './auth';
 import { kuyrukListele, talepleriGetir } from './api';
+import { useTalepDegisimSayaci } from './talepDegisimleri';
 import { DilSecici } from './components/DilSecici';
 import { CopKutusu } from './pages/CopKutusu';
 import { FormOnayYazismalar } from './pages/FormOnayYazismalar';
@@ -24,6 +25,7 @@ function UstBar() {
   const { t } = useTranslation();
   const { kullanici, cikisYap } = useKimlik();
   const [badge, setBadge] = useState<number>(0);
+  const degisimSayaci = useTalepDegisimSayaci();
 
   useEffect(() => {
     if (!kullanici) {
@@ -58,7 +60,7 @@ function UstBar() {
       iptal = true;
       clearInterval(zamanlayici);
     };
-  }, [kullanici]);
+  }, [kullanici, degisimSayaci]);
 
   if (!kullanici) {
     return null;

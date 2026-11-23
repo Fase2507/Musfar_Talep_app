@@ -1,4 +1,5 @@
 import i18n from './i18n';
+import { talepDegisimiBildir } from './talepDegisimleri';
 import type {
   AmirFormKararIstegi,
   AmirOnayIstegi,
@@ -11,6 +12,7 @@ import type {
   TalepFiltresi,
   TalepGuncellemeIstegi,
   TalepTedarikciFormu,
+  TopluCopeTasimaSonucu,
   Tedarikci,
   TedarikciFiltresi,
   TedarikciFormGonderimSonucu,
@@ -222,8 +224,21 @@ export function talepGetir(id: number | string): Promise<Talep> {
   return istek<Talep>(`/talepler/${id}`);
 }
 
-export function talebiSil(id: number | string): Promise<void> {
-  return istek<void>(`/talepler/${id}`, { method: 'DELETE' });
+export async function talebiSil(id: number | string): Promise<void> {
+  await istek<void>(`/talepler/${id}`, { method: 'DELETE' });
+  talepDegisimiBildir('silme', [Number(id)]);
+}
+
+export async function talepleriCopeTasima(ids: number[]): Promise<TopluCopeTasimaSonucu> {
+  const sonuc = await istek<TopluCopeTasimaSonucu>('/talepler/toplu-cope-tasima', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(ids),
+  });
+  if (sonuc.tasinan > 0) {
+    talepDegisimiBildir('silme', ids);
+  }
+  return sonuc;
 }
 
 export function silinenTalepleriGetir(arama = ''): Promise<CopKutusuTalebi[]> {
@@ -233,24 +248,29 @@ export function silinenTalepleriGetir(arama = ''): Promise<CopKutusuTalebi[]> {
   return istek<CopKutusuTalebi[]>(`/talepler/cop-kutusu${sorgu ? `?${sorgu}` : ''}`);
 }
 
-export function talebiGeriYukle(id: number | string): Promise<Talep> {
-  return istek<Talep>(`/talepler/${id}/geri-yukle`, { method: 'POST' });
+export async function talebiGeriYukle(id: number | string): Promise<Talep> {
+  const sonuc = await istek<Talep>(`/talepler/${id}/geri-yukle`, { method: 'POST' });
+  talepDegisimiBildir('geriYukleme', [Number(id)]);
+  return sonuc;
 }
 
-export function talebiKaliciSil(id: number | string): Promise<void> {
-  return istek<void>(`/talepler/${id}/kalici`, { method: 'DELETE' });
+export async function talebiKaliciSil(id: number | string): Promise<void> {
+  await istek<void>(`/talepler/${id}/kalici`, { method: 'DELETE' });
+  talepDegisimiBildir('silme', [Number(id)]);
 }
 
-export function talepleriKaliciSil(ids: number[]): Promise<void> {
-  return istek<void>(`/talepler/cop-kutusu/toplu-silme`, {
+export async function talepleriKaliciSil(ids: number[]): Promise<void> {
+  await istek<void>(`/talepler/cop-kutusu/toplu-silme`, {
     method: 'DELETE',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(ids),
   });
+  talepDegisimiBildir('silme', ids);
 }
 
-export function talepleriHepsiniKaliciSil(): Promise<void> {
-  return istek<void>(`/talepler/cop-kutusu/toplu-silme`, { method: 'DELETE' });
+export async function talepleriHepsiniKaliciSil(): Promise<void> {
+  await istek<void>(`/talepler/cop-kutusu/toplu-silme`, { method: 'DELETE' });
+  talepDegisimiBildir('silme');
 }
 
 export function satinAl(id: number | string): Promise<Talep> {

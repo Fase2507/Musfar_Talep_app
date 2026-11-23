@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useKimlik } from '../auth';
 import {
   kuyrukListele,
@@ -13,13 +14,16 @@ import {
 } from '../api';
 import { DurumEtiketi } from '../components/DurumEtiketi';
 import { hataMetni } from '../hata';
-import { tarihBicimle, tutarBicimle } from '../types';
+import { tarihBicimle, tutarBicimle, VARSAYILAN_SATIN_ALMA_ESIGI } from '../types';
 import type { Talep, TalepTedarikciFormu, TedarikciFormYazisma } from '../types';
 
 export function FormOnayYazismalar() {
   const { t, i18n } = useTranslation();
   const { kullanici } = useKimlik();
+  const konum = useLocation();
+  const navigate = useNavigate();
   const dil = i18n.resolvedLanguage ?? i18n.language;
+  const hedefTalepId = (konum.state as { talepId?: number } | null)?.talepId ?? null;
 
   const yetkiliRol =
     kullanici?.rol === 'ADMIN' || kullanici?.rol === 'SATIN_ALMA' || kullanici?.rol === 'BIRIM_AMIRI';
@@ -49,7 +53,7 @@ export function FormOnayYazismalar() {
     }
     satinAlmaEsigiGetir()
       .then((sonuc) => setEsikDeger(String(sonuc.deger)))
-      .catch(() => setEsikDeger('5000'));
+      .catch(() => setEsikDeger(String(VARSAYILAN_SATIN_ALMA_ESIGI)));
   }, [kullanici?.rol]);
 
   useEffect(() => {
@@ -74,11 +78,14 @@ export function FormOnayYazismalar() {
            return 0;
          });
          setTalepler(sirali);
-         setSeciliTalepId((mevcut) => {
-           if (mevcut != null) return mevcut;
-           const ilkBekleyen = sirali.find((t) => (t.bekleyenFormSayisi ?? 0) > 0);
-           return (ilkBekleyen ?? sirali[0])?.id ?? null;
-         });
+          setSeciliTalepId((mevcut) => {
+            if (hedefTalepId != null && sirali.some((t) => t.id === hedefTalepId)) {
+              return hedefTalepId;
+            }
+            if (mevcut != null) return mevcut;
+            const ilkBekleyen = sirali.find((t) => (t.bekleyenFormSayisi ?? 0) > 0);
+            return (ilkBekleyen ?? sirali[0])?.id ?? null;
+          });
       } catch (e) {
         setHata(e);
       } finally {
@@ -86,6 +93,12 @@ export function FormOnayYazismalar() {
       }
     })();
   }, [kullanici, yetkiliRol]);
+
+  useEffect(() => {
+    if (konum.state != null) {
+      navigate(`${konum.pathname}${konum.search}`, { replace: true, state: null });
+    }
+  }, [konum, navigate]);
 
   const yazismalariYukle = useCallback(async (talepId: number | null) => {
     if (talepId == null) {
@@ -110,6 +123,10 @@ export function FormOnayYazismalar() {
   }, [seciliTalepId, yazismalariYukle]);
 
   const seciliTalep = talepler.find((talep) => talep.id === seciliTalepId) ?? null;
+  const esikSayi = Number(esikDeger);
+  const esikMetin = Number.isFinite(esikSayi) && esikSayi > 0
+    ? tutarBicimle(esikSayi, dil)
+    : tutarBicimle(VARSAYILAN_SATIN_ALMA_ESIGI, dil);
 
   const enDusukTeklif = (() => {
     const fiyatlar = yazismalar
@@ -208,7 +225,7 @@ export function FormOnayYazismalar() {
       {kullanici?.rol === 'ADMIN' && (
         <section className="ayar-kart detay-kart">
           <h2>{t('yonetim.esikBaslik')}</h2>
-          <p className="soluk">{t('yonetim.esikAciklama')}</p>
+          <p className="soluk">{t('yonetim.esikAciklama', { esik: esikMetin ?? '' })}</p>
           <form className="ayar-form" onSubmit={esikKaydet}>
             <label className="alan">
               <span>{t('yonetim.esikEtiket')}</span>

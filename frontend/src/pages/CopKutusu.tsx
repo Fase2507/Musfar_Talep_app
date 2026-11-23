@@ -199,7 +199,8 @@ export function CopKutusu() {
 
   const admin = kullanici?.rol === 'ADMIN';
   const geriYuklenebilir = (talep: CopKutusuTalebi) =>
-    admin || (kullanici !== null && talep.silenId === kullanici.id);
+    admin ||
+    (kullanici !== null && (talep.silenId === kullanici.id || talep.talepEdenId === kullanici.id));
 
   return (
     <div className="sayfa">
@@ -275,7 +276,7 @@ export function CopKutusu() {
       {!yukleniyor && hata === null && liste.length === 0 && (
         <div className="bos-durum">
           <h2>{t('copKutusu.bosBaslik')}</h2>
-          <p>{t('copKutusu.bosMetin')}</p>
+          <p>{arama.trim() ? t('copKutusu.bosAramaMetin') : t('copKutusu.bosMetin')}</p>
         </div>
       )}
 

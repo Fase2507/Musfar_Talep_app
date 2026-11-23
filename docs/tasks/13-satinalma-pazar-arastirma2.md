@@ -79,4 +79,4 @@ Satın alma görevlisinin pazar araştırması yapabilmesi için öncelikle sist
 ## Notlar
 - Mevcut `V9` migration'ı ve Görev 13'te yazılan `tedarikciListesi` JSON alanı iptal edilecek; veri modeli ilişkisel (M2M) yapıya çevrilecektir.
 - Kod yorumu eklenmeyecektir.
-- Test (tester) aşamasına geçmeden önce manuel olarak UI üzerinden bir tedarikçi ekleyip, talep üzerinden seçme işlemi doğrulanmalıdır.
+- Doğrulama aşamasına geçmeden önce manuel olarak UI üzerinden bir tedarikçi ekleyip, talep üzerinden seçme işlemi doğrulanmalıdır.

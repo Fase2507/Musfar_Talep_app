@@ -6,7 +6,6 @@
 |------|-------|-------|-------|
 | Gilemcode (orkestratör) | — (ana oturum) | Görev tanımı, kabul kriteri, ajanlar arası devir, karar | Tümü |
 | dev | `.opencode/agent/dev.md` | Kod + tasarım | Yazma, komut çalıştırma |
-| tester | `.opencode/agent/tester.md` | Bağımsız denetim + çözüm önerisi | Salt okunur; komut çalıştırabilir |
 | ux | `.opencode/agent/ux.md` | Persona bazlı canlı kullanıcı provası + geri bildirim | Sadece `docs/feedback/` yazma; Playwright |
 
 ## Döngü
@@ -16,20 +15,18 @@ Gilemcode: görev dosyası yazar (docs/tasks/NN-*.md) + kabul kriterleri
    ↓
 dev: uygular, build çalıştırır, rapor döner
    ↓
-tester: AC'lere göre denetler (PASS/FAIL + öneri)
-   ↓  FAIL varsa (maks 2 tur)
-dev: düzeltir → tester tekrar
-   ↓ PASS
-ux: 3 persona ile canlı prova, feedback dosyası yazar
+ux: yalnızca "ux start" ile persona provası, feedback dosyası yazar
    ↓
 Gilemcode: bulguları birleştirir → yeni görev veya kapanış
 ```
+
+Tam testler (`mvn test`, Playwright E2E) yalnızca kullanıcı `test yap` derse koşulur;
+dev yalnızca derleme yapar.
 
 ## Kurallar
 
 - Her turda maksimum 2 düzeltme döngüsü; 3. turda konu insana (kullanıcıya) çıkar.
 - dev, kapsam dışına çıkmaz; yeni bağımlılık eklerken gerekçesini raporlar.
-- tester kodu değiştirmez; yalnızca bulgu + yeniden üretim adımı + çözüm önerisi verir.
 - ux uygulama koduna dokunmaz; bulguları `docs/feedback/` altına yazar.
 - Hiçbir ajan sır/parola commit etmez; demo parolalar yalnızca seed verisindedir.
 - Ajanlar yeni opencode oturumunda görünür: tanımlar eklendikten sonra opencode'u
@@ -58,13 +55,6 @@ Değişen dosyalar:
 Riskler / notlar:
 ```
 
-tester raporu:
-```
-SONUÇ: PASS / FAIL (AC listesi bazında)
-FAIL: AC-xx — bulgu, yeniden üretim adımı, öneri
-Kapsam dışı gözlemler:
-```
-
 ux raporu:
 ```
 Persona: ...
@@ -87,17 +77,18 @@ protokol ilk tasarım olarak korunmuştur. Kuralların güncel kaynağı `AGENTS
 | Gilemcode (orkestratör) | — (ana oturum) | Görev tanımı, AC, devir, durum doğrulama | Tümü — **ama kod yazmaz** (frontend/backend/mobile kaynak + konfig dokunulmaz) |
 | dev | `.opencode/agent/dev.md` | Web kodu + tasarım + build | Yazma, komut |
 | **mobile_dev** | `.opencode/agent/mobile_dev.md` | Flutter mobil (kod + build) | Yalnız `mobile/**`; M-önekli görevler |
-| tester | `.opencode/agent/tester.md` | Bağımsız AC denetimi | Salt okunur + komut |
 | ux | `.opencode/agent/ux.md` | Persona provası + feedback | `docs/feedback/` + Playwright |
 
 **Protokolde değişenler:**
-- **Tester ve UX yalnız kullanıcı tetiklemesiyle çalışır** (`tester start [N]` /
-  `ux start [N]`); her görevde otomatik koşulmaz. Tetiklenmeyen ajan eksikliği
-  "denetlenmedi/prova edilmedi" olarak `current_situation.md`'de not edilir.
+- **UX yalnız kullanıcı tetiklemesiyle çalışır** (`ux start [N]`); her görevde
+  otomatik koşulmaz. Tetiklenmeyen prova "prova edilmedi" olarak
+  `current_situation.md`'de not edilir. Tam testler yalnızca kullanıcı
+  `test yap` derse koşulur.
 - Görev numaralandırma: web görevleri `NN-*.md` → dev; mobil görevler `M*.md`
   → mobile_dev (M01 tamam).
 - Uçtan uca geçmiş (Görev 1–20 + M01): tam görev tablosu `current_situation.md`
-  8. bölümde; raporlar `docs/feedback/{dev,mobile_dev,tester,ux}/` altında.
+  8. bölümde; raporlar `docs/feedback/{dev,mobile_dev,ux}/` altında, geçmiş
+  denetim kayıtları da `docs/feedback/` altında duruyor.
 
 **Artefakt ağacının güncel hali:**
 
@@ -113,5 +104,5 @@ docs/
 ├── log-sozlesmesi.md
 ├── mobil_review.md             (M01 kaynak metni)
 ├── tasks/        NN-*.md (web) + M*.md (mobil) görev tanımları
-└── feedback/     dev/, mobile_dev/, tester/, ux/, ekranlar/
+└── feedback/     dev/, mobile_dev/, ux/, ekranlar/ (+ geçmiş denetim kayıtları)
 ```

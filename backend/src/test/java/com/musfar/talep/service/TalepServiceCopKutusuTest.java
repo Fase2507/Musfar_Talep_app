@@ -67,21 +67,21 @@ class TalepServiceCopKutusuTest {
 
         assertThat(sonuc).hasSize(2);
         verify(talepler).copKutusuAra(null);
-        verify(talepler, never()).copKutusuAraTalepEden(any(), any());
+        verify(talepler, never()).copKutusuAraGorunur(any(), any());
     }
 
     @Test
     void calisanYalnizKendiSilinenleriniVeritabaniSorgusuIleGorur() {
         Kullanici calisan = kullanici(1L, "Elif Yılmaz", Rol.CALISAN, "İdari İşler");
         when(kimlikServisi.bul(1L)).thenReturn(calisan);
-        when(talepler.copKutusuAraTalepEden(1L, null))
+        when(talepler.copKutusuAraGorunur(1L, null))
                 .thenReturn(List.of(silinmisTalep(11L, "Kalem talebi", 1L)));
 
         List<CopKutusuTalebi> sonuc = servis.copKutusu(1L, null);
 
         assertThat(sonuc).hasSize(1);
         assertThat(sonuc.get(0).talepEdenId()).isEqualTo(1L);
-        verify(talepler).copKutusuAraTalepEden(1L, null);
+        verify(talepler).copKutusuAraGorunur(1L, null);
         verify(talepler, never()).copKutusuAra(any());
     }
 

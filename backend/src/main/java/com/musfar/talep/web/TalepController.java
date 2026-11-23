@@ -12,6 +12,7 @@ import com.musfar.talep.dto.OnayIstegi;
 import com.musfar.talep.dto.PazarArastirmaIstegi;
 import com.musfar.talep.dto.RedIstegi;
 import com.musfar.talep.dto.TalepGuncellemeIstegi;
+import com.musfar.talep.dto.TalepTopluCopeTasimaSonucu;
 import com.musfar.talep.dto.TalepTedarikciFormuDto;
 import com.musfar.talep.dto.TalepYaniti;
 import com.musfar.talep.dto.TedarikciFormGonderimDto;
@@ -190,6 +191,14 @@ public class TalepController {
     public void sil(@PathVariable Long id, HttpServletRequest request) {
         long kullaniciId = kullaniciId(request, "talep.silmeGiris");
         talepServisi.sil(id, kullaniciId);
+    }
+
+    @PostMapping("/toplu-cope-tasima")
+    public TalepTopluCopeTasimaSonucu topluCopeTasima(HttpServletRequest request,
+                                                       @RequestBody(required = false) Long[] talepIdleri) {
+        long kullaniciId = kullaniciId(request, "talep.silmeGiris");
+        List<Long> idler = talepIdleri == null ? List.of() : List.of(talepIdleri);
+        return talepServisi.topluCopeTasima(idler, kullaniciId);
     }
 
     @PostMapping("/{id}/pazar-arastirma-baslat")

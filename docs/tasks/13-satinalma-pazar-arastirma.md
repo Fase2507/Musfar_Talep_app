@@ -84,4 +84,4 @@ Satın alma görevlisinin personel taleplerinden ve amir onayından gelen talepl
 - `.env` / sırlar commit edilmez, rapora yazılmaz.
 - Seed kullanıcıları ve mevcut demo verisi korunur; veri silme yapılmaz.
 - PDF indirme tarayıcının native `window.print()` ile veya doğrudan dosya indirme ile sağlanabilir.
-- Bu görev kod seviyesinde tamamlandığında `tester start 13` tetiklenebilir.
+- Bu görev kod seviyesinde tamamlandı; ek doğrulama yalnızca kullanıcı `test yap` derse yapılır.

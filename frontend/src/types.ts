@@ -1,3 +1,5 @@
+export const VARSAYILAN_SATIN_ALMA_ESIGI = 7500;
+
 export type Rol = 'CALISAN' | 'BIRIM_AMIRI' | 'SATIN_ALMA' | 'ADMIN';
 
 export interface Kullanici {
@@ -57,6 +59,10 @@ export interface Talep {
   amirOnayTarihi?: string | null;
   amirOnayNotu?: string | null;
   bekleyenFormSayisi?: number | null;
+  etkinAmirFormDurumu?: string | null;
+  etkinAmirOnayTarihi?: string | null;
+  etkinAmirOnayNotu?: string | null;
+  etkinAmirOnayVerenAd?: string | null;
 }
 
 export interface SatinAlmaOzet {
@@ -88,6 +94,17 @@ export interface CopKutusuTalebi {
   silinmeTarihi: string;
   silenId: number | null;
   silenAd: string | null;
+}
+
+export interface TopluCopeTasimaAtlanan {
+  id: number;
+  baslik: string | null;
+  neden: string;
+}
+
+export interface TopluCopeTasimaSonucu {
+  tasinan: number;
+  atlananlar: TopluCopeTasimaAtlanan[];
 }
 
 export interface TalepFiltresi {

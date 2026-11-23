@@ -58,4 +58,4 @@ Kullanıcıyı çöp kutusunda talepleri tek tek silmekle uğratmak yerine, "tü
 - Kod yorumu eklenmemiştir.
 - Sırlar/parolalar rapora işlenmemiştir; `.env` commit edilmemiştir.
 - Seed kullanıcıları (id 1–5, 8) ve demo verisi korunmuştur.
-- Bu görev kod seviyesinde tamamlanmıştır; bağımsız denetim için istenirse `tester start 11` tetiklenebilir.
+- Bu görev kod seviyesinde tamamlanmıştır; ek doğrulama yalnızca kullanıcı `test yap` derse yapılır.

@@ -58,7 +58,7 @@ mevcut ama mevcut constraint'lerle uyumsuz; iskelet için engel değil.
 sabit kullanıcı metni bırakılmadı: tüm etiket/buton/hata mesajları
 `AppLocalizations` üzerinden; repository'de hata mesajı değil **hata türü**
 (`AuthErrorKind`) taşınır, metin UI'da l10n'den seçilir. Fiziksel/otomatik
-prova (emülatörde canlı login) yapılmadı; bu kapsamda `ux`/tester provası ve
+prova (emülatörde canlı login) yapılmadı; bu kapsamda `ux` provası ve
 gerçek backend ile demo hesap provası ayrı tetiklemeye bırakılmıştır (bkz. bölüm 4).
 
 ## 2. Doğrulama çıktı özetleri

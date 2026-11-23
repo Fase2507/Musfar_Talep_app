@@ -74,4 +74,4 @@ Seed verisi korunur; mevcut 317 talep silinmez.
 - Kod yorumu eklenmemiştir.
 - `.env` / sırlar commit edilmez, rapora yazılmaz.
 - Seed kullanıcıları ve mevcut demo verisi korunur.
-- Bu görev kod seviyesinde tamamlandığında `tester start 09` tetiklenebilir.
+- Bu görev kod seviyesinde tamamlandı; ek doğrulama yalnızca kullanıcı `test yap` derse yapılır.

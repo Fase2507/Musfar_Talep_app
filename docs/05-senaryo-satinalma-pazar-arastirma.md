@@ -125,7 +125,7 @@ plan ile gerçek arasındaki farkları kaydeder. Güncel ayrıntı:
 | Veri modeli | `SatinAlmaFormuDurumu` (V10, 7 değer — sadeleştirme adayı), `TalepTedarikci` M2M (V11), `TalepTedarikciFormu` + `AmirFormDurumu` (V14) |
 
 **AC durumu:** AC-01…AC-05, AC-08, AC-10 gerçeklendi ve uçtan uca prova edildi
-(UX 2026-11-16 koşuları + tester 19/19 PASS). AC-07 (patron raporu) kısmi —
+(UX 2026-11-16 koşuları + 19/19 AC bağımsız doğrulama). AC-07 (patron raporu) kısmi —
 tek form var, toplu rapor yok. AC-09 (mobil) başladı: Flutter iskeleti (M01)
 kuruldu, satın alma ekranları mobilde henüz yok.
 

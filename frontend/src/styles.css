@@ -605,6 +605,7 @@ input[type='file'] {
 .talep-izgara {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  align-items: start;
   gap: 16px;
 }
 
@@ -617,6 +618,8 @@ input[type='file'] {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  height: auto;
+  min-width: 0;
   transition: border-color 0.15s ease, transform 0.12s ease;
 }
 
@@ -694,10 +697,89 @@ input[type='file'] {
 
 .kart-foto {
   width: 100%;
-  max-height: 160px;
-  object-fit: cover;
+  max-height: 205px;
+  object-fit: contain;
+  object-position: center;
+  background: #f8fafc;
   border-radius: 9px;
   border: 1px solid var(--cizgi);
+}
+
+.kart-secim {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+}
+
+.kart-secim input,
+.liste-islem-cubugu input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--ana);
+  cursor: pointer;
+}
+
+.liste-islem-cubugu {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin: 12px 0;
+  padding: 10px 14px;
+  background: var(--yuzey);
+  border: 1px solid var(--cizgi);
+  border-radius: var(--yaricap);
+}
+
+.liste-islem-cubugu .secim-etiketi {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.secim-sayisi {
+  color: var(--soluk);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tasima-atlananlar {
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.tasima-atlananlar ul,
+.toplu-baslik-listesi {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+
+.toplu-baslik-listesi {
+  font-size: 13px;
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.tasima-bilgi-notu {
+  color: #166534;
+  font-weight: 600;
+  margin: 8px 0 0;
+}
+
+.foto-yok-notu {
+  color: var(--soluk);
+  font-size: 13px;
+  font-style: italic;
+  margin: 6px 0 0;
+}
+
+.silme-nedeni {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .kart-alt {
@@ -1175,6 +1257,10 @@ input[type='file'] {
   .cop-secilen-buton-bloklari {
     flex-direction: column;
     gap: 8px;
+  }
+
+  .liste-islem-cubugu .dugme {
+    width: 100%;
   }
 
   .detay-baslik {
@@ -1702,6 +1788,20 @@ input[type='file'] {
   min-height: 28px;
 }
 
+.form-foto {
+  min-height: 36px;
+}
+
+.form-foto-gorsel {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 90px;
+  object-fit: contain;
+  border: 1px solid #b9c2cb;
+  border-radius: 2px;
+}
+
 .imza-tablo th,
 .imza-tablo td {
   width: 33.33%;
@@ -1960,4 +2060,69 @@ input[type='file'] {
   font-style: italic;
 }
 
+.sira-kurali {
+  margin-top: 10px;
+  font-size: 12px;
+}
 
+.tedarikci-ad-hucre {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kapsam-rozeti {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.kapsam-rozeti.prova {
+  background: #e0e7ff;
+  color: #3730a3;
+  border-color: #c7d2fe;
+}
+
+.kapsam-rozeti.gercek {
+  background: #dcfce7;
+  color: #166534;
+  border-color: #bbf7d0;
+}
+
+.kapsam-secimi {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  font-size: 13px;
+}
+
+.kapsam-aciklama {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+
+
+.uyari-uyari {
+  background: #fff8e6;
+  border-color: #f0d58a;
+  color: #7a5600;
+}
+
+.kart-secim {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kart-secim-neden {
+  font-size: 12px;
+  color: #7a5600;
+}

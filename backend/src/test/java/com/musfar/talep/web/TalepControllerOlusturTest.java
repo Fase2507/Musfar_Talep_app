@@ -158,7 +158,7 @@ class TalepControllerOlusturTest {
                 false, false, null, null, null, null, null, null, null, null, null, null,
                 miktar, aciliyet, null, null, mukerrerTalep, hataKodu,
                 null, null, null, null, null, null, null, null,
-                null
+                null, null, null, null, null
         );
     }
 }

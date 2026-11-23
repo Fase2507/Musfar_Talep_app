@@ -1,8 +1,8 @@
 # Görev 01 — Talep Modülü (MVP)
 
-Durum: PM iskeleti kuruldu → tester ve UX doğrulaması bekleniyor
+Durum: PM iskeleti kuruldu → UX doğrulaması bekleniyor
 Tarih: 2026-10-21
-Sorumlu: Gilemcode (orkestrasyon), dev (düzeltmeler), tester (denetim), ux (prova)
+Sorumlu: Gilemcode (orkestrasyon), dev (düzeltmeler), ux (prova)
 
 ## Amaç
 

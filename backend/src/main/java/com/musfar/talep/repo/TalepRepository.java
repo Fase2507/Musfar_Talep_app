@@ -78,14 +78,14 @@ public interface TalepRepository extends JpaRepository<Talep, Long> {
     @Query("""
             select t from Talep t
             where t.silindi = true
-              and t.talepEdenId = :talepEdenId
+              and (t.talepEdenId = :kullaniciId or t.silenId = :kullaniciId)
               and (:arama is null
                    or t.baslik like concat('%', :arama, '%')
                    or t.aciklama like concat('%', :arama, '%'))
             order by t.silinmeTarihi desc, t.id desc
             """)
-    List<Talep> copKutusuAraTalepEden(@Param("talepEdenId") Long talepEdenId,
-                                      @Param("arama") String arama);
+    List<Talep> copKutusuAraGorunur(@Param("kullaniciId") Long kullaniciId,
+                                    @Param("arama") String arama);
 
     @Query("""
             select t.durum, t.satinAlindiMi, count(t), sum(t.tutarTahmini)
