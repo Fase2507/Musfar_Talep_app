@@ -8,12 +8,22 @@ $backupRoot = Join-Path $root "backups"
 $backupDir = Join-Path $backupRoot $timestamp
 New-Item -ItemType Directory -Force -Path $backupDir | Out-Null
 
-$dbRootPassword = if ($env:MYSQL_ROOT_PASSWORD) { $env:MYSQL_ROOT_PASSWORD } else { "root123" }
+$envPath = Join-Path $root ".env"
+if (-not (Test-Path -LiteralPath $envPath)) { throw "Eksik dosya: .env" }
 
-$env:MYSQL_PWD = $dbRootPassword
+$envValues = @{}
+foreach ($line in [System.IO.File]::ReadLines($envPath)) {
+    if ($line -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$') {
+        $envValues[$Matches[1]] = $Matches[2]
+    }
+}
+
+if (-not $envValues.ContainsKey("MYSQL_ROOT_PASSWORD") -or [string]::IsNullOrEmpty($envValues["MYSQL_ROOT_PASSWORD"])) {
+    throw "Eksik env anahtari: MYSQL_ROOT_PASSWORD"
+}
 
 $dumpContainerPath = "/tmp/musfar-$timestamp.sql"
-docker compose exec -T -e "MYSQL_PWD=$dbRootPassword" mysql mysqldump -u root --single-transaction --routines --triggers --default-character-set=utf8mb4 --result-file="$dumpContainerPath" musfar
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump -u root --single-transaction --routines --triggers --default-character-set=utf8mb4 --result-file="$1" "$2"' sh "$dumpContainerPath" musfar
 if ($LASTEXITCODE -ne 0) { throw "mysqldump basarisiz" }
 
 $dumpFile = Join-Path $backupDir "musfar.sql"

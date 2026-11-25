@@ -71,6 +71,17 @@ export function YeniTalep() {
     return Object.keys(yeni).length === 0;
   }
 
+  function alanHatasiniTemizle(alan: string) {
+    setFieldErrors((onceki) => {
+      if (!(alan in onceki)) {
+        return onceki;
+      }
+      const yeni = { ...onceki };
+      delete yeni[alan];
+      return yeni;
+    });
+  }
+
   async function gonder(olay: FormEvent) {
     olay.preventDefault();
     setHata(null);
@@ -136,7 +147,10 @@ export function YeniTalep() {
           <input
             type="text"
             value={baslik}
-            onChange={(e) => setBaslik(e.target.value)}
+            onChange={(e) => {
+              setBaslik(e.target.value);
+              alanHatasiniTemizle('baslik');
+            }}
             maxLength={120}
             placeholder={t('yeni.baslikPlaceholder')}
           />
@@ -148,7 +162,10 @@ export function YeniTalep() {
           <span>{t('yeni.aciklamaEtiket')}</span>
           <textarea
             value={aciklama}
-            onChange={(e) => setAciklama(e.target.value)}
+            onChange={(e) => {
+              setAciklama(e.target.value);
+              alanHatasiniTemizle('aciklama');
+            }}
             maxLength={1000}
             rows={5}
             placeholder={t('yeni.aciklamaPlaceholder')}
@@ -160,7 +177,13 @@ export function YeniTalep() {
         <div className="alan-ikili">
           <label className="alan">
             <span>{t('yeni.kategoriEtiket')}</span>
-            <select value={kategori} onChange={(e) => setKategori(e.target.value)}>
+            <select
+              value={kategori}
+              onChange={(e) => {
+                setKategori(e.target.value);
+                alanHatasiniTemizle('kategori');
+              }}
+            >
               <option value="">{t('yeni.kategoriSeciniz')}</option>
               {KATEGORI_KODLARI.map((k) => (
                 <option key={k} value={k}>
@@ -176,7 +199,10 @@ export function YeniTalep() {
             <input
               type="number"
               value={miktar}
-              onChange={(e) => setMiktar(e.target.value)}
+              onChange={(e) => {
+                setMiktar(e.target.value);
+                alanHatasiniTemizle('miktar');
+              }}
               placeholder={t('yeni.miktarPlaceholder')}
             />
             {fieldErrors.miktar && <span className="hata">{t(fieldErrors.miktar)}</span>}

@@ -7,6 +7,7 @@ import {
   kuyrukListele,
   satinAlmaEsigiGetir,
   satinAlmaEsigiGuncelle,
+  talepGetir,
   talepleriGetir,
   tedarikciFormlariGetir,
   tedarikciFormuDosyaIndir,
@@ -14,6 +15,7 @@ import {
 } from '../api';
 import { DurumEtiketi } from '../components/DurumEtiketi';
 import { hataMetni } from '../hata';
+import { talepDegisimiBildir } from '../talepDegisimleri';
 import { tarihBicimle, tutarBicimle, VARSAYILAN_SATIN_ALMA_ESIGI } from '../types';
 import type { Talep, TalepTedarikciFormu, TedarikciFormYazisma } from '../types';
 
@@ -123,6 +125,11 @@ export function FormOnayYazismalar() {
   }, [seciliTalepId, yazismalariYukle]);
 
   const seciliTalep = talepler.find((talep) => talep.id === seciliTalepId) ?? null;
+  const bekleyenFormSayisi = yazismalar.reduce(
+    (toplam, yazisma) =>
+      toplam + yazisma.formlar.filter((form) => form.amirDurumu === 'BEKLIYOR').length,
+    0,
+  );
   const esikSayi = Number(esikDeger);
   const esikMetin = Number.isFinite(esikSayi) && esikSayi > 0
     ? tutarBicimle(esikSayi, dil)
@@ -150,6 +157,10 @@ export function FormOnayYazismalar() {
         onay: kararDialog.onay,
         not: kararNotu.trim(),
       });
+      const guncelTalep = await talepGetir(seciliTalepId);
+      setTalepler((onceki) =>
+        onceki.map((talep) => (talep.id === guncelTalep.id ? guncelTalep : talep)),
+      );
       setBildirim(
         kararDialog.onay
           ? t('formOnay.kararVerildiOnay')
@@ -158,6 +169,7 @@ export function FormOnayYazismalar() {
       setKararDialog(null);
       setKararNotu('');
       await yazismalariYukle(seciliTalepId);
+      talepDegisimiBildir('formKarari', [seciliTalepId]);
     } catch (e) {
       setHata(e);
       setKararDialog(null);
@@ -277,6 +289,9 @@ export function FormOnayYazismalar() {
           <DurumEtiketi durum={seciliTalep.durum} />
           <span className="soluk">
             {t('formOnay.formDurumu')}: {t(`satinAlmaFormuDurumu.${seciliTalep.satinAlmaFormuDurumu}`, { defaultValue: seciliTalep.satinAlmaFormuDurumu ?? '' })}
+            {bekleyenFormSayisi > 0 && (
+              <> • {t('formOnay.bekleyenFormSayisi', { sayi: bekleyenFormSayisi })}</>
+            )}
           </span>
         </div>
       )}

@@ -187,37 +187,43 @@ export function talepleriGetir(filtre: TalepFiltresi = {}): Promise<Talep[]> {
   return istek<Talep[]>(`/talepler${sorgu ? `?${sorgu}` : ''}`);
 }
 
-export function talebiOnayla(
+export async function talebiOnayla(
   id: number | string,
   not: string,
 ): Promise<Talep> {
-  return istek<Talep>(`/talepler/${id}/onayla`, {
+  const sonuc = await istek<Talep>(`/talepler/${id}/onayla`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ not }),
   });
+  talepDegisimiBildir('onay', [Number(id)]);
+  return sonuc;
 }
 
-export function talebiIkinciOnayla(
+export async function talebiIkinciOnayla(
   id: number | string,
   not: string,
 ): Promise<Talep> {
-  return istek<Talep>(`/talepler/${id}/ikinci-onay`, {
+  const sonuc = await istek<Talep>(`/talepler/${id}/ikinci-onay`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ not }),
   });
+  talepDegisimiBildir('ikinciOnay', [Number(id)]);
+  return sonuc;
 }
 
-export function talebiReddet(
+export async function talebiReddet(
   id: number | string,
   gerekce: string,
 ): Promise<Talep> {
-  return istek<Talep>(`/talepler/${id}/reddet`, {
+  const sonuc = await istek<Talep>(`/talepler/${id}/reddet`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ gerekce }),
   });
+  talepDegisimiBildir('red', [Number(id)]);
+  return sonuc;
 }
 
 export function talepGetir(id: number | string): Promise<Talep> {

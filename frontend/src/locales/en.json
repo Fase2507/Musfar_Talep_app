@@ -709,6 +709,7 @@
     "bos": "No correspondence",
     "bosMetin": "No request with a form sent to suppliers.",
     "formDurumu": "Purchase form status",
+    "bekleyenFormSayisi": "Pending forms: {{sayi}}",
     "adimGonderildi": "Form sent",
     "adimFormAlindi": "Received form",
     "adimAmirBekliyor": "Administrator approval pending",

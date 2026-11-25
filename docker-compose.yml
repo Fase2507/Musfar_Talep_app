@@ -5,16 +5,16 @@ services:
     image: mysql:8.4
     restart: unless-stopped
     environment:
-      MYSQL_DATABASE: musfar
-      MYSQL_USER: musfar
-      MYSQL_PASSWORD: musfar123
-      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?MYSQL_DATABASE zorunlu}
+      MYSQL_USER: ${MYSQL_USER:?MYSQL_USER zorunlu}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD zorunlu}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD zorunlu}
     ports:
       - "3306:3306"
     volumes:
       - mysql-verisi:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot123"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root --password=$$MYSQL_ROOT_PASSWORD"]
       interval: 5s
       timeout: 3s
       retries: 30
@@ -27,9 +27,9 @@ services:
     environment:
       DB_HOST: mysql
       DB_PORT: 3306
-      DB_NAME: musfar
-      DB_USER: musfar
-      DB_PASSWORD: musfar123
+      DB_NAME: ${MYSQL_DATABASE:?MYSQL_DATABASE zorunlu}
+      DB_USER: ${MYSQL_USER:?MYSQL_USER zorunlu}
+      DB_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD zorunlu}
       UPLOADS_DIR: /app/uploads
       TALEP_LOG_DIR: /app/logs
     ports:
@@ -40,6 +40,12 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
 
   frontend:
     build: ./frontend
@@ -47,7 +53,14 @@ services:
     ports:
       - "3000:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
 
 volumes:
   mysql-verisi:

@@ -10,6 +10,9 @@ import com.musfar.talep.domain.Rol;
 import com.musfar.talep.domain.Talep;
 import com.musfar.talep.dto.TalepYaniti;
 import com.musfar.talep.repo.TalepRepository;
+import com.musfar.talep.repo.TalepTedarikciFormuRepository;
+import com.musfar.talep.repo.TalepTedarikciRepository;
+import com.musfar.talep.repo.TedarikciRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,6 +25,7 @@ import org.springframework.context.MessageSource;
 import org.springframework.http.HttpStatus;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -52,12 +56,33 @@ class TalepServiceIkinciOnayTest {
     @Mock
     private AyarlarService ayarlarServisi;
 
+    @Mock
+    private TedarikciRepository tedarikciler;
+
+    @Mock
+    private TalepTedarikciRepository talepTedarikciler;
+
+    @Mock
+    private TalepTedarikciFormuRepository tedarikciFormlari;
+
+    @Mock
+    private MailGonderici mailGonderici;
+
+    @Mock
+    private TedarikciFormuPdfServisi formPdfServisi;
+
     @InjectMocks
     private TalepService servis;
 
     @BeforeEach
     void kur() {
         lenient().when(ayarlarServisi.satinAlmaEsigi()).thenReturn(new BigDecimal("5000"));
+        lenient().when(tedarikciFormlari.talebeGoreListele(any())).thenReturn(List.of());
+        lenient().when(tedarikciFormlari.kararVerilenler(any())).thenReturn(List.of());
+        lenient().when(tedarikciFormlari.kararOzetleri(any())).thenReturn(List.of());
+        lenient().when(tedarikciFormlari.countByTalepIdAndAmirDurumu(any(), any())).thenReturn(0L);
+        lenient().when(talepTedarikciler.findByTalepIdOrderByTeklifIstemeTarihiDesc(any())).thenReturn(List.of());
+        lenient().when(talepler.saveAndFlush(any(Talep.class))).thenAnswer(cagri -> cagri.getArgument(0));
     }
 
     @Test

@@ -41,6 +41,10 @@ test('amir aynı birimdeki talebi onaylar', async ({ page, request }, testInfo) 
   await page.getByLabel('Onay notu (opsiyonel)').fill('Prova onayı');
   await page.getByRole('button', { name: 'Onayla' }).click();
 
+  const onayPenceresi = page.getByRole('dialog');
+  await expect(onayPenceresi.getByRole('heading', { name: 'Talebi onayla' })).toBeVisible();
+  await onayPenceresi.getByRole('button', { name: 'Onayla', exact: true }).click();
+
   await expect(page.getByText('Talep onaylandı.')).toBeVisible();
   await expect(page.locator('.durum-etiketi')).toHaveText('Onaylandı');
   await expect(page.getByRole('heading', { name: 'Karar bilgisi' })).toBeVisible();
@@ -70,9 +74,14 @@ test('amir gerekçeli reddeder', async ({ page, request }, testInfo) => {
 
   await page.getByRole('button', { name: 'Reddet' }).click();
   await expect(page.getByText('Red gerekçesi en az 5 karakter olmalıdır.')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await page.getByLabel('Red gerekçesi *').fill('Prova red gerekçesi');
   await page.getByRole('button', { name: 'Reddet' }).click();
+
+  const redPenceresi = page.getByRole('dialog');
+  await expect(redPenceresi.getByRole('heading', { name: 'Talebi reddet' })).toBeVisible();
+  await redPenceresi.getByRole('button', { name: 'Reddet', exact: true }).click();
 
   await expect(page.getByText('Talep reddedildi.')).toBeVisible();
   await expect(page.locator('.durum-etiketi')).toHaveText('Reddedildi');

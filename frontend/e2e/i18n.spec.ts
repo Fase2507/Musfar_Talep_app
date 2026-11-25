@@ -129,14 +129,25 @@ test('EN onay ve red akisi', async ({ page, request }, testInfo) => {
   await expect(page.getByRole('button', { name: 'Reject' })).toBeVisible();
   await page.getByLabel('Approval note (optional)').fill('Approved in i18n test');
   await page.getByRole('button', { name: 'Approve' }).click();
+
+  const onayPenceresi = page.getByRole('dialog');
+  await expect(onayPenceresi.getByRole('heading', { name: 'Approve request' })).toBeVisible();
+  await onayPenceresi.getByRole('button', { name: 'Approve', exact: true }).click();
+
   await expect(page.getByText('Request approved.')).toBeVisible();
   await expect(page.locator('.durum-etiketi')).toHaveText('Approved');
 
   await page.goto(`/talep/${redId}`);
   await page.getByRole('button', { name: 'Reject' }).click();
   await expect(page.getByText('Rejection reason must be at least 5 characters.')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByLabel('Rejection reason *').fill('Budget exceeded');
   await page.getByRole('button', { name: 'Reject' }).click();
+
+  const redPenceresi = page.getByRole('dialog');
+  await expect(redPenceresi.getByRole('heading', { name: 'Reject request' })).toBeVisible();
+  await redPenceresi.getByRole('button', { name: 'Reject', exact: true }).click();
+
   await expect(page.getByText('Request rejected.')).toBeVisible();
   await expect(page.locator('.durum-etiketi')).toHaveText('Rejected');
   await expect(page.getByText('Budget exceeded')).toBeVisible();

@@ -46,7 +46,7 @@ test('sahibi yeni talebini siler, liste ve detaydan kalkar', async ({ page, requ
   await page.getByRole('button', { name: 'Sil', exact: true }).click();
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByText('Talep silindi.')).toBeVisible();
+  await expect(page.getByText(/talebi silindi\.$/)).toBeVisible();
   await expect(page.getByText(/talep listeleniyor/)).toBeVisible();
   await expect(page.getByRole('link', { name: baslik })).toHaveCount(0);
   await page.screenshot({

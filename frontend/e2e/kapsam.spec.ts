@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { apiTalepOlustur, apiTalepSil, girisTokenAl } from './helpers';
 
 async function girisYap(page: Page, email: string) {
   await page.goto('/giris');
@@ -9,25 +10,59 @@ async function girisYap(page: Page, email: string) {
   await expect(page.getByRole('heading', { name: 'Talepler', exact: true })).toBeVisible();
 }
 
-test('çalışan varsayılan olarak kendi taleplerini görür', async ({ page }) => {
-  await girisYap(page, 'elif@musfar.local');
+test('çalışan varsayılan olarak kendi taleplerini görür', async ({ page, request }, testInfo) => {
+  const onek = `Kapsam ${testInfo.project.name} ${Date.now()}`;
+  const elifBaslik = `${onek} Elif`;
+  const burakBaslik = `${onek} Burak`;
+  const elifToken = await girisTokenAl(request, 'elif@musfar.local', '1234');
+  const burakToken = await girisTokenAl(request, 'burak@musfar.local', '1234');
+  const temizlikTokeni = await girisTokenAl(request, 'selin@musfar.local', '1234');
+  const olusturulanIdler: number[] = [];
 
-  await expect(page.getByLabel('Görünüm')).toHaveValue('varsayilan');
-  await expect(page.getByRole('option', { name: 'Kendi taleplerim' })).toBeAttached();
-  await expect
-    .poll(async () => {
-      const sahipler = await page.locator('.kart-alt span:first-child').allTextContents();
-      return sahipler.length > 0 && sahipler.every((sahip) => sahip.includes('Elif Yılmaz'));
-    })
-    .toBeTruthy();
+  try {
+    olusturulanIdler.push(
+      await apiTalepOlustur(
+        request,
+        elifToken,
+        elifBaslik,
+        'Kapsam testi için Elif adına oluşturulmuş geçici talep.',
+      ),
+    );
+    olusturulanIdler.push(
+      await apiTalepOlustur(
+        request,
+        burakToken,
+        burakBaslik,
+        'Kapsam testi için Burak adına oluşturulmuş geçici talep.',
+      ),
+    );
 
-  await page.getByLabel('Görünüm').selectOption('tumu');
-  await expect
-    .poll(async () => {
-      const sahipler = await page.locator('.kart-alt span:first-child').allTextContents();
-      return sahipler.some((sahip) => !sahip.includes('Elif Yılmaz'));
-    })
-    .toBeTruthy();
+    await girisYap(page, 'elif@musfar.local');
+
+    await expect(page.getByLabel('Görünüm')).toHaveValue('varsayilan');
+    await expect(page.getByRole('option', { name: 'Kendi taleplerim' })).toBeAttached();
+
+    const arama = page.getByRole('searchbox');
+    await arama.fill(elifBaslik);
+    await expect(page.getByRole('link', { name: elifBaslik, exact: true })).toBeVisible();
+    const sahipler = await page.locator('.kart-alt span:first-child').allTextContents();
+    expect(sahipler.length).toBeGreaterThan(0);
+    expect(sahipler.every((sahip) => sahip.includes('Elif Yılmaz'))).toBeTruthy();
+
+    await arama.fill(burakBaslik);
+    await expect(page.getByRole('link', { name: burakBaslik, exact: true })).toHaveCount(0);
+
+    await page.getByLabel('Görünüm').selectOption('tumu');
+    await expect
+      .poll(() => page.getByRole('link', { name: burakBaslik, exact: true }).count(), {
+        timeout: 15_000,
+      })
+      .toBe(1);
+  } finally {
+    for (const id of olusturulanIdler) {
+      await apiTalepSil(request, temizlikTokeni, id);
+    }
+  }
 });
 
 test('amir varsayılan olarak biriminin karar bekleyenlerini görür', async ({ page }) => {

@@ -725,6 +725,7 @@
     "bos": "Yazışma yok",
     "bosMetin": "Tedarikçiye form gönderilmiş talep bulunmuyor.",
     "formDurumu": "Satın alma formu durumu",
+    "bekleyenFormSayisi": "Bekleyen form: {{sayi}}",
     "adimGonderildi": "Form gönderildi",
     "adimFormAlindi": "Gelen form",
     "adimAmirBekliyor": "Yönetici onayı bekliyor",

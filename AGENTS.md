@@ -8,7 +8,7 @@ dosyası düzenlemez.** Bu kesin bir kuraldır.
 ### Gilemcode'un yapabilecekleri
 
 - `docs/` altında görev tanımı, senaryo, hipotez, kabul kriteri yazmak
-- `.opencode/` altında ajan/komut tanımları yazmak
+- `.opencode/` altında ajan/komut/skill tanımları yazmak
 - `AGENTS.md` güncellemek
 - Ajanları görevlendirmek, raporları birleştirmek (`ux` yalnız kullanıcı tetiklemesiyle — aşağıya bakın)
 - Komut çalıştırarak durum doğrulamak (build/log/API okuma; test yalnız kullanıcı açıkça isterse)
@@ -33,6 +33,7 @@ Kod gerektiren her iş `docs/tasks/NN-*.md` görev dosyası + kabul kriteriyle
 | dev | Kod + tasarım, yalnızca derleme (build); test/E2E koşmaz | `.opencode/agent/dev.md` |
 | mobile_dev | Flutter mobil uygulama (kod + build) | `.opencode/agent/mobile_dev.md` |
 | ux | Persona bazlı canlı arayüz provası + feedback | `.opencode/agent/ux.md` |
+| devops | CI/CD + canlıya alma danışmanı: build/VPS/TLS/yedekleme analizi, rapor üretir; uygulama koduna dokunmaz | `.opencode/agent/devops.md` |
 
 ## İş döngüsü
 
@@ -64,6 +65,14 @@ Kurallar:
   en son tamamlanan görev esas alınır.
 - Prova tetiklenmediğinde bu bir eksiklik değildir; `current_situation.md` içinde
   "prova edilmedi" olarak not edilir.
+
+## Günlük durum kaydı
+
+- Session sonunda veya kullanıcı `durum güncelle` / `current_situation.md güncelle`
+  derse `current-situation-update` skill'i kullanılır.
+- Kısayol: `/durum-guncelle` (`.opencode/command/durum-guncelle.md`).
+- Yalnız `docs/current_situation.md` güncellenir; 12 bölümlük şablon korunur.
+  Kaynak kod, test/E2E/UX ve commit bu akışın dışındadır.
 
 ## Sınırlar
 
