@@ -47,7 +47,7 @@ spring:
             enable: ${MAIL_SMTP_STARTTLS_ENABLE:true}
 
 server:
-  port: 8080
+  port: ${PORT:8080}
 
 management:
   endpoints:
@@ -67,6 +67,7 @@ management:
           include: readinessState,db,flyway
 
 app:
+  cors-origin: ${APP_CORS_ORIGIN:}
   uploads-dir: ${UPLOADS_DIR:uploads}
   mail:
     from: ${MAIL_FROM:${MAIL_USERNAME:}}
@@ -75,3 +76,15 @@ app:
     gecerlilik-dakika: ${DOGRULAMA_GECERLILIK_DAKIKA:15}
     maks-deneme: ${DOGRULAMA_MAKS_DENEME:5}
     yeniden-gonderme-saniye: ${DOGRULAMA_YENIDEN_GONDERME_SANIYE:60}
+
+storage:
+  backend: ${STORAGE_BACKEND:local}
+  r2:
+    account-id: ${R2_ACCOUNT_ID:}
+    bucket: ${R2_BUCKET:}
+    access-key-id: ${R2_ACCESS_KEY_ID:}
+    secret-access-key: ${R2_SECRET_ACCESS_KEY:}
+    endpoint: ${R2_ENDPOINT:}
+    prefix: ${R2_PREFIX:uploads/}
+    fallback-yaz: ${R2_LOCAL_FALLBACK_YAZ:true}
+    fallback-oku: ${R2_LOCAL_FALLBACK_OKU:true}

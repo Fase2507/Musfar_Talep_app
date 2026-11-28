@@ -3,7 +3,10 @@ package com.musfar.talep.service;
 import com.musfar.talep.common.ApiException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.PathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
@@ -17,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -40,14 +44,42 @@ public class DosyaDeposu {
     );
 
     private final Path kokDizin;
+    private final R2Deposu r2Deposu;
+    private final boolean yerelFallbackYaz;
+    private final boolean yerelFallbackOku;
 
-    public DosyaDeposu(@Value("${app.uploads-dir:uploads}") String dizin) {
+    public DosyaDeposu(String dizin) {
+        this(dizin, "local", true, true, (R2Deposu) null);
+    }
+
+    @Autowired
+    public DosyaDeposu(@Value("${app.uploads-dir:uploads}") String dizin,
+                       @Value("${storage.backend:local}") String backend,
+                       @Value("${storage.r2.fallback-yaz:true}") boolean yerelFallbackYaz,
+                       @Value("${storage.r2.fallback-oku:true}") boolean yerelFallbackOku,
+                       ObjectProvider<R2Deposu> r2Provider) {
+        this(dizin, backend, yerelFallbackYaz, yerelFallbackOku,
+                "r2".equalsIgnoreCase(backend == null ? "" : backend.trim()) ? r2Provider.getIfAvailable() : null);
+    }
+
+    private DosyaDeposu(String dizin, String backend, boolean yerelFallbackYaz,
+                        boolean yerelFallbackOku, R2Deposu r2Deposu) {
+        String mod = backend == null ? "local" : backend.trim().toLowerCase(Locale.ROOT);
+        if (!mod.equals("local") && !mod.equals("r2")) {
+            throw new IllegalStateException("STORAGE_BACKEND yalnızca local veya r2 olabilir");
+        }
+        if (mod.equals("r2") && r2Deposu == null) {
+            throw new IllegalStateException("STORAGE_BACKEND=r2 için R2 yapılandırması oluşmadı");
+        }
         try {
             this.kokDizin = Paths.get(dizin).toAbsolutePath().normalize();
             Files.createDirectories(this.kokDizin);
         } catch (IOException e) {
             throw new IllegalStateException("Upload directory could not be created: " + dizin, e);
         }
+        this.r2Deposu = r2Deposu;
+        this.yerelFallbackYaz = yerelFallbackYaz;
+        this.yerelFallbackOku = yerelFallbackOku;
     }
 
     public KayitliDosya kaydet(MultipartFile dosya) {
@@ -59,23 +91,20 @@ public class DosyaDeposu {
             throw new ApiException(HttpStatus.BAD_REQUEST, "dosya.tur");
         }
         String yeniAd = UUID.randomUUID().toString().replace("-", "") + "." + UZANTILAR.get(tur);
-        try (InputStream girdi = dosya.getInputStream()) {
-            Files.copy(girdi, kokDizin.resolve(yeniAd), StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException e) {
-            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "dosya.kaydedilemedi");
+        if (r2Deposu == null) {
+            yerelYaz(dosya, yeniAd);
+        } else {
+            byte[] icerik = okuBytes(dosya);
+            r2yeYaz(yeniAd, icerik, tur);
+            if (yerelFallbackYaz) {
+                yerelYaz(icerik, yeniAd);
+            }
         }
         return new KayitliDosya(yeniAd, dosya.getOriginalFilename());
     }
 
     public Resource yukle(String ad) {
-        if (ad == null || !ad.matches("[a-f0-9]{32}\\.(jpg|png|webp)")) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "dosya.bulunamadi");
-        }
-        Path dosya = kokDizin.resolve(ad).normalize();
-        if (!dosya.startsWith(kokDizin) || !Files.exists(dosya)) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "dosya.bulunamadi");
-        }
-        return new PathResource(dosya);
+        return kaynagiOku(ad, "[a-f0-9]{32}\\.(jpg|png|webp)");
     }
 
     public void sil(String ad) {
@@ -91,8 +120,15 @@ public class DosyaDeposu {
             log.warn("Fotoğraf yolu kök dizin dışında: {}", ad);
             return;
         }
+        if (r2Deposu != null) {
+            try {
+                r2Deposu.sil(ad);
+            } catch (RuntimeException e) {
+                log.warn("R2 silme hatası: {} ({})", ad, e.getClass().getSimpleName());
+            }
+        }
         try {
-            if (!Files.deleteIfExists(dosya)) {
+            if (!Files.deleteIfExists(dosya) && r2Deposu == null) {
                 log.warn("Silinecek fotoğraf bulunamadı: {}", ad);
             }
         } catch (IOException e) {
@@ -117,22 +153,18 @@ public class DosyaDeposu {
         if (yeniAd == null || !yeniAd.matches("[a-f0-9]{32}\\.(pdf)")) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "dosya.adGecersiz");
         }
-        try {
-            Files.copy(new java.io.ByteArrayInputStream(icerik), kokDizin.resolve(yeniAd), StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException e) {
-            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "dosya.kaydedilemedi");
+        if (r2Deposu == null) {
+            yerelYaz(icerik, yeniAd);
+        } else {
+            r2yeYaz(yeniAd, icerik, "application/pdf");
+            if (yerelFallbackYaz) {
+                yerelYaz(icerik, yeniAd);
+            }
         }
     }
 
     public Resource yukleHam(String ad) {
-        if (ad == null || !ad.matches("[a-f0-9]{32}\\.(pdf)")) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "dosya.bulunamadi");
-        }
-        Path dosya = kokDizin.resolve(ad).normalize();
-        if (!dosya.startsWith(kokDizin) || !Files.exists(dosya)) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "dosya.bulunamadi");
-        }
-        return new PathResource(dosya);
+        return kaynagiOku(ad, "[a-f0-9]{32}\\.(pdf)");
     }
 
     public KayitliDosya formKaydet(MultipartFile dosya) {
@@ -147,23 +179,74 @@ public class DosyaDeposu {
             throw new ApiException(HttpStatus.BAD_REQUEST, "talep.formDosyaTuru");
         }
         String yeniAd = UUID.randomUUID().toString().replace("-", "") + "." + FORM_UZANTILARI.get(tur);
-        try (InputStream girdi = dosya.getInputStream()) {
-            Files.copy(girdi, kokDizin.resolve(yeniAd), StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException e) {
-            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "dosya.kaydedilemedi");
+        if (r2Deposu == null) {
+            yerelYaz(dosya, yeniAd);
+        } else {
+            byte[] icerik = okuBytes(dosya);
+            r2yeYaz(yeniAd, icerik, tur);
+            if (yerelFallbackYaz) {
+                yerelYaz(icerik, yeniAd);
+            }
         }
         return new KayitliDosya(yeniAd, dosya.getOriginalFilename());
     }
 
     public Resource formYukle(String ad) {
-        if (ad == null || !ad.matches("[a-f0-9]{32}\\.(jpg|png|webp|pdf)")) {
+        return kaynagiOku(ad, "[a-f0-9]{32}\\.(jpg|png|webp|pdf)");
+    }
+
+    private Resource kaynagiOku(String ad, String desen) {
+        if (ad == null || !ad.matches(desen)) {
             throw new ApiException(HttpStatus.NOT_FOUND, "dosya.bulunamadi");
+        }
+        if (r2Deposu != null) {
+            try {
+                return new ByteArrayResource(r2Deposu.oku(ad));
+            } catch (RuntimeException e) {
+                log.warn("R2 okuma hatası: {} ({})", ad, e.getClass().getSimpleName());
+                if (!yerelFallbackOku) {
+                    throw new ApiException(HttpStatus.NOT_FOUND, "dosya.bulunamadi");
+                }
+            }
         }
         Path dosya = kokDizin.resolve(ad).normalize();
         if (!dosya.startsWith(kokDizin) || !Files.exists(dosya)) {
             throw new ApiException(HttpStatus.NOT_FOUND, "dosya.bulunamadi");
         }
         return new PathResource(dosya);
+    }
+
+    private void r2yeYaz(String ad, byte[] icerik, String icerikTuru) {
+        try {
+            r2Deposu.yaz(ad, icerik, icerikTuru);
+        } catch (RuntimeException e) {
+            log.warn("R2 yazma hatası: {} ({})", ad, e.getClass().getSimpleName());
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "dosya.kaydedilemedi");
+        }
+    }
+
+    private byte[] okuBytes(MultipartFile dosya) {
+        try {
+            return dosya.getBytes();
+        } catch (IOException e) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "dosya.kaydedilemedi");
+        }
+    }
+
+    private void yerelYaz(MultipartFile dosya, String ad) {
+        try (InputStream girdi = dosya.getInputStream()) {
+            Files.copy(girdi, kokDizin.resolve(ad), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "dosya.kaydedilemedi");
+        }
+    }
+
+    private void yerelYaz(byte[] icerik, String ad) {
+        try (InputStream girdi = new ByteArrayInputStream(icerik)) {
+            Files.copy(girdi, kokDizin.resolve(ad), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "dosya.kaydedilemedi");
+        }
     }
 
     public record KayitliDosya(String yeniAd, String orijinalAd) {
