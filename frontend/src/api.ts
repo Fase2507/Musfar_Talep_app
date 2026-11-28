@@ -36,7 +36,7 @@ export class ApiHatasi extends Error {
   }
 }
 
-const GECICI_SUNUCU_HATALARI = [500, 502, 503];
+const GECICI_SUNUCU_HATALARI = [500, 502, 503, 504];
 
 interface SunucuHatasi {
   hata?: string;
