@@ -6,6 +6,9 @@ server {
 
     client_max_body_size 6m;
 
+    resolver [fd12::10] ipv6=on valid=1s;
+    set $backend_upstream "http://${BACKEND_INTERNAL_HOST}";
+
     location = /healthz {
         access_log off;
         default_type text/plain;
@@ -13,11 +16,13 @@ server {
     }
 
     location /api/ {
-        proxy_pass http://${BACKEND_INTERNAL_HOST};
+        proxy_pass $backend_upstream;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 30s;
     }
 
     location / {
