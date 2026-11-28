@@ -44,6 +44,12 @@ public class TedarikciController {
         }
     }
 
+    private void adminYetkisi(Kullanici kullanici) {
+        if (kullanici.getRol() != Rol.ADMIN) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "auth.yetkisiz");
+        }
+    }
+
     @GetMapping
     public List<TedarikciDto> listele(HttpServletRequest request,
                                       @RequestParam(required = false) String sektor,
@@ -51,7 +57,12 @@ public class TedarikciController {
                                       @RequestParam(required = false) Boolean aktif) {
         Kullanici k = kullanici(request);
         satinAlmaYetkisi(k);
-        return tedarikciServisi.listele(sektor, arama, aktif);
+        boolean admin = k.getRol() == Rol.ADMIN;
+        if (Boolean.FALSE.equals(aktif) && !admin) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "auth.yetkisiz");
+        }
+        Boolean gorunurAktif = admin ? aktif : Boolean.TRUE;
+        return tedarikciServisi.listele(sektor, arama, gorunurAktif, k.getRol());
     }
 
     @PostMapping
@@ -69,7 +80,7 @@ public class TedarikciController {
                                  @RequestBody TedarikciIstegi istek) {
         Kullanici k = kullanici(request);
         satinAlmaYetkisi(k);
-        return tedarikciServisi.guncelle(id, istek);
+        return tedarikciServisi.guncelle(id, istek, k);
     }
 
     @DeleteMapping("/{id}")
@@ -77,8 +88,8 @@ public class TedarikciController {
     public void pasiflestir(HttpServletRequest request,
                             @PathVariable Long id) {
         Kullanici k = kullanici(request);
-        satinAlmaYetkisi(k);
-        tedarikciServisi.pasiflestir(id);
+        adminYetkisi(k);
+        tedarikciServisi.pasiflestir(id, k);
     }
 
     @GetMapping("/talep/{talepId}")

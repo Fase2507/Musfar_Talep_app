@@ -153,8 +153,9 @@ export function SatinAlmaFormuYazdir() {
     return <div className="yazdir-durum yazdir-hata">{hata ? hataMetni(hata, t) : t('detay.bulunamadi')}</div>;
   }
 
-  const belgeNo = `SAF-${talep.id}-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`;
-  const belgeTarihi = bicimTarih(new Date().toISOString(), dil);
+  const belgeTarihKaynagi = talep.createdAt ?? talep.etkinAmirOnayTarihi ?? '';
+  const belgeNo = `TF-${talep.id}-${belgeTarihKaynagi.slice(0, 10).replace(/-/g, '') || '-'}`;
+  const belgeTarihi = bicimTarih(belgeTarihKaynagi, dil);
   const durumEtiket = t(`durum.${talep.durum}`, { defaultValue: talep.durum });
   const etkinFormDurumu = talep.etkinAmirFormDurumu ?? talep.satinAlmaFormuDurumu;
   const formDurum = etkinFormDurumu
@@ -182,6 +183,7 @@ export function SatinAlmaFormuYazdir() {
             <div className="form-marka">MUSFAR</div>
             <div className="form-baslik">{t('satinAlmaFormuYazdir.baslik')}</div>
             <div className="form-alt-baslik">{t('satinAlmaFormuYazdir.altBaslik')}</div>
+            <p className="soluk">{t('satinAlmaFormuYazdir.icerikUyari')}</p>
           </div>
           <div className="form-antet-sag">
             <table>
@@ -359,7 +361,7 @@ export function SatinAlmaFormuYazdir() {
         </section>
 
         <footer className="form-footer">
-          {t('satinAlmaFormuYazdir.footerNot', { id: talep.id, tarih: bicimTarihSaat(new Date().toISOString(), dil) })}
+          {t('satinAlmaFormuYazdir.footerNot', { id: talep.id, tarih: bicimTarihSaat(belgeTarihKaynagi, dil) })}
         </footer>
       </div>
     </div>

@@ -1,6 +1,8 @@
 package com.musfar.talep.service;
 
 import com.musfar.talep.common.ApiException;
+import com.musfar.talep.domain.Kullanici;
+import com.musfar.talep.domain.Rol;
 import com.musfar.talep.domain.Tedarikci;
 import com.musfar.talep.dto.TedarikciDto;
 import com.musfar.talep.dto.TedarikciIstegi;
@@ -8,12 +10,15 @@ import com.musfar.talep.dto.TedarikciSecimDto;
 import com.musfar.talep.domain.TalepTedarikci;
 import com.musfar.talep.repo.TalepTedarikciRepository;
 import com.musfar.talep.repo.TedarikciRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
@@ -24,6 +29,8 @@ import java.util.stream.Collectors;
 @Service
 public class TedarikciService {
 
+    private static final Logger DENETIM = LoggerFactory.getLogger("MUSFAR_AUDIT");
+
     private final TedarikciRepository tedarikciler;
     private final TalepTedarikciRepository talepTedarikciler;
 
@@ -32,14 +39,19 @@ public class TedarikciService {
         this.talepTedarikciler = talepTedarikciler;
     }
 
-    @Cacheable(value = "tedarikciler", key = "{#sektor, #arama, #aktif}")
-    public List<TedarikciDto> listele(String sektor, String arama, Boolean aktif) {
+    @Cacheable(value = "tedarikciler", key = "{#sektor, #arama, #aktif, #rol}")
+    public List<TedarikciDto> listele(String sektor, String arama, Boolean aktif, Rol rol) {
+        boolean admin = rol == Rol.ADMIN;
+        if (Boolean.FALSE.equals(aktif) && !admin) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "auth.yetkisiz");
+        }
+        Boolean gorunurAktif = admin ? aktif : Boolean.TRUE;
         String temizSektor = sektor == null || sektor.isBlank() ? null : sektor.trim();
         String sorgu = arama == null || arama.isBlank() ? null : arama.trim().toLowerCase(Locale.ROOT);
 
-        List<Tedarikci> kaynak = Boolean.TRUE.equals(aktif)
+        List<Tedarikci> kaynak = Boolean.TRUE.equals(gorunurAktif)
                 ? tedarikciler.findByAktifTrueOrderByAdAsc()
-                : Boolean.FALSE.equals(aktif)
+                : Boolean.FALSE.equals(gorunurAktif)
                         ? tedarikciler.findByAktifFalseOrderByAdAsc()
                         : tedarikciler.findAll();
 
@@ -94,8 +106,18 @@ public class TedarikciService {
 
     @Transactional
     @CacheEvict(value = "tedarikciler", allEntries = true)
-    public TedarikciDto guncelle(Long id, TedarikciIstegi istek) {
+    public TedarikciDto guncelle(Long id, TedarikciIstegi istek, Kullanici aktor) {
         Tedarikci mevcut = bul(id);
+        boolean aktifti = mevcut.isAktif();
+        Rol rol = aktor == null ? null : aktor.getRol();
+        boolean satinAlma = rol == Rol.SATIN_ALMA;
+        if (satinAlma && (!aktifti
+                || (istek != null && Boolean.FALSE.equals(istek.aktif())))) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "auth.yetkisiz");
+        }
+        if (rol != null && rol != Rol.ADMIN && !satinAlma) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "auth.yetkisiz");
+        }
 
         String ad = temiz(istek == null ? null : istek.ad());
         String sektor = temiz(istek == null ? null : istek.sektor());
@@ -121,16 +143,29 @@ public class TedarikciService {
         if (istek != null && istek.aktif() != null) {
             mevcut.setAktif(istek.aktif());
         }
+        if (satinAlma) {
+            mevcut.setAktif(true);
+        }
         Tedarikci kaydedilen = tedarikciler.saveAndFlush(mevcut);
+        if (!aktifti && kaydedilen.isAktif()) {
+            denetimOlayi("TEDARIKCI_AKTIFLESTIRILDI", id, aktor);
+        } else if (aktifti && !kaydedilen.isAktif()) {
+            denetimOlayi("TEDARIKCI_PASIFLESTIRILDI", id, aktor);
+        }
         return dto(kaydedilen);
     }
 
     @Transactional
     @CacheEvict(value = "tedarikciler", allEntries = true)
-    public void pasiflestir(Long id) {
+    public void pasiflestir(Long id, Kullanici aktor) {
+        Rol rol = aktor == null ? null : aktor.getRol();
+        if (rol != null && rol != Rol.ADMIN) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "auth.yetkisiz");
+        }
         Tedarikci mevcut = bul(id);
         mevcut.setAktif(false);
         tedarikciler.saveAndFlush(mevcut);
+        denetimOlayi("TEDARIKCI_PASIFLESTIRILDI", id, aktor);
     }
 
     public List<TedarikciSecimDto> tedarikcileriTalepleGetir(Long talepId) {
@@ -189,6 +224,13 @@ public class TedarikciService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "tedarikci.ePostaZatenVar");
         }
         return duzenli;
+    }
+
+    private void denetimOlayi(String olay, Long tedarikciId, Kullanici aktor) {
+        Long aktorId = aktor == null ? null : aktor.getId();
+        String rol = aktor == null || aktor.getRol() == null ? "BILINMIYOR" : aktor.getRol().name();
+        DENETIM.info("ts={} event={} tedarikciId={} aktorId={} rol={}",
+                Instant.now(), olay, tedarikciId, aktorId, rol);
     }
 
     private Tedarikci bul(Long id) {

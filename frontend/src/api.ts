@@ -107,12 +107,10 @@ async function istek<T>(yol: string, secenekler: RequestInit = {}): Promise<T> {
   return (await yanit.json()) as T;
 }
 
-function formPenceresiAc(talepId: number | string): void {
-  const url = `/talep/${talepId}/satin-alma-formu?print=1`;
-  const pencere = window.open(url, '_blank', 'noopener,noreferrer');
-  if (!pencere) {
-    throw new ApiHatasi('satinAlmaPazarArastirma.yazdirmaEngellendi');
-  }
+function dosyaAdiAl(yanit: Response, varsayilan: string): string {
+  const baslik = yanit.headers.get('Content-Disposition') ?? '';
+  const eslesme = /filename="([^"]+)"/i.exec(baslik);
+  return eslesme?.[1] ?? varsayilan;
 }
 
 export interface GirisYaniti {
@@ -365,8 +363,30 @@ export function amirOnay(
   });
 }
 
-export async function satinalmaFormuIndir(talepId: number | string): Promise<void> {
-  formPenceresiAc(talepId);
+export async function satinalmaFormuIndir(
+  talepId: number | string,
+  tedarikciId: number,
+): Promise<void> {
+  const url = `/api/talepler/${talepId}/satinalma-formu-indir?tedarikciId=${encodeURIComponent(tedarikciId)}`;
+  const yanit = await fetch(url, {
+    headers: {
+      Authorization: `Bearer ${localStorage.getItem('musfar.token') ?? ''}`,
+      'Accept-Language': seciliDil(),
+    },
+  });
+  if (!yanit.ok) {
+    throw await hataBilgisi(yanit);
+  }
+  const blob = await yanit.blob();
+  const dosyaAdi = dosyaAdiAl(yanit, `musfar-satinalma-formu-${talepId}-${tedarikciId}.pdf`);
+  const nesneUrl = URL.createObjectURL(blob);
+  const baglanti = document.createElement('a');
+  baglanti.href = nesneUrl;
+  baglanti.download = dosyaAdi;
+  document.body.appendChild(baglanti);
+  baglanti.click();
+  baglanti.remove();
+  URL.revokeObjectURL(nesneUrl);
 }
 
 export function satinalmaFormuGonder(

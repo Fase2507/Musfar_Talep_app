@@ -1,16 +1,5 @@
 package com.musfar.talep.service;
 
-import com.lowagie.text.Document;
-import com.lowagie.text.Element;
-import com.lowagie.text.Font;
-import com.lowagie.text.PageSize;
-import com.lowagie.text.Paragraph;
-import com.lowagie.text.Phrase;
-import com.lowagie.text.Rectangle;
-import com.lowagie.text.pdf.BaseFont;
-import com.lowagie.text.pdf.PdfPCell;
-import com.lowagie.text.pdf.PdfPTable;
-import com.lowagie.text.pdf.PdfWriter;
 import com.musfar.talep.audit.TalepDosyaSilmeOlayi;
 import com.musfar.talep.audit.TalepOlayTuru;
 import com.musfar.talep.audit.TalepOlayi;
@@ -54,20 +43,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.awt.Color;
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
 import java.math.BigDecimal;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -430,9 +411,19 @@ public class TalepService {
     }
 
     @Transactional(readOnly = true)
-    public Resource satinalmaFormuIndir(Long id) {
+    public Resource satinalmaFormuIndir(Long id, Long kullaniciId, Long tedarikciId) {
+        Kullanici kullanici = kimlikServisi.bul(kullaniciId);
+        pazarArastirmaYetkisi(kullanici);
         Talep talep = bul(id);
-        byte[] pdf = satinAlmaFormuPdfOlustur(talep);
+        if (tedarikciId == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "talep.tedarikciZorunlu");
+        }
+        Tedarikci tedarikci = tedarikciler.findById(tedarikciId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "tedarikci.bulunamadi"));
+        TalepTedarikci iliski = iliskiBul(talep.getId(), tedarikciId);
+        LocalDateTime belgeTarihi = iliski.getFormGonderimTarihi() != null
+                ? iliski.getFormGonderimTarihi() : talep.getCreatedAt();
+        byte[] pdf = formPdfServisi.olustur(talep, tedarikci, iliski, pdfOnayBilgisi(talep), belgeTarihi);
         return new ByteArrayResource(pdf);
     }
 
@@ -465,13 +456,15 @@ public class TalepService {
             hata = mesaj("tedarikci.ePostaYok");
         } else {
             try {
-                byte[] pdf = formPdfServisi.olustur(talep, tedarikci);
+                LocalDateTime belgeTarihi = iliski.getFormGonderimTarihi() != null
+                        ? iliski.getFormGonderimTarihi() : LocalDateTime.now();
+                byte[] pdf = formPdfServisi.olustur(talep, tedarikci, null, pdfOnayBilgisi(talep), belgeTarihi);
                 String konu = "Musfar Satın Alma Teklif Formu - Talep No " + talep.getId();
                 String govde = mesaj("mail.formGovde", talep.getBaslik() == null ? "-" : talep.getBaslik(), talep.getId());
-                String ekAdi = "musfar-satinalma-formu-" + talep.getId() + ".pdf";
+                String ekAdi = "musfar-satinalma-formu-" + talep.getId() + "-" + tedarikciId + ".pdf";
                 mailGonderici.ekliGonder(tedarikci.getEPosta(), konu, govde, ekAdi, pdf);
                 iliski.setFormGonderildiMi(true);
-                iliski.setFormGonderimTarihi(LocalDateTime.now());
+                iliski.setFormGonderimTarihi(belgeTarihi);
                 iliski.setFormHataMesaji(null);
             } catch (Exception e) {
                 hata = mesaj("mail.gonderilemedi");
@@ -1000,215 +993,15 @@ public class TalepService {
         throw new ApiException(HttpStatus.FORBIDDEN, "talep.yetkisiz");
     }
 
-    private byte[] satinAlmaFormuPdfOlustur(Talep talep) {
-        try (ByteArrayOutputStream cikti = new ByteArrayOutputStream()) {
-            Document belge = new Document(PageSize.A4, 36, 36, 40, 36);
-            PdfWriter.getInstance(belge, cikti);
-            belge.open();
-
-            Font baslikFont = pdfFont(16, Font.BOLD);
-            Font etiketFont = pdfFont(9, Font.BOLD);
-            Font degerFont = pdfFont(9, Font.NORMAL);
-            Font bolumFont = pdfFont(10, Font.BOLD);
-            Font kucukFont = pdfFont(8, Font.NORMAL);
-
-            DateTimeFormatter dtf = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
-            DateTimeFormatter df = DateTimeFormatter.ofPattern("dd.MM.yyyy");
-            String bugun = LocalDate.now().format(df);
-            String belgeNo = "SAF-" + talep.getId() + "-" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
-            AmirOnayOzeti amirOnay = etkinAmirOnay(talep);
-
-            PdfPTable ust = new PdfPTable(2);
-            ust.setWidthPercentage(100f);
-            ust.setWidths(new float[]{68f, 32f});
-
-            PdfPCell sol = new PdfPCell();
-            sol.setBorder(Rectangle.BOX);
-            sol.setPadding(10f);
-            sol.setVerticalAlignment(Element.ALIGN_MIDDLE);
-            sol.addElement(new Paragraph("MUSFAR", baslikFont));
-            sol.addElement(new Paragraph("SATIN ALMA / TEKLİF DEĞERLENDİRME FORMU", bolumFont));
-            sol.addElement(new Paragraph("Karşı kuruma gönderilecek resmi satın alma formu", kucukFont));
-
-            PdfPCell sag = new PdfPCell();
-            sag.setBorder(Rectangle.BOX);
-            sag.setPadding(10f);
-            sag.addElement(new Paragraph("Belge No: " + belgeNo, degerFont));
-            sag.addElement(new Paragraph("Belge Tarihi: " + bugun, degerFont));
-            sag.addElement(new Paragraph("Talep No: " + deger(talep.getId()), degerFont));
-            sag.addElement(new Paragraph("Talep Durumu: " + etiketliDurum(talep.getDurum()), degerFont));
-
-            ust.addCell(sol);
-            ust.addCell(sag);
-            ust.setSpacingAfter(12f);
-            belge.add(ust);
-
-            belge.add(bolumBaslikTablo("TALEP BİLGİLERİ", bolumFont));
-            PdfPTable talepTablo = bilgiTablosu();
-            bilgiSatiri(talepTablo, "Talep No", deger(talep.getId()), "Oluşturma Tarihi",
-                    talep.getCreatedAt() == null ? "-" : talep.getCreatedAt().format(dtf), etiketFont, degerFont);
-            bilgiSatiri(talepTablo, "Başlık", deger(talep.getBaslik()), "Durum",
-                    etiketliDurum(talep.getDurum()), etiketFont, degerFont);
-            bilgiSatiri(talepTablo, "Talep Eden", deger(talep.getTalepEdenAd()), "Birim",
-                    deger(talep.getBirim()), etiketFont, degerFont);
-            bilgiSatiri(talepTablo, "Kategori", etiketliKategori(talep.getKategori()), "Aciliyet",
-                    talep.getAciliyet() == null ? "Belirtilmedi" : talep.getAciliyet().name(), etiketFont, degerFont);
-            bilgiSatiri(talepTablo, "Miktar", deger(talep.getMiktar()), "Tahmini Tutar",
-                    tutarPdf(talep.getTutarTahmini()), etiketFont, degerFont);
-            aciklamaSatiri(talepTablo, "Açıklama", deger(talep.getAciklama()), etiketFont, degerFont);
-            talepTablo.setSpacingAfter(10f);
-            belge.add(talepTablo);
-
-            belge.add(bolumBaslikTablo("TEDARİKÇİ / FİRMA VE TEKLİF BİLGİLERİ", bolumFont));
-            PdfPTable teklifTablo = bilgiTablosu();
-            List<String[]> tedarikciBilgileri = tedarikciSatirlari(talep);
-            if (tedarikciBilgileri.isEmpty()) {
-                aciklamaSatiri(teklifTablo, "Firma / Yetkili / İletişim", "Belirtilmedi", etiketFont, degerFont);
-            } else {
-                for (int i = 0; i < tedarikciBilgileri.size(); i++) {
-                    String[] s = tedarikciBilgileri.get(i);
-                    String baslik = tedarikciBilgileri.size() == 1 ? "Firma Adı" : ("Firma " + (i + 1));
-                    bilgiSatiri(teklifTablo, baslik, deger(s[0]), "Yetkili Kişi / İsim", deger(s[1]), etiketFont, degerFont);
-                    aciklamaSatiri(teklifTablo, "İletişim Bilgisi", deger(s[2]), etiketFont, degerFont);
-                }
-            }
-            bilgiSatiri(teklifTablo, "Teklif Fiyatı", tutarPdf(talep.getTeklifFiyati()), "Miktar",
-                    deger(talep.getMiktar()), etiketFont, degerFont);
-            bilgiSatiri(teklifTablo, "Teslim Süresi", deger(talep.getTeklifTeslimSuresi()), "Form Durumu",
-                    etiketliFormDurumu(amirOnay.durumu()), etiketFont, degerFont);
-            aciklamaSatiri(teklifTablo, "Teklif Notu", deger(talep.getTeklifNotu()), etiketFont, degerFont);
-            teklifTablo.setSpacingAfter(10f);
-            belge.add(teklifTablo);
-
-            belge.add(bolumBaslikTablo("ONAY / DURUM BİLGİLERİ", bolumFont));
-            PdfPTable onayTablo = bilgiTablosu();
-            bilgiSatiri(onayTablo, "Talep Onayı", deger(talep.getKararVerenAd()), "Onay Tarihi",
-                    talep.getKararTarihi() == null ? "Belirtilmedi" : talep.getKararTarihi().format(dtf), etiketFont, degerFont);
-            bilgiSatiri(onayTablo, "Amir Onaylayan", deger(amirOnay.verenAd()), "Amir Onay Tarihi",
-                    amirOnay.tarihi() == null ? "Belirtilmedi" : amirOnay.tarihi().format(dtf), etiketFont, degerFont);
-            aciklamaSatiri(onayTablo, "Talep Onay Notu", deger(talep.getKararNotu()), etiketFont, degerFont);
-            aciklamaSatiri(onayTablo, "Amir Onay/Red Notu", deger(amirOnay.notu()), etiketFont, degerFont);
-            aciklamaSatiri(onayTablo, "Red Gerekçesi", deger(talep.getRedGerekcesi()), etiketFont, degerFont);
-            onayTablo.setSpacingAfter(12f);
-            belge.add(onayTablo);
-
-            belge.add(bolumBaslikTablo("İMZA / ONAY ALANLARI", bolumFont));
-            PdfPTable imza = new PdfPTable(3);
-            imza.setWidthPercentage(100f);
-            imza.setWidths(new float[]{34f, 33f, 33f});
-            imzaHucre(imza, "Hazırlayan (Satın Alma)\n\nAd Soyad / Ünvan:\n\nİmza:\n\nTarih:", degerFont);
-            imzaHucre(imza, "Onaylayan (Birim Amiri / Yetkili)\n\nAd Soyad / Ünvan:\n\nİmza:\n\nTarih:", degerFont);
-            imzaHucre(imza, "Karşı Kurum Yetkilisi\n\nFirma / Ad Soyad / Ünvan:\n\nİmza / Kaşe:\n\nTarih:", degerFont);
-            imza.setSpacingAfter(10f);
-            belge.add(imza);
-
-            Paragraph alt = new Paragraph("Bu belge " + talep.getId() + " numaralı talep için sistem üzerinden "
-                    + LocalDateTime.now().format(dtf) + " tarihinde oluşturulmuştur.", kucukFont);
-            alt.setAlignment(Element.ALIGN_CENTER);
-            belge.add(alt);
-
-            belge.close();
-            return cikti.toByteArray();
-        } catch (Exception e) {
-            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "dosya.kaydedilemedi");
+    private TedarikciFormuPdfServisi.OnayBilgisi pdfOnayBilgisi(Talep talep) {
+        AmirOnayOzeti onay = etkinAmirOnay(talep);
+        String etiket = "Amir onayı bekleniyor";
+        if (onay.durumu() == SatinAlmaFormuDurumu.ONAYLANDI) {
+            etiket = "Onaylandı";
+        } else if (onay.durumu() == SatinAlmaFormuDurumu.REDDEDILDI) {
+            etiket = "Reddedildi";
         }
-    }
-
-    private PdfPTable bolumBaslikTablo(String baslik, Font font) {
-        PdfPTable t = new PdfPTable(1);
-        t.setWidthPercentage(100f);
-        PdfPCell c = new PdfPCell(new Phrase(baslik, font));
-        c.setBackgroundColor(new Color(242, 244, 247));
-        c.setPadding(6f);
-        c.setBorder(Rectangle.BOX);
-        t.addCell(c);
-        t.setSpacingAfter(4f);
-        return t;
-    }
-
-    private PdfPTable bilgiTablosu() {
-        PdfPTable t = new PdfPTable(4);
-        t.setWidthPercentage(100f);
-        try {
-            t.setWidths(new float[]{22f, 28f, 22f, 28f});
-        } catch (Exception ignored) {
-        }
-        return t;
-    }
-
-    private void bilgiSatiri(PdfPTable tablo, String e1, String d1, String e2, String d2, Font etiket, Font deger) {
-        hucre(tablo, e1, etiket, true);
-        hucre(tablo, d1, deger, false);
-        hucre(tablo, e2, etiket, true);
-        hucre(tablo, d2, deger, false);
-    }
-
-    private void aciklamaSatiri(PdfPTable tablo, String etiketMetni, String degerMetni, Font etiket, Font deger) {
-        hucre(tablo, etiketMetni, etiket, true);
-        PdfPCell c = new PdfPCell(new Phrase(degerMetni == null ? "-" : degerMetni, deger));
-        c.setColspan(3);
-        c.setPadding(6f);
-        c.setBorder(Rectangle.BOX);
-        c.setMinimumHeight(18f);
-        tablo.addCell(c);
-    }
-
-    private void hucre(PdfPTable tablo, String metin, Font font, boolean baslik) {
-        PdfPCell c = new PdfPCell(new Phrase(metin == null ? "-" : metin, font));
-        c.setPadding(6f);
-        c.setBorder(Rectangle.BOX);
-        if (baslik) {
-            c.setBackgroundColor(new Color(250, 250, 250));
-        }
-        tablo.addCell(c);
-    }
-
-    private void imzaHucre(PdfPTable tablo, String metin, Font font) {
-        PdfPCell c = new PdfPCell(new Phrase(metin, font));
-        c.setBorder(Rectangle.BOX);
-        c.setPadding(8f);
-        c.setMinimumHeight(90f);
-        c.setVerticalAlignment(Element.ALIGN_TOP);
-        tablo.addCell(c);
-    }
-
-    private Font pdfFont(int boyut, int stil) {
-        try (InputStream is = TalepService.class.getResourceAsStream("/fonts/arial.ttf")) {
-            if (is != null) {
-                byte[] bytes = is.readAllBytes();
-                BaseFont bf = BaseFont.createFont("embedded.ttf", BaseFont.IDENTITY_H, BaseFont.EMBEDDED, true, bytes, null);
-                return new Font(bf, boyut, stil);
-            }
-        } catch (Exception ignored) {
-        }
-        return new Font(Font.HELVETICA, boyut, stil);
-    }
-
-    private List<String[]> tedarikciSatirlari(Talep talep) {
-        List<String[]> satirlar = new ArrayList<>();
-        List<TalepTedarikci> iliskiler = talepTedarikciler.findByTalepIdOrderByTeklifIstemeTarihiDesc(talep.getId());
-        for (TalepTedarikci iliski : iliskiler) {
-            Tedarikci t = tedarikciler.findById(iliski.getTedarikciId()).orElse(null);
-            if (t != null) {
-                String yetkili = (t.getYetkiliKisi() == null || t.getYetkiliKisi().isBlank()) ? "Belirtilmedi" : t.getYetkiliKisi().trim();
-                satirlar.add(new String[]{deger(t.getAd()), yetkili, deger(t.getIletisimBilgisi())});
-            }
-        }
-        if (satirlar.isEmpty() && talep.getTedarikciListesi() != null && !talep.getTedarikciListesi().isBlank()) {
-            satirlar.add(new String[]{deger(talep.getTedarikciListesi()), "Belirtilmedi", "-"});
-        }
-        return satirlar;
-    }
-
-    private String tutarPdf(BigDecimal tutar) {
-        if (tutar == null) {
-            return "-";
-        }
-        DecimalFormatSymbols s = new DecimalFormatSymbols(new Locale("tr", "TR"));
-        s.setGroupingSeparator('.');
-        s.setDecimalSeparator(',');
-        DecimalFormat df = new DecimalFormat("#,##0.00", s);
-        return df.format(tutar) + " TL";
+        return new TedarikciFormuPdfServisi.OnayBilgisi(etiket, onay.verenAd(), onay.tarihi());
     }
 
     private String deger(Object o) {
@@ -1244,21 +1037,6 @@ public class TalepService {
             case ATOLYE_IG -> "Atölye / İSG";
             case TEMIZLIK -> "Temizlik";
             case DIGER -> "Diğer";
-        };
-    }
-
-    private String etiketliFormDurumu(SatinAlmaFormuDurumu durum) {
-        if (durum == null) {
-            return "Beklemede";
-        }
-        return switch (durum) {
-            case BEKLIYOR -> "Beklemede";
-            case TEKLIF_GONDERILDI -> "Teklif Gönderildi";
-            case TEKLIF_ALINDI -> "Teklif Alındı";
-            case AMIR_ONAYI_BEKLIYOR -> "Amir Onayı Bekleniyor";
-            case ONAYLANDI -> "Onaylandı";
-            case REDDEDILDI -> "Reddedildi";
-            case TESLIM_EDILDI -> "Teslim Edildi";
         };
     }
 

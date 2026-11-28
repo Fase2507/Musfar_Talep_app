@@ -74,7 +74,7 @@ class TedarikciControllerTest {
     void listeleBasarili200Doner() throws Exception {
         TedarikciDto dto = new TedarikciDto(1L, "Aksoy Kırtasiye", "Kırtasiye", "Ali Veli",
                 "0555 123 45 67", null, true, LocalDateTime.now());
-        when(tedarikciServisi.listele(null, null, null)).thenReturn(List.of(dto));
+        when(tedarikciServisi.listele(null, null, Boolean.TRUE, Rol.SATIN_ALMA)).thenReturn(List.of(dto));
 
         mockMvc.perform(get("/api/tedarikciler")
                 .requestAttr(OturumFiltresi.KULLANICI_ATTR, kullanici(6L, Rol.SATIN_ALMA)))
@@ -82,12 +82,12 @@ class TedarikciControllerTest {
                 .andExpect(jsonPath("$[0].id").value(1))
                 .andExpect(jsonPath("$[0].ad").value("Aksoy Kırtasiye"));
 
-        verify(tedarikciServisi).listele(null, null, null);
+        verify(tedarikciServisi).listele(null, null, Boolean.TRUE, Rol.SATIN_ALMA);
     }
 
     @Test
     void listeleFiltreliBasarili200Doner() throws Exception {
-        when(tedarikciServisi.listele("IT", "lite", true)).thenReturn(List.of());
+        when(tedarikciServisi.listele("IT", "lite", Boolean.TRUE, Rol.SATIN_ALMA)).thenReturn(List.of());
 
         mockMvc.perform(get("/api/tedarikciler")
                 .param("sektor", "IT")
@@ -96,7 +96,7 @@ class TedarikciControllerTest {
                 .requestAttr(OturumFiltresi.KULLANICI_ATTR, kullanici(6L, Rol.SATIN_ALMA)))
                 .andExpect(status().isOk());
 
-        verify(tedarikciServisi).listele("IT", "lite", true);
+        verify(tedarikciServisi).listele("IT", "lite", Boolean.TRUE, Rol.SATIN_ALMA);
     }
 
     @Test
@@ -133,7 +133,7 @@ class TedarikciControllerTest {
     @Test
     void guncelleBasarili200Doner() throws Exception {
         TedarikciDto dto = new TedarikciDto(1L, "Guncel", "Temizlik", "Ayşe", "0555 000 00 00", null, true, LocalDateTime.now());
-        when(tedarikciServisi.guncelle(eq(1L), any(TedarikciIstegi.class))).thenReturn(dto);
+        when(tedarikciServisi.guncelle(eq(1L), any(TedarikciIstegi.class), any(Kullanici.class))).thenReturn(dto);
 
         mockMvc.perform(put("/api/tedarikciler/1")
                         .contentType("application/json")
@@ -142,12 +142,12 @@ class TedarikciControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.ad").value("Guncel"));
 
-        verify(tedarikciServisi).guncelle(eq(1L), any(TedarikciIstegi.class));
+        verify(tedarikciServisi).guncelle(eq(1L), any(TedarikciIstegi.class), any(Kullanici.class));
     }
 
     @Test
     void guncelBulunamadiIse404Doner() throws Exception {
-        when(tedarikciServisi.guncelle(eq(99L), any(TedarikciIstegi.class)))
+        when(tedarikciServisi.guncelle(eq(99L), any(TedarikciIstegi.class), any(Kullanici.class)))
                 .thenThrow(new ApiException(HttpStatus.NOT_FOUND, "tedarikci.bulunamadi"));
 
         mockMvc.perform(put("/api/tedarikciler/99")
@@ -164,6 +164,6 @@ class TedarikciControllerTest {
                 .requestAttr(OturumFiltresi.KULLANICI_ATTR, kullanici(1L, Rol.ADMIN)))
                 .andExpect(status().isNoContent());
 
-        verify(tedarikciServisi).pasiflestir(3L);
+        verify(tedarikciServisi).pasiflestir(eq(3L), any(Kullanici.class));
     }
 }

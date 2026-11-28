@@ -11,7 +11,9 @@ import com.lowagie.text.pdf.BaseFont;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
+import com.musfar.talep.common.ApiException;
 import com.musfar.talep.domain.Talep;
+import com.musfar.talep.domain.TalepTedarikci;
 import com.musfar.talep.domain.Tedarikci;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -19,14 +21,21 @@ import org.springframework.stereotype.Service;
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
-import java.time.LocalDate;
+import java.math.BigDecimal;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 @Service
 public class TedarikciFormuPdfServisi {
 
-    public byte[] olustur(Talep talep, Tedarikci tedarikci) {
+    public record OnayBilgisi(String durumEtiketi, String verenAd, LocalDateTime tarihi) {
+    }
+
+    public byte[] olustur(Talep talep, Tedarikci tedarikci, TalepTedarikci iliski,
+                          OnayBilgisi onay, LocalDateTime belgeTarihi) {
         try (ByteArrayOutputStream cikti = new ByteArrayOutputStream()) {
             Document belge = new Document(PageSize.A4, 36, 36, 40, 36);
             PdfWriter.getInstance(belge, cikti);
@@ -40,8 +49,10 @@ public class TedarikciFormuPdfServisi {
 
             DateTimeFormatter dtf = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
             DateTimeFormatter df = DateTimeFormatter.ofPattern("dd.MM.yyyy");
-            String bugun = LocalDate.now().format(df);
-            String belgeNo = "TF-" + talep.getId() + "-" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
+            LocalDateTime tarih = belgeTarihi != null ? belgeTarihi
+                    : (talep.getCreatedAt() != null ? talep.getCreatedAt()
+                    : LocalDateTime.of(2000, 1, 1, 0, 0));
+            String belgeNo = "TF-" + talep.getId() + "-" + tarih.format(DateTimeFormatter.ofPattern("yyyyMMdd"));
 
             PdfPTable ust = new PdfPTable(2);
             ust.setWidthPercentage(100f);
@@ -59,7 +70,7 @@ public class TedarikciFormuPdfServisi {
             sag.setBorder(Rectangle.BOX);
             sag.setPadding(10f);
             sag.addElement(new Paragraph("Belge No: " + belgeNo, degerFont));
-            sag.addElement(new Paragraph("Belge Tarihi: " + bugun, degerFont));
+            sag.addElement(new Paragraph("Belge Tarihi: " + tarih.format(df), degerFont));
             sag.addElement(new Paragraph("Talep No: " + talep.getId(), degerFont));
 
             ust.addCell(sol);
@@ -73,7 +84,7 @@ public class TedarikciFormuPdfServisi {
                     talep.getCreatedAt() == null ? "-" : talep.getCreatedAt().format(dtf), etiketFont, degerFont);
             bilgiSatiri(talepTablo, "Başlık", duz(talep.getBaslik()), "Birim", duz(talep.getBirim()), etiketFont, degerFont);
             bilgiSatiri(talepTablo, "Miktar", duz(talep.getMiktar()), "Tahmini Tutar",
-                    talep.getTutarTahmini() == null ? "-" : talep.getTutarTahmini().toPlainString() + " TL", etiketFont, degerFont);
+                    talep.getTutarTahmini() == null ? "-" : tutarPdf(talep.getTutarTahmini()), etiketFont, degerFont);
             aciklamaSatiri(talepTablo, "Açıklama", duz(talep.getAciklama()), etiketFont, degerFont);
             talepTablo.setSpacingAfter(10f);
             belge.add(talepTablo);
@@ -87,11 +98,24 @@ public class TedarikciFormuPdfServisi {
 
             belge.add(bolumBaslikTablo("TEKLİF BİLGİLERİ (FİRMA TARAFINDAN DOLDURULACAKTIR)", bolumFont));
             PdfPTable teklifTablo = bilgiTablosu();
-            bilgiSatiri(teklifTablo, "Teklif Fiyatı (TL)", " ", "Teslim Süresi", " ", etiketFont, degerFont);
+            String fiyat = iliski == null ? " " : (iliski.getTeklifFiyati() == null ? "-" : tutarPdf(iliski.getTeklifFiyati()));
+            String sure = iliski == null ? " " : kayitli(iliski.getTeslimSuresi());
+            String not = iliski == null ? " " : kayitli(iliski.getTeklifNotu());
+            bilgiSatiri(teklifTablo, "Teklif Fiyatı (TL)", fiyat, "Teslim Süresi", sure, etiketFont, degerFont);
             bilgiSatiri(teklifTablo, "Teklif Geçerlilik Süresi", " ", "Ödeme Koşulu", " ", etiketFont, degerFont);
-            aciklamaSatiri(teklifTablo, "Teklif Notu / Hariç Kalemler", " ", etiketFont, degerFont);
+            aciklamaSatiri(teklifTablo, "Teklif Notu / Hariç Kalemler", not, etiketFont, degerFont);
             teklifTablo.setSpacingAfter(10f);
             belge.add(teklifTablo);
+
+            belge.add(bolumBaslikTablo("ONAY BİLGİLERİ (MUSFAR KAYDI)", bolumFont));
+            PdfPTable onayTablo = bilgiTablosu();
+            bilgiSatiri(onayTablo, "Amir Onayı", onay == null ? "Amir onayı bekleniyor" : duz(onay.durumEtiketi()),
+                    "Onaylayan", onay == null ? "-" : duz(onay.verenAd()), etiketFont, degerFont);
+            bilgiSatiri(onayTablo, "Onay Tarihi",
+                    onay == null || onay.tarihi() == null ? "-" : onay.tarihi().format(dtf),
+                    "Talep No", String.valueOf(talep.getId()), etiketFont, degerFont);
+            onayTablo.setSpacingAfter(10f);
+            belge.add(onayTablo);
 
             belge.add(bolumBaslikTablo("FİRMA YETKİLİSİ BİLGİLERİ", bolumFont));
             PdfPTable yetkiliTablo = bilgiTablosu();
@@ -110,14 +134,14 @@ public class TedarikciFormuPdfServisi {
             belge.add(imza);
 
             Paragraph alt = new Paragraph("Bu form " + talep.getId() + " numaralı talep için sistem üzerinden "
-                    + LocalDateTime.now().format(dtf) + " tarihinde tedarikçiye e-posta ile gönderilmiştir.", kucukFont);
+                    + tarih.format(dtf) + " tarihinde hazırlanmıştır.", kucukFont);
             alt.setAlignment(Element.ALIGN_CENTER);
             belge.add(alt);
 
             belge.close();
             return cikti.toByteArray();
         } catch (Exception e) {
-            throw new com.musfar.talep.common.ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "dosya.kaydedilemedi");
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "dosya.kaydedilemedi");
         }
     }
 
@@ -190,6 +214,21 @@ public class TedarikciFormuPdfServisi {
         } catch (Exception ignored) {
         }
         return new Font(Font.HELVETICA, boyut, stil);
+    }
+
+    private String tutarPdf(BigDecimal tutar) {
+        DecimalFormatSymbols s = new DecimalFormatSymbols(new Locale("tr", "TR"));
+        s.setGroupingSeparator('.');
+        s.setDecimalSeparator(',');
+        DecimalFormat df = new DecimalFormat("#,##0.00", s);
+        return df.format(tutar) + " TL";
+    }
+
+    private String kayitli(String deger) {
+        if (deger == null || deger.isBlank()) {
+            return "Belirtilmedi";
+        }
+        return deger.trim();
     }
 
     private String duz(Object o) {

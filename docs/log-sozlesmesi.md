@@ -29,6 +29,8 @@ Olay adları dilden bağımsızdır; i18n ile değişmez.
 | `TEDARIKCI_FORMU_GONDERILDI` | Tedarikçiye form e-postası gönderme commit olduğunda |
 | `TEDARIKCI_FORMU_YUKLENDI` | Tedarikçiden gelen form yükleme commit olduğunda |
 | `TEDARIKCI_FORMU_AMIR_KARARI` | Amirin yüklenen form karar commit olduğunda |
+| `TEDARIKCI_PASIFLESTIRILDI` | Tedarikçinin arşive taşınması (`aktif=false`) commit olduğunda |
+| `TEDARIKCI_AKTIFLESTIRILDI` | Tedarikçinin arşivden çıkarılması (`aktif=true`) commit olduğunda |
 
 ### Olay ayrıntı biçimleri
 
@@ -38,6 +40,8 @@ Olay adları dilden bağımsızdır; i18n ile değişmez.
 | `TEDARIKCI_FORMU_GONDERILDI` | `OK:<tedarikciId>` veya `HATA:<tedarikciId>` |
 | `TEDARIKCI_FORMU_YUKLENDI` | `<tedarikciId>:<dosyaAdi>` |
 | `TEDARIKCI_FORMU_AMIR_KARARI` | `ONAY:<kayitId>:<not>` veya `RED:<kayitId>:<gerekçe>` |
+| `TEDARIKCI_PASIFLESTIRILDI` | `tedarikciId=<id> aktorId=<id> rol=<rol>` |
+| `TEDARIKCI_AKTIFLESTIRILDI` | `tedarikciId=<id> aktorId=<id> rol=<rol>` |
 
 ## Alanlar
 
@@ -53,6 +57,18 @@ Olay adları dilden bağımsızdır; i18n ile değişmez.
 | `birim` | Evet | Talebin birimi |
 | `ozet` | Evet | Talep başlığı, en fazla 80 karakter |
 | `ayrinti` | Hayır | Olaya özgü detay: red gerekçesi, ikinci onay notu + onaylayan adı, teklif fiyatı, tedarikçi id/durum/dosya adı, amir kararı + gerekçe |
+
+Tedarikçi arşivleme/arşivden çıkarma olayları talep olayı değildir: `talepId`,
+`durum`, `birim` ve `ozet` yazılmaz; `tedarikciId` eklenir. `TalepOlayi` ve
+`TalepOlayTuru` değişmez, talep audit sözleşmesi korunur. Olay adları Görev 43'ten
+beri aynıdır: `TEDARIKCI_PASIFLESTIRILDI` arşivleme, `TEDARIKCI_AKTIFLESTIRILDI`
+arşivden çıkarma anlamına gelir. Her iki işlem de yalnızca `ADMIN` ile yapılır;
+`aktorId` ve `rol` oturumdaki kullanıcıdan alınır. Örnek:
+
+```
+ts=2026-11-26T10:15:00.000Z event=TEDARIKCI_PASIFLESTIRILDI tedarikciId=12 aktorId=1 rol=ADMIN
+ts=2026-11-26T10:20:00.000Z event=TEDARIKCI_AKTIFLESTIRILDI tedarikciId=12 aktorId=1 rol=ADMIN
+```
 
 ## Biçim kuralları
 

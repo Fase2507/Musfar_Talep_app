@@ -229,14 +229,15 @@ public class TalepController {
     }
 
     @GetMapping("/{id}/satinalma-formu-indir")
-    public ResponseEntity<Resource> satinalmaFormuIndir(@PathVariable Long id, HttpServletRequest request) {
-        if (OturumFiltresi.mevcutKullanici(request).isEmpty()) {
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "talep.formIndirmeGiris");
-        }
-        Resource kaynak = talepServisi.satinalmaFormuIndir(id);
+    public ResponseEntity<Resource> satinalmaFormuIndir(@PathVariable Long id,
+                                                        HttpServletRequest request,
+                                                        @RequestParam(value = "tedarikciId", required = false) Long tedarikciId) {
+        long kullaniciId = kullaniciId(request, "talep.formIndirmeGiris");
+        Resource kaynak = talepServisi.satinalmaFormuIndir(id, kullaniciId, tedarikciId);
+        String dosyaAdi = "musfar-satinalma-formu-" + id + "-" + tedarikciId + ".pdf";
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + id + "-satinalma-formu.pdf\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + dosyaAdi + "\"")
                 .body(kaynak);
     }
 

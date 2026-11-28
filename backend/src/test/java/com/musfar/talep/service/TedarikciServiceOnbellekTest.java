@@ -1,5 +1,7 @@
 package com.musfar.talep.service;
 
+import com.musfar.talep.domain.Kullanici;
+import com.musfar.talep.domain.Rol;
 import com.musfar.talep.domain.Tedarikci;
 import com.musfar.talep.dto.TedarikciIstegi;
 import com.musfar.talep.repo.TalepTedarikciRepository;
@@ -54,8 +56,8 @@ class TedarikciServiceOnbellekTest {
     void ayniParametrelerleListeleVeritabaninaBirKezGider() {
         when(tedarikciler.findAll()).thenReturn(List.of(tedarikci(1L, "ABC Kırtasiye")));
 
-        servis.listele(null, null, null);
-        servis.listele(null, null, null);
+        servis.listele(null, null, null, Rol.ADMIN);
+        servis.listele(null, null, null, Rol.ADMIN);
 
         verify(tedarikciler, times(1)).findAll();
     }
@@ -64,9 +66,9 @@ class TedarikciServiceOnbellekTest {
     void farkliParametrelerOnbellekteAyriGirdiOlusturur() {
         when(tedarikciler.findAll()).thenReturn(List.of(tedarikci(1L, "ABC Kırtasiye")));
 
-        servis.listele(null, null, null);
-        servis.listele("Kırtasiye", null, null);
-        servis.listele(null, null, null);
+        servis.listele(null, null, null, Rol.ADMIN);
+        servis.listele("Kırtasiye", null, null, Rol.ADMIN);
+        servis.listele(null, null, null, Rol.ADMIN);
 
         verify(tedarikciler, times(2)).findAll();
     }
@@ -74,12 +76,12 @@ class TedarikciServiceOnbellekTest {
     @Test
     void tedarikciOlusturmaOnbellegiTemizler() {
         when(tedarikciler.findAll()).thenReturn(List.of(tedarikci(1L, "ABC Kırtasiye")));
-        servis.listele(null, null, null);
+        servis.listele(null, null, null, Rol.ADMIN);
         when(tedarikciler.findByAdIgnoreCase("Yeni Tedarikçi")).thenReturn(Optional.empty());
         when(tedarikciler.saveAndFlush(any(Tedarikci.class))).thenAnswer(cagri -> cagri.getArgument(0));
 
         servis.olustur(new TedarikciIstegi("Yeni Tedarikçi", "Kırtasiye", "Ayşe", "555-0100", null, null));
-        servis.listele(null, null, null);
+        servis.listele(null, null, null, Rol.ADMIN);
 
         verify(tedarikciler, times(2)).findAll();
     }
@@ -88,13 +90,13 @@ class TedarikciServiceOnbellekTest {
     void tedarikciGuncellemeOnbellegiTemizler() {
         Tedarikci mevcut = tedarikci(1L, "ABC Kırtasiye");
         when(tedarikciler.findAll()).thenReturn(List.of(mevcut));
-        servis.listele(null, null, null);
+        servis.listele(null, null, null, Rol.ADMIN);
         when(tedarikciler.findById(1L)).thenReturn(Optional.of(mevcut));
         when(tedarikciler.findByAdIgnoreCaseAndIdNot("ABC Kırtasiye", 1L)).thenReturn(Optional.empty());
         when(tedarikciler.saveAndFlush(any(Tedarikci.class))).thenAnswer(cagri -> cagri.getArgument(0));
 
-        servis.guncelle(1L, new TedarikciIstegi("ABC Kırtasiye", "Kırtasiye", "Ayşe", "555-0100", null, null));
-        servis.listele(null, null, null);
+        servis.guncelle(1L, new TedarikciIstegi("ABC Kırtasiye", "Kırtasiye", "Ayşe", "555-0100", null, null), kullanici());
+        servis.listele(null, null, null, Rol.ADMIN);
 
         verify(tedarikciler, times(2)).findAll();
     }
@@ -103,14 +105,21 @@ class TedarikciServiceOnbellekTest {
     void tedarikciPasiflestirmeOnbellegiTemizler() {
         Tedarikci mevcut = tedarikci(1L, "ABC Kırtasiye");
         when(tedarikciler.findAll()).thenReturn(List.of(mevcut));
-        servis.listele(null, null, null);
+        servis.listele(null, null, null, Rol.ADMIN);
         when(tedarikciler.findById(1L)).thenReturn(Optional.of(mevcut));
         when(tedarikciler.saveAndFlush(any(Tedarikci.class))).thenAnswer(cagri -> cagri.getArgument(0));
 
-        servis.pasiflestir(1L);
-        servis.listele(null, null, null);
+        servis.pasiflestir(1L, kullanici());
+        servis.listele(null, null, null, Rol.ADMIN);
 
         verify(tedarikciler, times(2)).findAll();
+    }
+
+    private Kullanici kullanici() {
+        Kullanici aktor = new Kullanici();
+        aktor.setId(9L);
+        aktor.setAdSoyad("Denetim Kullanıcısı");
+        return aktor;
     }
 
     private Tedarikci tedarikci(Long id, String ad) {

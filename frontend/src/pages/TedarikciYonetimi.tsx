@@ -12,10 +12,15 @@ import {
 import { hataMetni } from '../hata';
 import type { Tedarikci, TedarikciIstek } from '../types';
 
+type Gorunum = 'aktif' | 'arsiv';
+
 type Diyalog =
   | { mod: 'olustur' }
   | { mod: 'duzenle'; kayit: Tedarikci }
+  | { mod: 'arsivle' | 'arsivdenCikar'; kayit: Tedarikci }
   | null;
+
+type OnayDiyalogu = Extract<Diyalog, { mod: 'arsivle' | 'arsivdenCikar' }>;
 
 export function TedarikciYonetimi() {
   const { t } = useTranslation();
@@ -26,14 +31,15 @@ export function TedarikciYonetimi() {
   const [liste, setListe] = useState<Tedarikci[]>([]);
   const [arama, setArama] = useState('');
   const [sektorSecim, setSektorSecim] = useState('');
-  const [aktifSecim, setAktifSecim] = useState<'hepsi' | 'aktif' | 'pasif'>('hepsi');
+  const [gorunum, setGorunum] = useState<Gorunum>('aktif');
   const [yukleniyor, setYukleniyor] = useState(true);
   const [hata, setHata] = useState<unknown>(null);
   const [mesaj, setMesaj] = useState<string | null>(null);
   const [diyalog, setDiyalog] = useState<Diyalog>(null);
   const [calisiyor, setCalisiyor] = useState(false);
 
-  const yetkili = kullanici?.rol === 'ADMIN' || kullanici?.rol === 'SATIN_ALMA';
+  const admin = kullanici?.rol === 'ADMIN';
+  const yetkili = admin || kullanici?.rol === 'SATIN_ALMA';
   const [aramaParametreleri] = useSearchParams();
   const duzenleIslemRef = useRef<string | null>(null);
 
@@ -44,8 +50,8 @@ export function TedarikciYonetimi() {
     }
     duzenleIslemRef.current = duzenleId;
     tedarikcileriGetir()
-      .then((liste) => {
-        const kayit = liste.find((tedarikci) => String(tedarikci.id) === duzenleId);
+      .then((kayitlar) => {
+        const kayit = kayitlar.find((tedarikci) => String(tedarikci.id) === duzenleId);
         if (!kayit) {
           setHata(t('tedarikciYonetimi.duzenlemeBulunamadi'));
           return;
@@ -64,19 +70,20 @@ export function TedarikciYonetimi() {
   }, [calisiyor]);
 
   useEffect(() => {
-    yukle();
-  }, []);
+    if (!kullanici) {
+      return;
+    }
+    void yukle();
+  }, [gorunum, kullanici?.rol]);
 
-
-
-  async function yukle() {
+  async function yukle(hedefGorunum: Gorunum = gorunum) {
     setYukleniyor(true);
     setHata(null);
     try {
       setListe(await tedarikcileriGetir({
         arama: arama.trim() || undefined,
         sektor: sektorSecim || undefined,
-        aktif: aktifSecim === 'hepsi' ? undefined : aktifSecim === 'aktif',
+        aktif: admin && hedefGorunum === 'arsiv' ? false : true,
       }));
     } catch (e) {
       setHata(e);
@@ -96,7 +103,19 @@ export function TedarikciYonetimi() {
     );
   }
 
-  const sektorler = [...new Set(liste.map((t) => t.sektor))].sort();
+  const sektorler = [...new Set(liste.map((tedarikci) => tedarikci.sektor))].sort();
+  const arsivGorunumu = admin && gorunum === 'arsiv';
+
+  async function gorunumDegistir(yeni: Gorunum) {
+    if (calisiyorRef.current || yeni === gorunum) {
+      return;
+    }
+    setHata(null);
+    setMesaj(null);
+    setDiyalog(null);
+    setGorunum(yeni);
+    await yukle(yeni);
+  }
 
   async function diyalogKaydet(e: FormEvent) {
     e.preventDefault();
@@ -123,12 +142,14 @@ export function TedarikciYonetimi() {
       if (diyalog.mod === 'olustur') {
         await tedarikciOlustur(istek);
         setMesaj(t('tedarikciYonetimi.olusturuldu'));
+        setGorunum('aktif');
+        await yukle('aktif');
       } else {
-        await tedarikciGuncelle(diyalog.kayit.id, { ...istek, aktif: true });
+        await tedarikciGuncelle(diyalog.kayit.id, { ...istek, aktif: diyalog.kayit.aktif });
         setMesaj(t('tedarikciYonetimi.guncellendi'));
+        await yukle();
       }
       setDiyalog(null);
-      await yukle();
     } catch (err) {
       setHata(hataMetni(err, t));
     } finally {
@@ -178,17 +199,44 @@ export function TedarikciYonetimi() {
     }
   }
 
-  async function pasiflestir(tedarikci: Tedarikci) {
+  function aktiflestirmeIstegi(kayit: Tedarikci): TedarikciIstek {
+    return {
+      ad: kayit.ad,
+      sektor: kayit.sektor,
+      yetkiliKisi: kayit.yetkiliKisi ?? null,
+      iletisimBilgisi: kayit.iletisimBilgisi,
+      ePosta: kayit.ePosta ?? null,
+      aktif: true,
+    };
+  }
+
+  async function onayla(onay: OnayDiyalogu) {
+    if (calisiyorRef.current) {
+      return;
+    }
+    setCalisiyor(true);
     setHata(null);
     setMesaj(null);
     try {
-      await tedarikciPasiflestir(tedarikci.id);
-      setMesaj(t('tedarikciYonetimi.pasiflestirildi'));
+      if (onay.mod === 'arsivle') {
+        await tedarikciPasiflestir(onay.kayit.id);
+        setMesaj(t('tedarikciYonetimi.arsivlendi'));
+      } else {
+        await tedarikciGuncelle(onay.kayit.id, aktiflestirmeIstegi(onay.kayit));
+        setMesaj(t('tedarikciYonetimi.arsivdenCikarildi'));
+      }
+      setDiyalog(null);
       await yukle();
-    } catch (e) {
-      setHata(e);
+    } catch (err) {
+      setHata(hataMetni(err, t));
+    } finally {
+      setCalisiyor(false);
     }
   }
+
+  const onay = diyalog && (diyalog.mod === 'arsivle' || diyalog.mod === 'arsivdenCikar')
+    ? diyalog
+    : null;
 
   return (
     <div className="kapsayici sayfa" onKeyDown={diyalogTuslari}>
@@ -197,7 +245,7 @@ export function TedarikciYonetimi() {
           <h1>{t('tedarikciYonetimi.baslik')}</h1>
           <p className="soluk">{t('tedarikciYonetimi.altBaslik')}</p>
         </div>
-        <button type="button" className="dugme" onClick={() => {
+        <button type="button" className="dugme" disabled={calisiyor} onClick={() => {
           setHata(null);
           setMesaj(null);
           setDiyalog({ mod: 'olustur' });
@@ -205,6 +253,29 @@ export function TedarikciYonetimi() {
           {t('tedarikciYonetimi.yeniTedarikci')}
         </button>
       </div>
+
+      {admin && (
+        <div className="filtreler" role="group" aria-label={t('tedarikciYonetimi.gorunumAria')}>
+          <button
+            type="button"
+            className={`dugme ${gorunum === 'aktif' ? '' : 'ikincil'}`}
+            aria-pressed={gorunum === 'aktif'}
+            disabled={calisiyor}
+            onClick={() => void gorunumDegistir('aktif')}
+          >
+            {t('tedarikciYonetimi.gorunumAktif')}
+          </button>
+          <button
+            type="button"
+            className={`dugme ${gorunum === 'arsiv' ? '' : 'ikincil'}`}
+            aria-pressed={gorunum === 'arsiv'}
+            disabled={calisiyor}
+            onClick={() => void gorunumDegistir('arsiv')}
+          >
+            {t('tedarikciYonetimi.gorunumArsiv')}
+          </button>
+        </div>
+      )}
 
       {mesaj && <div className="uyari uyari-basari">{mesaj}</div>}
       {hata !== null && <div className="uyari uyari-hata">{hataMetni(hata, t)}</div>}
@@ -225,12 +296,7 @@ export function TedarikciYonetimi() {
             </option>
           ))}
         </select>
-        <select value={aktifSecim} onChange={(e) => setAktifSecim(e.target.value as 'hepsi' | 'aktif' | 'pasif')} aria-label={t('tedarikciYonetimi.durumAria')}>
-          <option value="hepsi">{t('tedarikciYonetimi.durumHepsi')}</option>
-          <option value="aktif">{t('tedarikciYonetimi.durumAktif')}</option>
-          <option value="pasif">{t('tedarikciYonetimi.durumPasif')}</option>
-        </select>
-        <button type="button" className="dugme ikincil" onClick={yukle}>
+        <button type="button" className="dugme ikincil" disabled={calisiyor} onClick={() => void yukle()}>
           {t('yonetim.ara')}
         </button>
       </div>
@@ -238,8 +304,8 @@ export function TedarikciYonetimi() {
       {yukleniyor && <p className="sonuc-sayisi">{t('liste.yukleniyor')}</p>}
       {!yukleniyor && hata === null && liste.length === 0 && (
         <div className="bos-durum">
-          <h2>{t('tedarikciYonetimi.bosListe')}</h2>
-          <p>{t('tedarikciYonetimi.bosMetin')}</p>
+          <h2>{t(arsivGorunumu ? 'tedarikciYonetimi.arsivBosListe' : 'tedarikciYonetimi.bosListe')}</h2>
+          <p>{t(arsivGorunumu ? 'tedarikciYonetimi.arsivBosMetin' : 'tedarikciYonetimi.bosMetin')}</p>
         </div>
       )}
 
@@ -268,7 +334,7 @@ export function TedarikciYonetimi() {
                   <td>
                     {tedarikci.aktif
                       ? t('tedarikciYonetimi.durumAktif')
-                      : t('tedarikciYonetimi.durumPasif')}
+                      : t('tedarikciYonetimi.durumArsiv')}
                   </td>
                   <td className="kullanici-aksiyonlar">
                     <button
@@ -283,14 +349,25 @@ export function TedarikciYonetimi() {
                     >
                       {t('tedarikciYonetimi.islemDuzenle')}
                     </button>
-                    <button
-                      type="button"
-                      className="dugme kucuk"
-                      disabled={calisiyor || !tedarikci.aktif}
-                      onClick={() => pasiflestir(tedarikci)}
-                    >
-                      {tedarikci.aktif ? t('tedarikciYonetimi.islemSil') : t('tedarikciYonetimi.durumPasif')}
-                    </button>
+                    {admin && (
+                      <button
+                        type="button"
+                        className={`dugme kucuk ${tedarikci.aktif ? 'tehlike' : ''}`}
+                        disabled={calisiyor}
+                        onClick={() => {
+                          setHata(null);
+                          setMesaj(null);
+                          setDiyalog({
+                            mod: tedarikci.aktif ? 'arsivle' : 'arsivdenCikar',
+                            kayit: tedarikci,
+                          });
+                        }}
+                      >
+                        {tedarikci.aktif
+                          ? t('tedarikciYonetimi.islemArsivle')
+                          : t('tedarikciYonetimi.islemArsivdenCikar')}
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -302,67 +379,114 @@ export function TedarikciYonetimi() {
       {diyalog && (
         <div className="silme-dialog-arka" role="presentation" onClick={diyalogKapat}>
           <div ref={dialogRef} className="silme-dialog kullanici-diyalog" role="dialog" aria-modal="true"
-               aria-labelledby="tedarikci-diyalog-baslik" onClick={(e) => e.stopPropagation()}>
-            <h2 id="tedarikci-diyalog-baslik">
-              {diyalog.mod === 'olustur'
-                ? t('tedarikciYonetimi.olusturBaslik')
-                : t('tedarikciYonetimi.duzenleBaslik')}
-            </h2>
-            <form onSubmit={diyalogKaydet} className="form">
-              <label className="alan">
-                <span>{t('tedarikciYonetimi.adEtiket')} *</span>
-                <input
-                  name="ad"
-                  defaultValue={diyalog.mod === 'duzenle' ? diyalog.kayit.ad : ''}
-                  required
-                />
-              </label>
-              <label className="alan">
-                <span>{t('tedarikciYonetimi.sektorEtiket')} *</span>
-                <input
-                  name="sektor"
-                  defaultValue={diyalog.mod === 'duzenle' ? diyalog.kayit.sektor : ''}
-                  required
-                />
-              </label>
-              <label className="alan">
-                <span>{t('tedarikciYonetimi.yetkiliEtiket')}</span>
-                <input
-                  name="yetkiliKisi"
-                  defaultValue={diyalog.mod === 'duzenle' ? (diyalog.kayit.yetkiliKisi ?? '') : ''}
-                />
-              </label>
-              <label className="alan">
-                <span>{t('tedarikciYonetimi.iletisimEtiket')} *</span>
-                <input
-                  name="iletisimBilgisi"
-                  defaultValue={diyalog.mod === 'duzenle' ? diyalog.kayit.iletisimBilgisi : ''}
-                  required
-                />
-              </label>
-              <label className="alan">
-                <span>{t('tedarikciYonetimi.ePostaEtiket')}</span>
-                <input
-                  name="ePosta"
-                  type="email"
-                  defaultValue={diyalog.mod === 'duzenle' ? (diyalog.kayit.ePosta ?? '') : ''}
-                  placeholder={t('tedarikciYonetimi.ePostaPlaceholder')}
-                />
-              </label>
-              <div className="silme-dialog-aksiyonlari">
-                <button
-                  type="button"
-                  className="dugme ikincil"
-                  disabled={calisiyor}
-                  onClick={diyalogKapat}
-                >
-                  {t('yonetim.vazgec')}
-                </button>
-                <button type="submit" className="dugme" disabled={calisiyor}>
-                  {diyalog.mod === 'olustur' ? t('yonetim.olusturOnay') : t('yonetim.duzenleOnay')}
-                </button>
-              </div>
-            </form>
+               aria-labelledby="tedarikci-diyalog-baslik"
+               aria-describedby={onay ? 'tedarikci-onay-metin' : undefined}
+               onClick={(e) => e.stopPropagation()}>
+            {onay ? (
+              <>
+                <h2 id="tedarikci-diyalog-baslik">
+                  {t(onay.mod === 'arsivle'
+                    ? 'tedarikciYonetimi.arsivleBaslik'
+                    : 'tedarikciYonetimi.arsivdenCikarBaslik')}
+                </h2>
+                <p id="tedarikci-onay-metin">
+                  {t(onay.mod === 'arsivle'
+                    ? 'tedarikciYonetimi.arsivleMetin'
+                    : 'tedarikciYonetimi.arsivdenCikarMetin',
+                  { ad: onay.kayit.ad })}
+                </p>
+                {onay.mod === 'arsivle' && (
+                  <p className="cop-tehlike-uyari">{t('tedarikciYonetimi.arsivleBilgi')}</p>
+                )}
+                {hata !== null && <div className="uyari uyari-hata">{hataMetni(hata, t)}</div>}
+                <div className="silme-dialog-aksiyonlari">
+                  <button
+                    type="button"
+                    className="dugme ikincil"
+                    disabled={calisiyor}
+                    autoFocus
+                    onClick={diyalogKapat}
+                  >
+                    {t('yonetim.vazgec')}
+                  </button>
+                  <button
+                    type="button"
+                    className={`dugme ${onay.mod === 'arsivle' ? 'tehlike' : ''}`}
+                    disabled={calisiyor}
+                    onClick={() => void onayla(onay)}
+                  >
+                    {calisiyor
+                      ? t('tedarikciYonetimi.isleniyor')
+                      : t(onay.mod === 'arsivle'
+                          ? 'tedarikciYonetimi.arsivleOnay'
+                          : 'tedarikciYonetimi.arsivdenCikarOnay')}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <h2 id="tedarikci-diyalog-baslik">
+                  {diyalog.mod === 'olustur'
+                    ? t('tedarikciYonetimi.olusturBaslik')
+                    : t('tedarikciYonetimi.duzenleBaslik')}
+                </h2>
+                <form onSubmit={diyalogKaydet} className="form">
+                  <label className="alan">
+                    <span>{t('tedarikciYonetimi.adEtiket')} *</span>
+                    <input
+                      name="ad"
+                      defaultValue={diyalog.mod === 'duzenle' ? diyalog.kayit.ad : ''}
+                      required
+                    />
+                  </label>
+                  <label className="alan">
+                    <span>{t('tedarikciYonetimi.sektorEtiket')} *</span>
+                    <input
+                      name="sektor"
+                      defaultValue={diyalog.mod === 'duzenle' ? diyalog.kayit.sektor : ''}
+                      required
+                    />
+                  </label>
+                  <label className="alan">
+                    <span>{t('tedarikciYonetimi.yetkiliEtiket')}</span>
+                    <input
+                      name="yetkiliKisi"
+                      defaultValue={diyalog.mod === 'duzenle' ? (diyalog.kayit.yetkiliKisi ?? '') : ''}
+                    />
+                  </label>
+                  <label className="alan">
+                    <span>{t('tedarikciYonetimi.iletisimEtiket')} *</span>
+                    <input
+                      name="iletisimBilgisi"
+                      defaultValue={diyalog.mod === 'duzenle' ? diyalog.kayit.iletisimBilgisi : ''}
+                      required
+                    />
+                  </label>
+                  <label className="alan">
+                    <span>{t('tedarikciYonetimi.ePostaEtiket')}</span>
+                    <input
+                      name="ePosta"
+                      type="email"
+                      defaultValue={diyalog.mod === 'duzenle' ? (diyalog.kayit.ePosta ?? '') : ''}
+                      placeholder={t('tedarikciYonetimi.ePostaPlaceholder')}
+                    />
+                  </label>
+                  <div className="silme-dialog-aksiyonlari">
+                    <button
+                      type="button"
+                      className="dugme ikincil"
+                      disabled={calisiyor}
+                      onClick={diyalogKapat}
+                    >
+                      {t('yonetim.vazgec')}
+                    </button>
+                    <button type="submit" className="dugme" disabled={calisiyor}>
+                      {diyalog.mod === 'olustur' ? t('yonetim.olusturOnay') : t('yonetim.duzenleOnay')}
+                    </button>
+                  </div>
+                </form>
+              </>
+            )}
           </div>
         </div>
       )}

@@ -15,6 +15,7 @@ import {
 import { DurumEtiketi } from '../components/DurumEtiketi';
 import { TedarikciSecimModal } from '../components/TedarikciSecimModal';
 import { TedarikciFormGonderimModal } from '../components/TedarikciFormGonderimModal';
+import { TedarikciFormuIndirmeModal } from '../components/TedarikciFormuIndirmeModal';
 import { hataMetni } from '../hata';
 import { tarihBicimle, tutarBicimle } from '../types';
 import { SATIN_ALMA_FORMU_DURUM_KODLARI } from '../types';
@@ -81,6 +82,13 @@ export function SatinAlmaPazarArastirma() {
   const [teklifTedarikcileri, setTeklifTedarikcileri] = useState<TedarikciSecim[]>([]);
   const [teklifFormlari, setTeklifFormlari] = useState<Record<number, TeklifFormu>>({});
   const [teklifKaydedilen, setTeklifKaydedilen] = useState<number | null>(null);
+
+  const [pdfDialog, setPdfDialog] = useState<{
+    talep: Talep;
+    tedarikciler: TedarikciSecim[];
+    seciliId: number | null;
+  } | null>(null);
+  const [pdfIndiriliyor, setPdfIndiriliyor] = useState(false);
 
   const yukle = useCallback(async () => {
     if (!yetkili && !birimAmiri) {
@@ -328,18 +336,48 @@ export function SatinAlmaPazarArastirma() {
     }
   };
 
-  const indirPdf = async (talep: Talep) => {
+  const pdfIndir = async (talep: Talep, tedarikciId: number) => {
     setHata(null);
     setBildirim(null);
+    setPdfIndiriliyor(true);
     try {
-      await satinalmaFormuIndir(talep.id);
+      await satinalmaFormuIndir(talep.id, tedarikciId);
+      setPdfDialog(null);
       setBildirim(t('satinAlmaPazarArastirma.pdfIndirildi'));
     } catch (e) {
       if (e && typeof e === 'object' && 'kod' in e) {
         setHata(e);
+      } else {
+        setHata('satinAlmaPazarArastirma.pdfIndirmeHatasi');
+      }
+    } finally {
+      setPdfIndiriliyor(false);
+    }
+  };
+
+  const indirPdf = async (talep: Talep) => {
+    setHata(null);
+    setBildirim(null);
+    setIslemde(talep.id);
+    try {
+      const secimler = await talepTedarikcileri(talep.id);
+      if (secimler.length === 0) {
+        setHata(t('satinAlmaPazarArastirma.pdfTedarikciYok'));
         return;
       }
-      setHata('satinAlmaPazarArastirma.pdfIndirmeHatasi');
+      if (secimler.length === 1) {
+        await pdfIndir(talep, secimler[0].id);
+        return;
+      }
+      setPdfDialog({ talep, tedarikciler: secimler, seciliId: null });
+    } catch (e) {
+      if (e && typeof e === 'object' && 'kod' in e) {
+        setHata(e);
+      } else {
+        setHata('satinAlmaPazarArastirma.pdfIndirmeHatasi');
+      }
+    } finally {
+      setIslemde(null);
     }
   };
 
@@ -543,12 +581,12 @@ export function SatinAlmaPazarArastirma() {
                         {t('satinAlmaPazarArastirma.amirOnay')}
                       </button>
                     )}
-                    {eylemGorunur(talep, 'pdf') && (
+                    {eylemGorunur(talep, 'pdf') && yetkili && (
                       <button
                         type="button"
                         className="dugme kucuk ikincil"
-                        onClick={() => indirPdf(talep)}
-                        disabled={yukleniyor}
+                        onClick={() => void indirPdf(talep)}
+                        disabled={yukleniyor || islemde !== null || pdfIndiriliyor}
                       >
                         {t('satinAlmaPazarArastirma.pdfIndir')}
                       </button>
@@ -566,6 +604,23 @@ export function SatinAlmaPazarArastirma() {
           acik
           onKapat={() => setSecimTalepId(null)}
           onSecim={onTedarikcilerSecili}
+        />
+      )}
+
+      {pdfDialog != null && (
+        <TedarikciFormuIndirmeModal
+          acik
+          talepBaslik={pdfDialog.talep.baslik}
+          tedarikciler={pdfDialog.tedarikciler}
+          seciliId={pdfDialog.seciliId}
+          indiriliyor={pdfIndiriliyor}
+          onSecim={(id) => setPdfDialog((once) => (once == null ? once : { ...once, seciliId: id }))}
+          onKapat={() => setPdfDialog(null)}
+          onIndir={() => {
+            if (pdfDialog.seciliId != null) {
+              void pdfIndir(pdfDialog.talep, pdfDialog.seciliId);
+            }
+          }}
         />
       )}
 
