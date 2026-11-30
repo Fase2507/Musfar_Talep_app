@@ -60,17 +60,19 @@ public class TalepController {
     }
 
     @GetMapping
-    public List<TalepYaniti> listele(
+    public List<TalepYaniti> listele(HttpServletRequest request,
             @RequestParam(required = false) Durum durum,
             @RequestParam(required = false) Kategori kategori,
             @RequestParam(required = false) String arama,
             @RequestParam(required = false) String birim,
             @RequestParam(required = false) Long talepEdenId) {
+        kullaniciId(request, "talep.listeleGiris");
         return talepServisi.listele(durum, kategori, arama, birim, talepEdenId);
     }
 
     @GetMapping("/{id}")
-    public TalepYaniti detay(@PathVariable Long id) {
+    public TalepYaniti detay(@PathVariable Long id, HttpServletRequest request) {
+        kullaniciId(request, "talep.detayGiris");
         return talepServisi.detay(id);
     }
 

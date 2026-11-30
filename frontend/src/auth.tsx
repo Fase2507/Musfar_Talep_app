@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { cikisYap as apiCikisYap, girisYap as apiGirisYap } from './api';
 import type { Kullanici } from './types';
@@ -52,6 +52,12 @@ export function KimlikSaglayici({ children }: { children: ReactNode }) {
     setKullanici(null);
     setToken(null);
   }, []);
+
+  useEffect(() => {
+    const oturumSuresiDoldu = () => oturumuTemizle();
+    window.addEventListener('musfar:oturum-suresi-doldu', oturumSuresiDoldu);
+    return () => window.removeEventListener('musfar:oturum-suresi-doldu', oturumSuresiDoldu);
+  }, [oturumuTemizle]);
 
   const cikisYap = useCallback(async () => {
     const t = localStorage.getItem(TOKEN_ANAHTARI);
