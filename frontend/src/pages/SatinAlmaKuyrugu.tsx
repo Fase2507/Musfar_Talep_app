@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useKimlik } from '../auth';
@@ -82,6 +82,20 @@ export function SatinAlmaKuyrugu() {
   }
 
   const birimler = [...new Set(talepler.map((talep) => talep.birim))].sort();
+
+  const aciliyetOnceligi = (aciliyet: string | undefined) => {
+    if (aciliyet === 'YUKSEK') return 3;
+    if (aciliyet === 'ORTA') return 2;
+    return 1;
+  };
+
+  const siraliTalepler = useMemo(() => {
+    return [...talepler].sort((a, b) => {
+      const once = aciliyetOnceligi(b.aciliyet) - aciliyetOnceligi(a.aciliyet);
+      if (once !== 0) return once;
+      return ((b.sira ?? 0) - (a.sira ?? 0)) || b.id - a.id;
+    });
+  }, [talepler]);
 
   const kuyrukDurumu = (talep: Talep): string =>
     talep.durum === 'ONAYLANDI' && !talep.satinAlindiMi ? 'BEKLIYOR' : talep.durum;
@@ -241,7 +255,7 @@ export function SatinAlmaKuyrugu() {
             </tr>
           </thead>
           <tbody>
-            {talepler.map((talep) => (
+            {siraliTalepler.map((talep) => (
               <tr key={talep.id} className={aciliyetSinifi(talep.aciliyet)}>
                 <td>
                   <input

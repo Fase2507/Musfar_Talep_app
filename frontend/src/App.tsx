@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { BrowserRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { KimlikSaglayici, useKimlik } from './auth';
-import { kuyrukListele, talepleriGetir } from './api';
+import { kuyrukListele, satinAlmaEsigiGetir, talepleriGetir } from './api';
 import { useTalepDegisimSayaci } from './talepDegisimleri';
 import { DilSecici } from './components/DilSecici';
 import { CopKutusu } from './pages/CopKutusu';
@@ -40,12 +40,19 @@ function UstBar() {
             (t) => t.durum === 'YENI' || t.durum === 'ONAY_BEKLIYOR',
           ).length;
           if (!iptal) setBadge(sayi);
-        } else if (kullanici.rol === 'SATIN_ALMA' || kullanici.rol === 'ADMIN') {
-           const liste = await kuyrukListele({});
-           const sayi = liste.reduce(
-             (toplam, t) => toplam + (t.bekleyenFormSayisi ?? 0),
-             0,
-           );
+        } else if (kullanici.rol === 'ADMIN') {
+          const esikSonuc = await satinAlmaEsigiGetir();
+          const liste = await talepleriGetir({ durum: 'ONAYLANDI' });
+          const sayi = liste.filter(
+            (t) => (t.tutarTahmini ?? 0) >= esikSonuc.deger && t.onay2Id === null,
+          ).length;
+          if (!iptal) setBadge(sayi);
+        } else if (kullanici.rol === 'SATIN_ALMA') {
+          const liste = await kuyrukListele({});
+          const sayi = liste.reduce(
+            (toplam, t) => toplam + (t.bekleyenFormSayisi ?? 0),
+            0,
+          );
           if (!iptal) setBadge(sayi);
         } else {
           if (!iptal) setBadge(0);
@@ -79,9 +86,25 @@ function UstBar() {
             {kullanici.rol === 'BIRIM_AMIRI' && badge > 0 && (
               <span className="menu-rozet">{badge} {t('menu.kararBekliyor')}</span>
             )}
+            {kullanici.rol === 'ADMIN' && badge > 0 && (
+              <span className="menu-rozet">{badge} {t('menu.ikinciOnayBekliyor')}</span>
+            )}
           </NavLink>
           <NavLink to="/yeni">{t('menu.yeniTalep')}</NavLink>
           <NavLink to="/cop-kutusu">{t('menu.copKutusu')}</NavLink>
+          {(kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA') && (
+            <NavLink to="/satin-alma/kuyruk" end>
+              {t('menu.satinAlmaKuyrugu')}
+              {badge > 0 && (
+                <span className="menu-rozet">
+                  {badge}
+                  {kullanici.rol === 'SATIN_ALMA'
+                    ? t('satinAlma.bekleyen')
+                    : t('menu.ikinciOnayBekliyor')}
+                </span>
+              )}
+            </NavLink>
+          )}
           {(kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA') && (
             <NavLink to="/satin-alma/pazar-arastirma">{t('menu.satinAlmaPazarArastirma')}</NavLink>
           )}

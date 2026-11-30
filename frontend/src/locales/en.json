@@ -15,6 +15,7 @@
     "formOnayYazismalar": "Form Approvals / Correspondence",
     "tedarikciler": "Suppliers",
     "kararBekliyor": "Pending Decision",
+    "ikinciOnayBekliyor": "Second Approval Pending",
     "gelenForm": "Incoming Form"
   },
   "giris": {
@@ -98,6 +99,8 @@
     "tasimaAtlanan_other": "{{count}} requests could not be moved (status/permission):",
     "tasimaHicbirsey": "0 requests were moved to trash. No requests were affected.",
     "tasimaNedenDurum": "Approved request cannot be moved",
+    "tasimaNedenReddedildi": "Rejected request cannot be moved",
+    "tasimaNedenTamamlandi": "Completed request cannot be moved",
     "tasimaNedenYetki": "You do not have permission to move this request"
   },
   "copKutusu": {
@@ -188,6 +191,8 @@
   "duzenleme": {
     "baslik": "Edit request",
     "kaydet": "Save changes",
+    "fotoEtiket": "Photo (JPEG/PNG/WEBP, max 5 MB)",
+    "fotoKaldir": "Remove current photo",
     "hataAlanlar": "Please fill in the title, description, category and quantity fields correctly.",
     "guncellendi": "Request updated."
   },

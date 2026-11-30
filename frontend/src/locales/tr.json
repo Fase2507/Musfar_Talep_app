@@ -15,6 +15,7 @@
     "formOnayYazismalar": "Form Onay / Yazışmalar",
     "tedarikciler": "Tedarikçiler",
     "kararBekliyor": "Karar Bekliyor",
+    "ikinciOnayBekliyor": "İkinci Onay Bekliyor",
     "gelenForm": "Gelen Form"
   },
   "giris": {
@@ -102,6 +103,8 @@
     "tasimaAtlanan_other": "{{count}} talep taşınamadı (durum/yetki):",
     "tasimaHicbirsey": "0 talep çöp kutusuna taşındı. Hiçbir talep etkilenmedi.",
     "tasimaNedenDurum": "Onaylı talep taşınamaz",
+    "tasimaNedenReddedildi": "Reddedilmiş talep taşınamaz",
+    "tasimaNedenTamamlandi": "İşlemi tamamlanmış talep taşınamaz",
     "tasimaNedenYetki": "Bu talebi taşıma yetkiniz yok"
   },
   "copKutusu": {
@@ -192,6 +195,8 @@
   "duzenleme": {
     "baslik": "Talebi düzenle",
     "kaydet": "Değişiklikleri kaydet",
+    "fotoEtiket": "Fotoğraf (JPEG/PNG/WEBP, en fazla 5 MB)",
+    "fotoKaldir": "Mevcut fotoğrafı kaldır",
     "hataAlanlar": "Başlık, açıklama, kategori ve miktar alanlarını geçerli biçimde doldurun.",
     "guncellendi": "Talep güncellendi."
   },

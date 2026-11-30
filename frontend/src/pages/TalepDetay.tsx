@@ -47,6 +47,9 @@ export function TalepDetay() {
   const [esik, setEsik] = useState(VARSAYILAN_SATIN_ALMA_ESIGI);
   const [duzenlemeAcik, setDuzenlemeAcik] = useState(false);
   const [duzenleniyor, setDuzenleniyor] = useState(false);
+  const [duzenlemeFoto, setDuzenlemeFoto] = useState<File | null>(null);
+  const [fotoOnayUrl, setFotoOnayUrl] = useState<string | null>(null);
+  const [fotoKaldir, setFotoKaldir] = useState(false);
 
   const bildirim = konum.state as { basari?: string; mukerrer?: boolean } | null;
 
@@ -83,6 +86,14 @@ export function TalepDetay() {
       iptal = true;
     };
   }, [id]);
+
+  useEffect(() => {
+    return () => {
+      if (fotoOnayUrl) {
+        URL.revokeObjectURL(fotoOnayUrl);
+      }
+    };
+  }, [fotoOnayUrl]);
 
   function onaylaIste() {
     if (!talep || !kullanici || islemde) {
@@ -223,20 +234,45 @@ export function TalepDetay() {
       setIslemHatasi('duzenleme.hataAlanlar');
       return;
     }
-    const istek: TalepGuncellemeIstegi = {
-      baslik,
-      aciklama,
-      kategori,
-      miktar,
-      tutarTahmini,
-      aciliyet: String(veri.get('aciliyet') ?? ''),
-      tedarikciButce: String(veri.get('tedarikciButce') ?? '').trim() || null,
-      yorumEksikBilgi: String(veri.get('yorumEksikBilgi') ?? '').trim() || null,
-    };
+    const aciliyet = String(veri.get('aciliyet') ?? '');
+    const tedarikciButce = String(veri.get('tedarikciButce') ?? '').trim() || null;
+    const yorumEksikBilgi = String(veri.get('yorumEksikBilgi') ?? '').trim() || null;
     setDuzenleniyor(true);
     setIslemHatasi(null);
     try {
-      const guncel = await talepGuncelle(talep.id, istek);
+      let guncel: Talep;
+      if (duzenlemeFoto || fotoKaldir) {
+        const formData = new FormData();
+        formData.set('baslik', baslik);
+        formData.set('aciklama', aciklama);
+        formData.set('kategori', kategori);
+        formData.set('miktar', String(miktar));
+        if (tutarTahmini !== null) {
+          formData.set('tutarTahmini', String(tutarTahmini));
+        }
+        formData.set('aciliyet', aciliyet);
+        formData.set('tedarikciButce', tedarikciButce ?? '');
+        formData.set('yorumEksikBilgi', yorumEksikBilgi ?? '');
+        if (duzenlemeFoto) {
+          formData.append('foto', duzenlemeFoto);
+        }
+        if (fotoKaldir) {
+          formData.set('fotoKaldir', 'true');
+        }
+        guncel = await talepGuncelle(talep.id, formData);
+      } else {
+        const istek: TalepGuncellemeIstegi = {
+          baslik,
+          aciklama,
+          kategori,
+          miktar,
+          tutarTahmini,
+          aciliyet,
+          tedarikciButce,
+          yorumEksikBilgi,
+        };
+        guncel = await talepGuncelle(talep.id, istek);
+      }
       setTalep(guncel);
       setDuzenlemeAcik(false);
       setBasariKodu('duzenleme.guncellendi');
@@ -502,6 +538,8 @@ export function TalepDetay() {
               </button>
             </div>
 
+            <div className="karar-ayrac" aria-hidden="true" />
+
             <div className="karar-blok">
               <label className="alan">
                 <span>{t('detay.redGerekcesiEtiket')}</span>
@@ -609,6 +647,53 @@ export function TalepDetay() {
               <label className="alan">
                 <span>{t('yeni.yorumEksikBilgiEtiket')}</span>
                 <textarea name="yorumEksikBilgi" defaultValue={talep.yorumEksikBilgi ?? ''} maxLength={1000} rows={3} />
+              </label>
+              <label className="alan">
+                <span>{t('duzenleme.fotoEtiket')}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                  {talep.fotoUrl && (
+                    <>
+                      <TokyleGorsel
+                        url={talep.fotoUrl}
+                        alt={talep.fotoAdi ?? t('genel.fotoAlt')}
+                        className="duzenleme-foto-kare"
+                      />
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 6, margin: 0, cursor: 'pointer' }}>
+                          <input
+                            type="checkbox"
+                            checked={fotoKaldir}
+                            onChange={(e) => setFotoKaldir(e.target.checked)}
+                            style={{ width: 16, height: 16 }}
+                          />
+                        {t('duzenleme.fotoKaldir')}
+                      </label>
+                    </>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => {
+                      const secilen = e.target.files?.[0] ?? null;
+                      setDuzenlemeFoto(secilen);
+                      if (secilen && fotoOnayUrl) {
+                        URL.revokeObjectURL(fotoOnayUrl);
+                      }
+                      if (secilen) {
+                        setFotoOnayUrl(URL.createObjectURL(secilen));
+                      } else {
+                        setFotoOnayUrl(null);
+                      }
+                    }}
+                  />
+                  {fotoOnayUrl && (
+                    <img
+                      src={fotoOnayUrl}
+                      alt={t('genel.fotoAlt')}
+                      className="duzenleme-foto-kare"
+                    />
+                  )}
+                </div>
+                <small>{t('yeni.fotoIpucu')}</small>
               </label>
               <div className="silme-dialog-aksiyonlari">
                 <button

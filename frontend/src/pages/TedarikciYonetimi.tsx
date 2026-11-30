@@ -329,7 +329,7 @@ export function TedarikciYonetimi() {
                   <td>{tedarikci.ad}</td>
                   <td>{tedarikci.sektor}</td>
                   <td>{tedarikci.yetkiliKisi ?? t('genel.bosDeger')}</td>
-                  <td>{tedarikci.iletisimBilgisi}</td>
+                  <td>{tedarikci.iletisimBilgisi || t('genel.bosDeger')}</td>
                   <td>{tedarikci.ePosta ?? t('genel.bosDeger')}</td>
                   <td>
                     {tedarikci.aktif

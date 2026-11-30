@@ -63,6 +63,9 @@ export function YeniTalep() {
     if (!kategori) {
       yeni.kategori = 'yeni.hataKategori';
     }
+    if (!aciliyet) {
+      yeni.aciliyet = 'yeni.hataAciliyet';
+    }
     const miktarSayi = Number(miktar);
     if (!Number.isFinite(miktarSayi) || miktarSayi < 1) {
       yeni.miktar = 'yeni.hataMiktar';

@@ -28,6 +28,7 @@
   --oncelik-dusuk-zemin: #eef1f4;
   --oncelik-dusuk-cizgi: #d3dbe2;
   --oncelik-dusuk-vurgu: #647482;
+  --kart-arka: #ffffff;
 }
 
 * {
@@ -961,6 +962,15 @@ input[type='file'] {
   border: 1px solid var(--cizgi);
 }
 
+.duzenleme-foto-kare {
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  border: 1px solid var(--cizgi);
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
 .detay-foto figcaption {
   color: var(--soluk);
   font-size: 12px;
@@ -998,9 +1008,15 @@ input[type='file'] {
 
 .karar-aksiyonlari {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr auto 1fr;
   gap: 16px;
   margin-top: 8px;
+}
+
+.karar-ayrac {
+  border-left: 1px solid var(--cizgi);
+  min-height: 120px;
+  align-self: stretch;
 }
 
 .karar-blok {
@@ -1472,6 +1488,11 @@ input[type='file'] {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  background: var(--kart-arka, #ffffff);
+  border: 1px solid var(--cizgi);
+  border-radius: var(--yaricap);
+  box-shadow: 0 20px 50px rgba(9, 44, 67, 0.25);
+  z-index: 55;
 }
 
 .tedarikci-secim-govde {

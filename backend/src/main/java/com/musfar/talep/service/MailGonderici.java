@@ -1,7 +1,15 @@
 package com.musfar.talep.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.musfar.talep.common.ApiException;
+import com.resend.Resend;
+import com.resend.core.exception.ResendException;
+import com.resend.core.net.RequestOptions;
+import com.resend.services.emails.model.Attachment;
+import com.resend.services.emails.model.CreateEmailOptions;
+import com.resend.services.emails.model.CreateEmailResponse;
+import com.resend.services.emails.model.Template;
 import jakarta.mail.internet.MimeMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,14 +25,12 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.util.Base64;
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -34,7 +40,9 @@ public class MailGonderici {
     private static final Logger log = LoggerFactory.getLogger(MailGonderici.class);
     private static final Pattern EPOSTA = Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
     private static final Pattern SIR = Pattern.compile("(?i)(password|parola|token|authorization|secret|api[_-]?key)(\\s*[:=]\\s*)(?:bearer\\s+)?[^\\s,;]+");
-    private static final String RESEND_URL = "https://api.resend.com/emails";
+    private static final int MAKS_DENEME = 3;
+    private static final int MAKS_HATA_MESAJI = 200;
+    private static final int MAKS_EK_BAYT = 40 * 1024 * 1024;
 
     private final JavaMailSender mailSender;
     private final MessageSource mesajlar;
@@ -43,12 +51,14 @@ public class MailGonderici {
     private final String provider;
     private final int timeoutMs;
     private final String resendApiKey;
-    private final ObjectMapper objectMapper;
+    private final String templateDogrulama;
+    private final String templateForm;
+    private volatile Resend resend;
 
     public MailGonderici(JavaMailSender mailSender, MessageSource mesajlar,
                          @Value("${app.mail.from:}") String from,
                          @Value("${app.mail.enabled:false}") boolean enabled) {
-        this(mailSender, mesajlar, from, enabled, "smtp", 5000, "", new ObjectMapper());
+        this(mailSender, mesajlar, from, enabled, "smtp", 5000, "", "", "");
     }
 
     @Autowired
@@ -58,7 +68,8 @@ public class MailGonderici {
                          @Value("${app.mail.provider:smtp}") String provider,
                          @Value("${app.mail.timeout-ms:5000}") int timeoutMs,
                          @Value("${resend.api-key:}") String resendApiKey,
-                         ObjectMapper objectMapper) {
+                         @Value("${resend.template-dogrulama:}") String templateDogrulama,
+                         @Value("${resend.template-tedarikci-formu:}") String templateForm) {
         this.mailSender = mailSender;
         this.mesajlar = mesajlar;
         this.from = from;
@@ -66,7 +77,8 @@ public class MailGonderici {
         this.provider = provider;
         this.timeoutMs = timeoutMs;
         this.resendApiKey = resendApiKey;
-        this.objectMapper = objectMapper;
+        this.templateDogrulama = templateDogrulama;
+        this.templateForm = templateForm;
     }
 
     public boolean isEnabled() {
@@ -85,7 +97,14 @@ public class MailGonderici {
                 + "<p>" + mesajlar.getMessage("mail.uyari", null, "Kodu kimseyle paylaşmayın.", locale) + "</p>"
                 + "</body></html>";
         if (resendSecili()) {
-            resendGonder(to, konu, govde, null, null);
+            Template template = null;
+            if (templateDogrulama != null && !templateDogrulama.isBlank()) {
+                template = Template.builder()
+                        .id(templateDogrulama.trim())
+                        .variables(Template.variable("kod", kod), Template.variable("gecerlilikDakika", gecerlilikDakika))
+                        .build();
+            }
+            resendGonder(to, konu, govde, template, null, dogrulamaAnahtari(to, kod));
             return;
         }
         try {
@@ -103,11 +122,35 @@ public class MailGonderici {
     }
 
     public void ekliGonder(String to, String konu, String govde, String ekAdi, byte[] ekIcerik) {
+        ekliGonder(to, konu, govde, ekAdi, ekIcerik, null);
+    }
+
+    public void ekliGonder(String to, String konu, String govde, String ekAdi, byte[] ekIcerik, String idempotencyAnahtari) {
         if (!enabled) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, "mail.gonderilemedi");
         }
         if (resendSecili()) {
-            resendGonder(to, konu, govde, ekAdi, ekIcerik);
+            if (ekIcerik == null) {
+                log.error("Mail gönderilemedi (resend): ek içeriği eksik | alıcı={}", maskele(to));
+                throw new ApiException(HttpStatus.BAD_GATEWAY, "mail.gonderilemedi");
+            }
+            if (ekIcerik.length > MAKS_EK_BAYT) {
+                log.error("Mail gönderilemedi (resend): ek 40 MB sınırını aştı | alıcı={}", maskele(to));
+                throw new ApiException(HttpStatus.BAD_REQUEST, "mail.gonderilemedi");
+            }
+            Template template = null;
+            if (templateForm != null && !templateForm.isBlank()) {
+                template = Template.builder()
+                        .id(templateForm.trim())
+                        .variables(Template.variable("govdeHtml", govde))
+                        .build();
+            }
+            Attachment ek = Attachment.builder()
+                    .fileName(ekAdi)
+                    .content(Base64.getEncoder().encodeToString(ekIcerik))
+                    .contentType("application/pdf")
+                    .build();
+            resendGonder(to, konu, govde, template, ek, idempotencyAnahtari);
             return;
         }
         try {
@@ -129,7 +172,7 @@ public class MailGonderici {
         return provider != null && "resend".equalsIgnoreCase(provider.trim());
     }
 
-    private void resendGonder(String to, String konu, String govde, String ekAdi, byte[] ekIcerik) {
+    private void resendGonder(String to, String konu, String govde, Template template, Attachment ek, String idempotencyAnahtari) {
         if (resendApiKey == null || resendApiKey.isBlank() || from == null || from.isBlank()) {
             log.error("Mail gönderilemedi (resend): eksik yapılandırma (from/apiKey) | alıcı={}", maskele(to));
             throw new ApiException(HttpStatus.BAD_GATEWAY, "mail.gonderilemedi");
@@ -138,49 +181,191 @@ public class MailGonderici {
             log.error("Mail gönderilemedi (resend): alıcı eksik");
             throw new ApiException(HttpStatus.BAD_GATEWAY, "mail.gonderilemedi");
         }
-        Map<String, Object> istek = new LinkedHashMap<>();
-        istek.put("from", from);
-        istek.put("to", List.of(to));
-        istek.put("subject", konu);
-        istek.put("html", govde);
-        if (ekIcerik != null) {
-            Map<String, Object> ek = new LinkedHashMap<>();
-            ek.put("filename", ekAdi);
-            ek.put("content", Base64.getEncoder().encodeToString(ekIcerik));
-            ek.put("content_type", "application/pdf");
-            istek.put("attachments", List.of(ek));
+        Resend istemci = resendIstemcisi();
+        CreateEmailOptions.Builder epostaSecenekleri = CreateEmailOptions.builder()
+                .from(from)
+                .to(to)
+                .subject(konu);
+        if (template != null) {
+            epostaSecenekleri.template(template);
+        } else {
+            epostaSecenekleri.html(govde);
+        }
+        if (ek != null) {
+            epostaSecenekleri.attachments(ek);
+        }
+        CreateEmailOptions istek = epostaSecenekleri.build();
+        RequestOptions.Builder istekSecenekleri = RequestOptions.builder();
+        if (idempotencyAnahtari != null && !idempotencyAnahtari.isBlank()) {
+            istekSecenekleri.setIdempotencyKey(idempotencyAnahtari);
+        }
+        RequestOptions istekOpsiyonlari = istekSecenekleri.build();
+        for (int deneme = 1; deneme <= MAKS_DENEME; deneme++) {
+            try {
+                CreateEmailResponse yanit = istemci.emails().send(istek, istekOpsiyonlari);
+                if (yanit != null && yanit.getId() != null && !yanit.getId().isBlank()) {
+                    return;
+                }
+                log.error("Mail gönderilemedi (resend): yanıt eksik | alıcı={}", maskele(to));
+                break;
+            } catch (ResendException e) {
+                Integer durum = e.getStatusCode();
+                if (!tekrarDenenebilir(durum) || deneme == MAKS_DENEME) {
+                    String hataGovdesi = e.getResponseBody();
+                    String[] cozulmus = resendHataCozumle(hataGovdesi);
+                    log.error("Mail gönderilemedi (resend): HTTP {} | hata_kodu={} | hata_mesajı={} | deneme={} | alıcı={}",
+                            durum, cozulmus[0], cozulmus[1], deneme, maskele(to));
+                    throw new ApiException(HttpStatus.BAD_GATEWAY, "mail.gonderilemedi");
+                }
+                bekle(deneme, retryAfterIpucu(e.getResponseBody()));
+            } catch (RuntimeException e) {
+                if (!agHatasi(e) || deneme == MAKS_DENEME) {
+                    log.error("Mail gönderilemedi (resend): {} | {} | deneme={} | alıcı={}",
+                            e.getClass().getSimpleName(), guvenliMesaj(e.getMessage()), deneme, maskele(to));
+                    throw new ApiException(HttpStatus.BAD_GATEWAY, "mail.gonderilemedi");
+                }
+                bekle(deneme, 0);
+            }
+        }
+        throw new ApiException(HttpStatus.BAD_GATEWAY, "mail.gonderilemedi");
+    }
+
+    private Resend resendIstemcisi() {
+        if (resend == null) {
+            synchronized (this) {
+                if (resend == null) {
+                    Duration timeout = Duration.ofMillis(Math.max(1L, timeoutMs));
+                    resend = Resend.builder()
+                            .apiKey(resendApiKey)
+                            .connectTimeout(timeout)
+                            .readTimeout(timeout)
+                            .writeTimeout(timeout)
+                            .build();
+                }
+            }
+        }
+        return resend;
+    }
+
+    private static boolean tekrarDenenebilir(Integer durum) {
+        return durum != null && (durum == 429 || (durum >= 500 && durum < 600));
+    }
+
+    private static boolean agHatasi(Throwable hata) {
+        Throwable gezinilen = hata;
+        while (gezinilen != null) {
+            if (gezinilen instanceof IOException) {
+                return true;
+            }
+            gezinilen = gezinilen.getCause();
+        }
+        return false;
+    }
+
+    private static void bekle(int deneme, long retryAfterSaniye) {
+        long beklemeMs = 200L << Math.max(0, deneme - 1);
+        if (retryAfterSaniye > 0) {
+            beklemeMs = Math.min(retryAfterSaniye * 1000L, 5000L);
         }
         try {
-            resendPost(to, objectMapper.writeValueAsBytes(istek));
-        } catch (IOException | InterruptedException e) {
-            if (e instanceof InterruptedException) {
-                Thread.currentThread().interrupt();
-            }
-            log.error("Mail gönderilemedi (resend): {} | {} | alıcı={}", e.getClass().getSimpleName(), guvenliMesaj(e.getMessage()), maskele(to));
+            Thread.sleep(beklemeMs);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
             throw new ApiException(HttpStatus.BAD_GATEWAY, "mail.gonderilemedi");
         }
     }
 
-    private void resendPost(String to, byte[] govdeBaytlari) throws IOException, InterruptedException {
-        HttpURLConnection baglanti = (HttpURLConnection) new URL(RESEND_URL).openConnection();
+    private static long retryAfterIpucu(String govde) {
+        if (govde == null || govde.isBlank()) {
+            return 0;
+        }
+        String[] alanlar = {"\"retry_after\"", "\"retryAfter\"", "\"retry-after\""};
+        for (String alan : alanlar) {
+            int bas = govde.indexOf(alan);
+            if (bas < 0) {
+                continue;
+            }
+            int ikiNokta = govde.indexOf(':', bas + alan.length());
+            if (ikiNokta < 0) {
+                continue;
+            }
+            StringBuilder sayi = new StringBuilder();
+            for (int i = ikiNokta + 1; i < govde.length() && sayi.length() < 5; i++) {
+                char karakter = govde.charAt(i);
+                if (Character.isDigit(karakter)) {
+                    sayi.append(karakter);
+                } else if (sayi.length() > 0) {
+                    break;
+                }
+            }
+            if (sayi.length() > 0) {
+                return Long.parseLong(sayi.toString());
+            }
+        }
+        String temiz = govde.trim();
+        return temiz.matches("\\d{1,5}") ? Long.parseLong(temiz) : 0;
+    }
+
+    private static String[] resendHataCozumle(String govde) {
+        if (govde == null || govde.isBlank()) {
+            return new String[]{"yanit_govdesi_yok", ""};
+        }
         try {
-            baglanti.setRequestMethod("POST");
-            baglanti.setConnectTimeout(timeoutMs);
-            baglanti.setReadTimeout(timeoutMs);
-            baglanti.setRequestProperty("Authorization", "Bearer " + resendApiKey);
-            baglanti.setRequestProperty("Content-Type", "application/json");
-            baglanti.setDoOutput(true);
-            baglanti.setFixedLengthStreamingMode(govdeBaytlari.length);
-            try (OutputStream cikti = baglanti.getOutputStream()) {
-                cikti.write(govdeBaytlari);
+            JsonNode agac = new ObjectMapper().readTree(govde);
+            String hataKodu = null;
+            JsonNode hata = agac.get("error");
+            if (hata != null && !hata.isNull()) {
+                if (hata.isTextual()) {
+                    hataKodu = hata.asText();
+                } else if (hata.isObject()) {
+                    JsonNode kod = hata.get("code");
+                    if (kod != null && !kod.isNull() && kod.isTextual()) {
+                        hataKodu = kod.asText();
+                    }
+                }
             }
-            int durum = baglanti.getResponseCode();
-            if (durum < 200 || durum >= 300) {
-                log.error("Mail gönderilemedi (resend): HTTP {} | alıcı={}", durum, maskele(to));
-                throw new ApiException(HttpStatus.BAD_GATEWAY, "mail.gonderilemedi");
+            if (hataKodu == null) {
+                JsonNode name = agac.get("name");
+                if (name != null && !name.isNull()) {
+                    hataKodu = name.asText();
+                }
             }
-        } finally {
-            baglanti.disconnect();
+            if (hataKodu == null || hataKodu.isBlank()) {
+                hataKodu = "bilinmeyen_hata";
+            }
+            JsonNode mesajNode = agac.get("message");
+            if (mesajNode == null || mesajNode.isNull()) {
+                if (hata != null && !hata.isNull() && hata.isObject()) {
+                    mesajNode = hata.get("message");
+                }
+            }
+            String mesaj = mesajNode != null && !mesajNode.isNull() ? mesajNode.asText() : "";
+            return new String[]{hataKodu, kisalt(guvenliMesaj(mesaj))};
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Resend hata govdesi ayrıştırılamadı", e);
+        }
+    }
+
+    private static String kisalt(String deger) {
+        if (deger == null) {
+            return "";
+        }
+        return deger.length() <= MAKS_HATA_MESAJI ? deger : deger.substring(0, MAKS_HATA_MESAJI);
+    }
+
+    private static String dogrulamaAnahtari(String to, String kod) {
+        String girdi = (to == null ? "" : to.trim().toLowerCase(Locale.ROOT)) + "\u0000" + (kod == null ? "" : kod);
+        try {
+            byte[] ozet = MessageDigest.getInstance("SHA-256").digest(girdi.getBytes(StandardCharsets.UTF_8));
+            char[] rakamlar = "0123456789abcdef".toCharArray();
+            StringBuilder anahtar = new StringBuilder("dogrulama-kod/");
+            for (byte b : ozet) {
+                anahtar.append(rakamlar[(b >> 4) & 0x0f]);
+                anahtar.append(rakamlar[b & 0x0f]);
+            }
+            return anahtar.toString();
+        } catch (NoSuchAlgorithmException e) {
+            return "dogrulama-kod/" + Integer.toHexString(girdi.hashCode());
         }
     }
 

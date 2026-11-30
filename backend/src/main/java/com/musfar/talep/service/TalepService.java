@@ -462,7 +462,8 @@ public class TalepService {
                 String konu = "Musfar Satın Alma Teklif Formu - Talep No " + talep.getId();
                 String govde = mesaj("mail.formGovde", talep.getBaslik() == null ? "-" : talep.getBaslik(), talep.getId());
                 String ekAdi = "musfar-satinalma-formu-" + talep.getId() + "-" + tedarikciId + ".pdf";
-                mailGonderici.ekliGonder(tedarikci.getEPosta(), konu, govde, ekAdi, pdf);
+                String idempotencyAnahtari = "tedarikci-form/" + talep.getId() + "/" + tedarikciId;
+                mailGonderici.ekliGonder(tedarikci.getEPosta(), konu, govde, ekAdi, pdf, idempotencyAnahtari);
                 iliski.setFormGonderildiMi(true);
                 iliski.setFormGonderimTarihi(belgeTarihi);
                 iliski.setFormHataMesaji(null);

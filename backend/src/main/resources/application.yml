@@ -71,6 +71,8 @@ management:
 
 resend:
   api-key: ${RESEND_API_KEY:}
+  template-dogrulama: ${RESEND_TEMPLATE_DOGRLAMA_ID:}
+  template-tedarikci-formu: ${RESEND_TEMPLATE_FORM_ID:}
 
 app:
   cors-origin: ${APP_CORS_ORIGIN:}

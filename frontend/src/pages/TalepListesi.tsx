@@ -164,14 +164,20 @@ export function TalepListesi() {
   }
 
   function tasimaNedeni(talep: Talep): string | null {
-    if (talep.durum !== 'YENI') {
-      return t('liste.tasimaNedenDurum');
-    }
     if (!kullanici) {
       return t('liste.tasimaNedenYetki');
     }
     if (kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA') {
       return null;
+    }
+    if (talep.durum !== 'YENI') {
+      if (talep.durum === 'REDDEDILDI') {
+        return t('liste.tasimaNedenReddedildi');
+      }
+      if (talep.durum === 'SATIN_ALINDI' || talep.durum === 'TESLIM_EDILDI') {
+        return t('liste.tasimaNedenTamamlandi');
+      }
+      return t('liste.tasimaNedenDurum');
     }
     if (talep.talepEdenId !== kullanici.id) {
       return t('liste.tasimaNedenYetki');
@@ -315,14 +321,16 @@ export function TalepListesi() {
           <option value="aciliyet">{t('liste.siralamaAciliyet')}</option>
           <option value="tutar">{t('liste.siralamaTutar')}</option>
         </select>
-        <button
-          type="button"
-          className={`dugme kucuk ${ikinciOnay ? '' : 'ikincil'}`}
-          onClick={() => setIkinciOnay((v) => !v)}
-          aria-pressed={ikinciOnay}
-        >
-          {t('liste.ikinciOnayChip', { esik: tutarBicimle(esik, dil) ?? '' })}
-        </button>
+        {kullanici?.rol !== 'CALISAN' && (
+          <button
+            type="button"
+            className={`dugme kucuk ${ikinciOnay ? '' : 'ikincil'}`}
+            onClick={() => setIkinciOnay((v) => !v)}
+            aria-pressed={ikinciOnay}
+          >
+            {t('liste.ikinciOnayChip', { esik: tutarBicimle(esik, dil) ?? '' })}
+          </button>
+        )}
         {kapsamSecilebilir ? (
           <select
             value={kapsam}
@@ -417,20 +425,24 @@ export function TalepListesi() {
 
       <div className="talep-izgara">
         {talepler.map((talep) => {
-          const tasimaEngeli = tasimaNedeni(talep);
+          const tasinabilir = tasinabilirMi(talep);
+          const neden = tasimaNedeni(talep);
+          const durumNedeni = !tasinabilir && !!neden && neden !== t('liste.tasimaNedenYetki');
           return (
           <article key={talep.id} className={`talep-kart ${aciliyetSinifi(talep.aciliyet)}`}>
-            <label className="kart-secim">
-              <input
-                type="checkbox"
-                checked={seciliIdler.has(talep.id)}
-                disabled={!tasinabilirMi(talep)}
-                onChange={() => secimDegistir(talep)}
-                aria-label={t('liste.talebiSec', { baslik: talep.baslik })}
-                title={tasimaEngeli ?? undefined}
-              />
-              {tasimaEngeli && <span className="kart-secim-neden">{tasimaEngeli}</span>}
-            </label>
+            {tasinabilir || durumNedeni ? (
+              <label className="kart-secim">
+                {tasinabilir && (
+                  <input
+                    type="checkbox"
+                    checked={seciliIdler.has(talep.id)}
+                    onChange={() => secimDegistir(talep)}
+                    aria-label={t('liste.talebiSec', { baslik: talep.baslik })}
+                  />
+                )}
+                {durumNedeni && <span className="kart-secim-neden">{neden}</span>}
+              </label>
+            ) : null}
             <div className="kart-ust">
               <span className={`kategori-etiketi kategori-${talep.kategori.toLowerCase()}`}>
                 {t(`kategori.${talep.kategori}`, { defaultValue: talep.kategori })}

@@ -485,7 +485,13 @@ export function talepOlustur(veri: FormData): Promise<Talep> {
   return istek<Talep>('/talepler', { method: 'POST', body: veri });
 }
 
-export function talepGuncelle(id: number | string, veri: TalepGuncellemeIstegi): Promise<Talep> {
+export async function talepGuncelle(
+  id: number | string,
+  veri: TalepGuncellemeIstegi | FormData,
+): Promise<Talep> {
+  if (veri instanceof FormData) {
+    return istek<Talep>(`/talepler/${id}`, { method: 'PUT', body: veri });
+  }
   return istek<Talep>(`/talepler/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
