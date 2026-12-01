@@ -176,9 +176,9 @@ chmod 600 "$RCLONE_CONFIG"
 
 railway_ssh() {
     if [ -n "${RAILWAY_BACKEND_SERVICE:-}" ]; then
-        railway ssh "$RAILWAY_BACKEND_SERVICE" "$1"
+        railway ssh -s "$RAILWAY_BACKEND_SERVICE" -- sh -c "$1"
     else
-        railway ssh "$1"
+        railway ssh -- sh -c "$1"
     fi
 }
 
@@ -248,7 +248,7 @@ fi
 
 LOG_KONTROL="$(railway_ssh "find '$LOG_DIR' -maxdepth 1 -type f \( -name 'talep.log' -o -name 'talep-*.log.gz' \) -print -quit 2>/dev/null || true")"
 if [ -n "$LOG_KONTROL" ]; then
-    if ! railway_ssh "tar -czf - -C '$LOG_DIR' --include='talep.log' --include='talep-*.log.gz' ." > "$PAYLOAD_DIR/logs.tar.gz"; then
+    if ! railway_ssh "cd '$LOG_DIR' && find . -maxdepth 1 -type f \( -name 'talep.log' -o -name 'talep-*.log.gz' \) -printf '%f\0' | tar --null -T - -czf -" > "$PAYLOAD_DIR/logs.tar.gz"; then
         echo "Hata: railway ssh ile log yedeği alınamadı." >&2
         exit 1
     fi
