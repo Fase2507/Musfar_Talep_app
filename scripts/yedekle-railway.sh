@@ -60,13 +60,18 @@ validate_absolute_path() {
     esac
 }
 
-require_commands mysql mysqldump rclone sha256sum tar railway
-
 if [ -f "$ROOT/.env" ]; then
     set -a
     . "$ROOT/.env"
     set +a
 fi
+
+BACKUP_RUNNER="${BACKUP_RUNNER:-local}"
+case "$BACKUP_RUNNER" in
+    local) require_commands mysql mysqldump rclone sha256sum tar railway ;;
+    cron) require_commands mysql mysqldump rclone sha256sum tar ;;
+    *) echo "Red: BACKUP_RUNNER yalnızca local veya cron olabilir." >&2; exit 1 ;;
+esac
 
 BACKUP_MODE="${BACKUP_MODE:-railway}"
 if [ "$BACKUP_MODE" != "railway" ]; then
@@ -80,10 +85,20 @@ DB_NAME="$(resolve_env DB_NAME MYSQLDATABASE MYSQL_DATABASE)"
 DB_USER="$(resolve_env DB_USER MYSQLUSER MYSQL_USER)"
 DB_PASSWORD="$(resolve_env DB_PASSWORD MYSQLPASSWORD MYSQL_PASSWORD)"
 
-if [ "$DB_HOST" != "127.0.0.1" ]; then
-    echo "Red: Railway modu yalnızca 127.0.0.1 private TCP proxy host'unu kabul eder." >&2
-    exit 1
-fi
+case "$BACKUP_RUNNER" in
+    local)
+        if [ "$DB_HOST" != "127.0.0.1" ]; then
+            echo "Red: Yerel mod yalnızca 127.0.0.1 private TCP proxy host'unu kabul eder." >&2
+            exit 1
+        fi
+        ;;
+    cron)
+        case "$DB_HOST" in
+            127.0.0.1|*.railway.internal) ;;
+            *) echo "Red: Cron modu yalnızca 127.0.0.1 veya *.railway.internal host'unu kabul eder." >&2; exit 1 ;;
+        esac
+        ;;
+esac
 case "$DB_PORT" in
     *[!0-9]*|'') echo "Red: DB_PORT sayısal bir proxy portu olmalıdır." >&2; exit 1 ;;
 esac
@@ -93,6 +108,11 @@ case "$STORAGE_BACKEND" in
     local|r2) ;;
     *) echo "Red: STORAGE_BACKEND yalnızca local veya r2 olabilir." >&2; exit 1 ;;
 esac
+
+if [ "$BACKUP_RUNNER" = "cron" ] && [ "$STORAGE_BACKEND" != "r2" ]; then
+    echo "Red: Cron modu STORAGE_BACKEND=r2 gerektirir; railway ssh kullanılmaz." >&2
+    exit 1
+fi
 
 R2_BUCKET="$(resolve_env R2_BUCKET)"
 R2_ACCESS_KEY_ID="$(resolve_env R2_ACCESS_KEY_ID)"
@@ -175,6 +195,10 @@ EOF
 chmod 600 "$RCLONE_CONFIG"
 
 railway_ssh() {
+    if [ "$BACKUP_RUNNER" != "local" ]; then
+        echo "Red: railway ssh yalnızca local modda kullanılır." >&2
+        return 1
+    fi
     if [ -n "${RAILWAY_BACKEND_SERVICE:-}" ]; then
         railway ssh -s "$RAILWAY_BACKEND_SERVICE" -- sh -c "$1"
     else
@@ -192,6 +216,8 @@ fi
 
 if [ "$STORAGE_BACKEND" = "r2" ]; then
     UPLOADS_BACKUP_FILE="uploads-manifest.json"
+    UPLOADS_PAYLOAD_DIR="$PAYLOAD_DIR/uploads"
+    mkdir -p "$UPLOADS_PAYLOAD_DIR"
     if ! rclone --config "$RCLONE_CONFIG" lsf "musfar-r2:$R2_BUCKET/$R2_PREFIX" \
         --files-only --recursive --format p > "$KEY_LIST"; then
         echo "Hata: R2 uploads listesi alınamadı." >&2
@@ -205,27 +231,41 @@ if [ "$STORAGE_BACKEND" = "r2" ]; then
     {
         printf '{\n'
         printf '  "prefix": "%s",\n' "$(json_escape "$R2_PREFIX")"
+        printf '  "backup_prefix": "%s",\n' "$(json_escape "$BACKUP_PREFIX/$TIMESTAMP")"
         printf '  "entries": ['
 
         while IFS= read -r goreli_ad; do
             goreli_ad="${goreli_ad%$'\r'}"
-            [ -n "$goreli_ad" ] || continue
+            if [ -z "$goreli_ad" ]; then
+                echo "Red: boş R2 key." >&2
+                exit 1
+            fi
             case "$goreli_ad" in
                 *..*|/*|*\\*) echo "Red: güvenli olmayan R2 key." >&2; exit 1 ;;
             esac
             key="${R2_PREFIX}${goreli_ad}"
-            hedef="$WORK_DIR/indirilen-$SAYAC"
-            if ! rclone --config "$RCLONE_CONFIG" copyto "musfar-r2:$R2_BUCKET/$key" "$hedef" >/dev/null 2>&1; then
+            canli="$WORK_DIR/canli-$SAYAC"
+            if ! rclone --config "$RCLONE_CONFIG" copyto "musfar-r2:$R2_BUCKET/$key" "$canli" >/dev/null 2>&1; then
                 echo "Hata: R2 uploads objesi okunamadı." >&2
                 exit 1
             fi
-            boyut="$(wc -c < "$hedef" | tr -d ' ')"
-            sha="$(sha256sum "$hedef" | awk '{print $1}')"
+            boyut="$(wc -c < "$canli" | tr -d ' ')"
+            sha="$(sha256sum "$canli" | awk '{print $1}')"
+            hedef="$UPLOADS_PAYLOAD_DIR/$goreli_ad"
+            mkdir -p "$(dirname "$hedef")"
+            cp "$canli" "$hedef"
+            hedef_boyut="$(wc -c < "$hedef" | tr -d ' ')"
+            hedef_sha="$(sha256sum "$hedef" | awk '{print $1}')"
+            if [ "$hedef_boyut" != "$boyut" ] || [ "$hedef_sha" != "$sha" ]; then
+                echo "Red: upload kopyası canlı obje ile uyuşmuyor: $key" >&2
+                exit 1
+            fi
+            backup_key="$BACKUP_PREFIX/$TIMESTAMP/uploads/$goreli_ad"
             if [ "$SAYAC" -gt 0 ]; then
                 printf ','
             fi
-            printf '\n    {"key": "%s", "size": %s, "sha256": "%s"}' \
-                "$(json_escape "$key")" "$boyut" "$sha"
+            printf '\n    {"key": "%s", "backup_key": "%s", "size": %s, "sha256": "%s"}' \
+                "$(json_escape "$key")" "$(json_escape "$backup_key")" "$boyut" "$sha"
             SAYAC=$((SAYAC + 1))
         done < "$KEY_LIST"
 
@@ -246,16 +286,25 @@ else
     fi
 fi
 
-LOG_KONTROL="$(railway_ssh "find '$LOG_DIR' -maxdepth 1 -type f \( -name 'talep.log' -o -name 'talep-*.log.gz' \) -print -quit 2>/dev/null || true")"
-if [ -n "$LOG_KONTROL" ]; then
-    if ! railway_ssh "cd '$LOG_DIR' && find . -maxdepth 1 -type f \( -name 'talep.log' -o -name 'talep-*.log.gz' \) -printf '%f\0' | tar --null -T - -czf -" > "$PAYLOAD_DIR/logs.tar.gz"; then
-        echo "Hata: railway ssh ile log yedeği alınamadı." >&2
-        exit 1
+LOG_DURUM="skipped"
+if [ "$BACKUP_RUNNER" = "local" ]; then
+    LOG_KONTROL="$(railway_ssh "find '$LOG_DIR' -maxdepth 1 -type f \( -name 'talep.log' -o -name 'talep-*.log.gz' \) -print -quit 2>/dev/null || true")"
+    if [ -n "$LOG_KONTROL" ]; then
+        if ! railway_ssh "cd '$LOG_DIR' && find . -maxdepth 1 -type f \( -name 'talep.log' -o -name 'talep-*.log.gz' \) -printf '%f\0' | tar --null -T - -czf -" > "$PAYLOAD_DIR/logs.tar.gz"; then
+            echo "Hata: railway ssh ile log yedeği alınamadı." >&2
+            exit 1
+        fi
+        LOG_VAR=1
+        LOG_DURUM="logs.tar.gz"
     fi
-    LOG_VAR=1
 fi
 
 SHA_DOSYALARI=(musfar.sql "$UPLOADS_BACKUP_FILE")
+if [ "$STORAGE_BACKEND" = "r2" ]; then
+    while IFS= read -r -d '' upload_dosya; do
+        SHA_DOSYALARI+=("${upload_dosya#./}")
+    done < <(cd "$PAYLOAD_DIR" && find uploads -type f -print0)
+fi
 if [ "$LOG_VAR" -eq 1 ]; then
     SHA_DOSYALARI+=(logs.tar.gz)
 fi
@@ -270,11 +319,16 @@ fi
     {
         echo "timestamp=$TIMESTAMP"
         echo "backup_mode=railway"
+        echo "backup_runner=$BACKUP_RUNNER"
         echo "musfar.sql=$(wc -c < musfar.sql | tr -d ' ') bytes"
         echo "$UPLOADS_BACKUP_FILE=$(wc -c < "$UPLOADS_BACKUP_FILE" | tr -d ' ') bytes"
+        if [ "$STORAGE_BACKEND" = "r2" ]; then
+            echo "uploads_copy_count=$SAYAC files"
+        fi
         if [ "$LOG_VAR" -eq 1 ]; then
             echo "logs.tar.gz=$(wc -c < logs.tar.gz | tr -d ' ') bytes"
         fi
+        echo "logs=$LOG_DURUM"
         echo "r2_backup_prefix=$BACKUP_PREFIX/$TIMESTAMP"
     } > .OK
 )
@@ -286,25 +340,27 @@ fi
 
 mv "$PAYLOAD_DIR" "$FINAL_DIR"
 
-RETENTION_LIST="$(mktemp)"
-for entry in "$BACKUP_ROOT"/*; do
-    [ -d "$entry" ] || continue
-    name="${entry##*/}"
-    case "$name" in .*) continue ;; esac
-    [ -f "$entry/.OK" ] || continue
-    [ -f "$entry/SHA256SUMS" ] || continue
-    printf '%s\n' "$name"
-done | sort > "$RETENTION_LIST"
+if [ "$BACKUP_RUNNER" = "local" ]; then
+    RETENTION_LIST="$(mktemp)"
+    for entry in "$BACKUP_ROOT"/*; do
+        [ -d "$entry" ] || continue
+        name="${entry##*/}"
+        case "$name" in .*) continue ;; esac
+        [ -f "$entry/.OK" ] || continue
+        [ -f "$entry/SHA256SUMS" ] || continue
+        printf '%s\n' "$name"
+    done | sort > "$RETENTION_LIST"
 
-TOTAL="$(wc -l < "$RETENTION_LIST" | tr -d ' ')"
-if [ "$TOTAL" -gt 7 ]; then
-    REMOVE_COUNT=$((TOTAL - 7))
-    head -n "$REMOVE_COUNT" "$RETENTION_LIST" | while IFS= read -r name; do
-        rm -rf "$BACKUP_ROOT/$name"
-    done
+    TOTAL="$(wc -l < "$RETENTION_LIST" | tr -d ' ')"
+    if [ "$TOTAL" -gt 7 ]; then
+        REMOVE_COUNT=$((TOTAL - 7))
+        head -n "$REMOVE_COUNT" "$RETENTION_LIST" | while IFS= read -r name; do
+            rm -rf "$BACKUP_ROOT/$name"
+        done
+    fi
+    rm -f "$RETENTION_LIST"
+    RETENTION_LIST=""
 fi
-rm -f "$RETENTION_LIST"
-RETENTION_LIST=""
 
 echo "Railway yedeği tamamlandı: $FINAL_DIR"
 echo "R2 backup prefix: $BACKUP_PREFIX/$TIMESTAMP"

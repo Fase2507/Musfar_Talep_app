@@ -153,26 +153,10 @@ if [ "$APPLY" -eq 1 ]; then
     exit 1
 fi
 
-if [ "$UPLOADS_MODE" = "r2" ]; then
-    require_commands rclone
-    R2_BUCKET="$(resolve_env R2_BUCKET)"
-    R2_ACCESS_KEY_ID="$(resolve_env R2_ACCESS_KEY_ID)"
-    R2_SECRET_ACCESS_KEY="$(resolve_env R2_SECRET_ACCESS_KEY)"
-    R2_ENDPOINT="${R2_ENDPOINT:-}"
-    if [ -z "$R2_ENDPOINT" ]; then
-        R2_ACCOUNT_ID="$(resolve_env R2_ACCOUNT_ID)"
-        R2_ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
-    fi
-    case "$R2_ENDPOINT" in
-        https://*) ;;
-        *) echo "Red: R2_ENDPOINT yalnızca https:// ile başlayabilir." >&2; exit 1 ;;
-    esac
-fi
-
 UMASK_OLD="$(umask)"
 umask 077
 WORK_DIR="$(mktemp -d)"
-RCLONE_CONFIG="$WORK_DIR/rclone.conf"
+RCLONE_CONFIG=""
 TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
 RESTORE_ROOT="$BACKUP_ROOT/.restore-railway-$TIMESTAMP"
 mkdir -p "$RESTORE_ROOT/uploads" "$RESTORE_ROOT/logs"
@@ -200,7 +184,56 @@ cleanup() {
 }
 trap cleanup EXIT
 
-cat > "$RCLONE_CONFIG" <<EOF
+NEED_R2=0
+MANIFEST_PREFIX=""
+MANIFEST_BACKUP_PREFIX=""
+if [ "$UPLOADS_MODE" = "r2" ]; then
+    MANIFEST_FILE="$BACKUP_DIR/uploads-manifest.json"
+    MANIFEST_PREFIX="$(sed -n 's/.*"prefix"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$MANIFEST_FILE" | head -n 1)"
+    if [ -z "$MANIFEST_PREFIX" ]; then
+        echo "Red: manifest prefix alanı bulunamadı." >&2
+        exit 1
+    fi
+    MANIFEST_BACKUP_PREFIX="$(sed -n 's/.*"backup_prefix"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$MANIFEST_FILE" | head -n 1)"
+    grep '"key"[[:space:]]*:' "$MANIFEST_FILE" > "$WORK_DIR/manifest-entries" || true
+
+    while IFS= read -r satir; do
+        satir="${satir%$'\r'}"
+        key="$(printf '%s' "$satir" | sed -n 's/.*"key"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+        if [ -z "$key" ]; then
+            echo "Red: manifest key alanı okunamadı." >&2
+            exit 1
+        fi
+        case "$key" in
+            "$MANIFEST_PREFIX"*) ;;
+            *) echo "Red: manifest key prefix dışında: $key" >&2; exit 1 ;;
+        esac
+        goreli_ad="${key#$MANIFEST_PREFIX}"
+        case "$goreli_ad" in
+            ''|*..*|/*|*\\*) echo "Red: güvenli olmayan manifest key: $key" >&2; exit 1 ;;
+        esac
+        if [ ! -f "$BACKUP_DIR/uploads/$goreli_ad" ]; then
+            NEED_R2=1
+        fi
+    done < "$WORK_DIR/manifest-entries"
+
+    if [ "$NEED_R2" -eq 1 ]; then
+        require_commands rclone
+        R2_BUCKET="$(resolve_env R2_BUCKET)"
+        R2_ACCESS_KEY_ID="$(resolve_env R2_ACCESS_KEY_ID)"
+        R2_SECRET_ACCESS_KEY="$(resolve_env R2_SECRET_ACCESS_KEY)"
+        R2_ENDPOINT="${R2_ENDPOINT:-}"
+        if [ -z "$R2_ENDPOINT" ]; then
+            R2_ACCOUNT_ID="$(resolve_env R2_ACCOUNT_ID)"
+            R2_ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+        fi
+        case "$R2_ENDPOINT" in
+            https://*) ;;
+            *) echo "Red: R2_ENDPOINT yalnızca https:// ile başlayabilir." >&2; exit 1 ;;
+        esac
+
+        RCLONE_CONFIG="$WORK_DIR/rclone.conf"
+        cat > "$RCLONE_CONFIG" <<EOF
 [musfar-r2]
 type = s3
 provider = Other
@@ -210,7 +243,9 @@ secret_access_key = $R2_SECRET_ACCESS_KEY
 endpoint = $R2_ENDPOINT
 acl = private
 EOF
-chmod 600 "$RCLONE_CONFIG"
+        chmod 600 "$RCLONE_CONFIG"
+    fi
+fi
 
 if ! mysql_test -e "CREATE DATABASE IF NOT EXISTS \`$TEST_DB\` CHARACTER SET utf8mb4 COLLATE utf8mb4_turkish_ci" >/dev/null 2>&1; then
     echo "BLOKE: CREATE DATABASE yetkisi yok veya test DB oluşturulamadı; gizli fallback yok." >&2
@@ -246,12 +281,6 @@ if [ "$UPLOADS_MODE" = "local" ]; then
     tar -xzf "$BACKUP_DIR/uploads.tar.gz" -C "$RESTORE_ROOT/uploads"
     UPLOAD_SAYISI="$(find "$RESTORE_ROOT/uploads" -type f | wc -l | tr -d ' ')"
 else
-    MANIFEST_PREFIX="$(sed -n 's/.*"prefix"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$BACKUP_DIR/uploads-manifest.json" | head -n 1)"
-    if [ -z "$MANIFEST_PREFIX" ]; then
-        echo "Red: manifest prefix alanı bulunamadı." >&2
-        exit 1
-    fi
-    grep '"key"[[:space:]]*:' "$BACKUP_DIR/uploads-manifest.json" > "$WORK_DIR/manifest-entries" || true
     UPLOAD_SAYISI=0
     while IFS= read -r satir; do
         satir="${satir%$'\r'}"
@@ -270,13 +299,30 @@ else
         case "$goreli_ad" in
             ''|*..*|/*|*\\*) echo "Red: güvenli olmayan manifest key: $key" >&2; exit 1 ;;
         esac
-        hedef="$WORK_DIR/indirilen-$UPLOAD_SAYISI"
-        if ! rclone --config "$RCLONE_CONFIG" copyto "musfar-r2:$R2_BUCKET/$key" "$hedef" >/dev/null 2>&1; then
-            echo "Red: R2 objesi indirilemedi: $key" >&2
-            exit 1
+        backup_key="$(printf '%s' "$satir" | sed -n 's/.*"backup_key"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+        if [ -n "$backup_key" ] && [ -n "$MANIFEST_BACKUP_PREFIX" ]; then
+            beklenen_backup_key="$MANIFEST_BACKUP_PREFIX/uploads/$goreli_ad"
+            if [ "$backup_key" != "$beklenen_backup_key" ]; then
+                echo "Red: manifest backup_key beklenen prefix ile uyuşmuyor: $key" >&2
+                exit 1
+            fi
         fi
-        indirilen_boyut="$(wc -c < "$hedef" | tr -d ' ')"
-        indirilen_sha="$(sha256sum "$hedef" | awk '{print $1}')"
+        yerel_kopya="$BACKUP_DIR/uploads/$goreli_ad"
+        if [ -f "$yerel_kopya" ]; then
+            dosya="$yerel_kopya"
+        else
+            dosya="$WORK_DIR/indirilen-$UPLOAD_SAYISI"
+            if [ -z "$RCLONE_CONFIG" ]; then
+                echo "Red: R2 indirme yapılandırması hazır değil: $key" >&2
+                exit 1
+            fi
+            if ! rclone --config "$RCLONE_CONFIG" copyto "musfar-r2:$R2_BUCKET/$key" "$dosya" >/dev/null 2>&1; then
+                echo "Red: R2 objesi indirilemedi: $key" >&2
+                exit 1
+            fi
+        fi
+        indirilen_boyut="$(wc -c < "$dosya" | tr -d ' ')"
+        indirilen_sha="$(sha256sum "$dosya" | awk '{print $1}')"
         if [ "$indirilen_boyut" != "$boyut" ] || [ "$indirilen_sha" != "$sha" ]; then
             echo "Red: boyut veya sha256 uyuşmuyor: $key" >&2
             exit 1
@@ -303,6 +349,9 @@ echo "flyway_schema_history satır sayısı: $FLYWAY_SAYISI"
 echo "talepler satır sayısı: $TALEP_SAYISI"
 echo "kullanıcılar satır sayısı: $KULLANICI_SAYISI"
 echo "uploads dosya sayısı: $UPLOAD_SAYISI"
+if [ -n "$MANIFEST_BACKUP_PREFIX" ]; then
+    echo "uploads backup prefix: $MANIFEST_BACKUP_PREFIX"
+fi
 echo "logs dosya sayısı: $LOG_SAYISI"
 echo "Test DB silindi: $TEST_DB"
 echo "Canlı musfar veritabanına dokunulmadı."

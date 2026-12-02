@@ -42,6 +42,8 @@
 | `R2_SECRET_ACCESS_KEY` | R2 gizli anahtar (sır, Görev 48) |
 | `R2_ENDPOINT` | R2 endpoint anahtarı (Görev 48) |
 | `R2_PREFIX` | R2 nesne prefix'i (Görev 48) |
+| `R2_BACKUP_PREFIX` | R2 yedek prefix'i; default `backups/` (Görev 58) |
+| `BACKUP_RUNNER` | Yedek çalışma modu: `local` veya `cron`; default `local` (Görev 58) |
 | `R2_LOCAL_FALLBACK_YAZ` | R2 yazması sonrası yerel kopya anahtarı (default `true`, Görev 48) |
 | `R2_LOCAL_FALLBACK_OKU` | R2 okuma hatasında yerel okuma anahtarı (default `true`, Görev 48) |
 
@@ -69,6 +71,27 @@ Değerler repoya yazılmaz; sır olan anahtarlar Railway değişkenlerinde tutul
 - Geçiş aracı `scripts/r2-uploads-kopyala.sh`: varsayılan dry-run, `--apply` ile gerçek kopyalama; key, boyut ve sha256 doğrulanır. Yerel dosyalar silinmez.
 - `uploads-manifest.json` şeması: `prefix` (üst düzey) ve `entries` içinde `key`, `size`, `sha256` (Görev 46 restore sözleşmesi).
 - Geçici rclone config `0600` yazılır ve script bitince silinir; sırlar loglara, manifeste veya repoya yazılmaz.
+
+## Railway cron otomatik yedek notları (Görev 58)
+
+- `BACKUP_RUNNER=local` varsayılandır; mevcut manuel akış korunur. `DB_HOST=127.0.0.1` zorunludur, `railway ssh` ile log tar'ı alınır, local `backups/` altında en yeni 7 yedek tutulur.
+- `BACKUP_RUNNER=cron` Railway backup service içinde çalışır. `railway` CLI gerekmez, `railway ssh` çağrılmaz, `logs.tar.gz` üretilmez. Cron modu `STORAGE_BACKEND=r2` gerektirir; `DB_HOST` yalnızca `127.0.0.1` veya `*.railway.internal` kabul eder, public host reddedilir.
+- Cron zamanlaması `0 0 * * 3,5` UTC'dir; Türkiye saatiyle Çarşamba ve Cuma 03:00'e karşılık gelir. Railway minimum sıklığı 5 dakikadır ve saatler UTC'dir; önceki run bitmemişse sonraki run skip edilir.
+- `STORAGE_BACKEND=r2` iken her upload objesi `backups/<timestamp>/uploads/<goreli_ad>` altına gerçek dosya olarak kopyalanır. Kaynak canlı `uploads/` objeleri silinmez veya değiştirilmez. Path traversal koruması (`..`, başta `/`, ters slash, boş relative key) korunur.
+- Kopya sonrası her dosyanın boyutu ve `sha256` değeri canlı obje/manifest ile karşılaştırılır; uyuşmazlıkta yedek başarısız olur. `SHA256SUMS`; `musfar.sql`, `uploads-manifest.json` ve `uploads/` altındaki gerçek kopyaları kapsar.
+- `uploads-manifest.json` geriye uyumlu olarak `prefix`, `backup_prefix`, `key`, `backup_key`, `size`, `sha256` alanlarını içerir. Eski manifest-only yedekler `prefix`, `key`, `size`, `sha256` ile okunmaya devam eder.
+- Her başarılı yedekte `musfar.sql`, `SHA256SUMS`, `uploads-manifest.json` veya `uploads.tar.gz` ve `.OK` üretilir. `.OK` içinde `backup_runner` ve log durumu (`logs=skipped` veya `logs=logs.tar.gz`) açıkça yazılır.
+- Cron modunda local retention'a güvenilmez; container geçicidir. R2 `backups/` prefix'inde script kaynaklı otomatik silme yapılmaz; retention Cloudflare R2 lifecycle kuralı ile yönetilir.
+- `scripts/Dockerfile.backup` backup image'ını tanımlar; backend `Dockerfile` değişmez. Image repo kökünü `/app` altına alır ve varsayılan başlangıç komutu `bash scripts/yedekle-railway.sh`'tir. Railway service ayarları: restart policy `Never`, replica `1`, public domain yok, MySQL ile aynı region.
+- Restore dry-run, `$BACKUP_DIR/uploads/` altında gerçek kopya varsa R2'den yeniden indirmeden `size`/`sha256` doğrular. Kopya yoksa eski manifest-only akışı kullanılır. `--apply` kapısı ve mevcut `BLOKE` davranışı değişmez; canlı DB/R2'ye yazılmaz.
+- Secret değerleri yalnızca Railway Variables içinde tutulur; script çıktısında, manifestte, `.OK` içinde, dokümanda veya repoda yalnızca env anahtar adları yer alır.
+
+## R2 lifecycle önerisi (Görev 58)
+
+- Prefix: `backups/`
+- Expiration: 30 gün (kullanıcı onayıyla değiştirilebilir)
+- Incomplete multipart upload cleanup: 7 gün
+- Not: Lifecycle silmesi geri alınamaz; süre bilinçli seçilmelidir ve kural canlıda kullanıcı onayıyla uygulanır.
 
 ## Railway yedek/restore notları (Görev 46)
 
