@@ -108,6 +108,15 @@ Değerler repoya yazılmaz; sır olan anahtarlar Railway değişkenlerinde tutul
 - `--apply` kapısı `RESTORE_ONAY=1` veya etkileşimli `RESTORE` ile korunur; onaysız çağrı red edilir. Railway canlı apply bu görevde uygulanmadığından onaylı çağrı da `BLOKE` döner, yıkıcı komut çalışmaz. Railway'de compose stop/start yerine deployment restart/rollback operatör kararıdır; script restart/rollback çalıştırmaz.
 - Bu görevde yalnızca shell sözdizimi kontrolü ve backend build çalıştırıldı; gerçek dry-run/restore, R2 erişimi, test/E2E/UX, deploy ve commit koşulmadı.
 
+## VPS host Nginx notu (Görev 59)
+
+- Oracle VPS'te TLS ve reverse proxy host Nginx + Certbot ile yapılır; uygulama Docker Compose ile çalışır.
+- Host Nginx `location /api/` isteklerini doğrudan `http://127.0.0.1:8081` (backend container) adresine yönlendirir.
+- Host Nginx `location /` isteklerini `http://127.0.0.1:3000` (frontend container) adresine yönlendirir.
+- Canonical domain `https://geomorphosis.info`; `APP_CORS_ORIGIN=https://geomorphosis.info` ile uyumludur.
+- `www.geomorphosis.info` -> `https://geomorphosis.info` 301 yönlendirmesi host Nginx düzenlemesiyle Görev 60'ta uygulanacaktır.
+- Compose servis portları yalnız `127.0.0.1` üzerine bağlanır; public `22/80/443` dışında port açılmaz. Frontend nginx Railway resolver'ı kaldırılmış, Docker embedded DNS `127.0.0.11` kullanılır.
+
 ## Doğrulama sınırı
 
 Bu görevde yalnızca frontend ve backend build komutları çalıştırılmıştır. Runtime, healthcheck yanıtı, Railway erişimi ve G4 kapısı ayrı kullanıcı doğrulamasıdır.
