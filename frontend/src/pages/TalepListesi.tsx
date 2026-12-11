@@ -55,6 +55,12 @@ export function TalepListesi() {
   const [tasimaHatasi, setTasimaHatasi] = useState<unknown>(null);
 
   useEffect(() => {
+    if (kullanici?.rol === 'CALISAN' || kullanici?.rol === 'BIRIM_AMIRI') {
+      setKapsam('varsayilan');
+    }
+  }, [kullanici?.rol]);
+
+  useEffect(() => {
     satinAlmaEsigiGetir()
       .then((sonuc) => setEsik(sonuc.deger))
       .catch(() => setEsik(VARSAYILAN_SATIN_ALMA_ESIGI));
@@ -91,18 +97,7 @@ export function TalepListesi() {
             temelFiltre.birim = kullanici.birim;
           }
         }
-        const durumlar =
-          kapsam === 'varsayilan' && kullanici.rol === 'BIRIM_AMIRI' && !durum
-            ? ['YENI', 'ONAY_BEKLIYOR']
-            : [durum];
-        const gruplar = await Promise.all(
-          durumlar.map((seciliDurum) =>
-            talepleriGetir(seciliDurum ? { ...temelFiltre, durum: seciliDurum } : temelFiltre),
-          ),
-        );
-        const birlesik = new Map<number, Talep>();
-        gruplar.flat().forEach((talep) => birlesik.set(talep.id, talep));
-        let sonuc = [...birlesik.values()];
+        let sonuc = await talepleriGetir(durum ? { ...temelFiltre, durum } : temelFiltre);
         if (aciliyet) {
           sonuc = sonuc.filter((t) => t.aciliyet === aciliyet);
         }
@@ -248,7 +243,7 @@ export function TalepListesi() {
   const varsayilanKapsamEtiketi =
     kullanici?.rol === 'CALISAN' ? t('liste.kendiTaleplerim') : t('liste.birimim');
   const yeniTalepGorunur = true;
-  const kapsamSecilebilir = kullanici?.rol === 'CALISAN' || kullanici?.rol === 'BIRIM_AMIRI';
+  const kapsamSecilebilir = kullanici?.rol === 'ADMIN' || kullanici?.rol === 'SATIN_ALMA';
 
   return (
     <div className="sayfa">
@@ -341,8 +336,8 @@ export function TalepListesi() {
             <option value="tumu">{t('liste.tumTalepler')}</option>
           </select>
         ) : (
-          <select value="tumu" onChange={() => undefined} aria-label={t('liste.gorunumAria')}>
-            <option value="tumu">{t('liste.tumTalepler')}</option>
+          <select value="varsayilan" onChange={() => undefined} aria-label={t('liste.gorunumAria')}>
+            <option value="varsayilan">{varsayilanKapsamEtiketi}</option>
           </select>
         )}
       </div>

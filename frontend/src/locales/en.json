@@ -196,6 +196,12 @@
     "hataAlanlar": "Please fill in the title, description, category and quantity fields correctly.",
     "guncellendi": "Request updated."
   },
+  "foto": {
+    "kameraylaCek": "Take Photo",
+    "galeridenSec": "Choose from Gallery",
+    "boyutHata": "Photo can be at most 5 MB.",
+    "turHata": "Only JPEG, PNG or WEBP images can be uploaded."
+  },
   "ayar": {
     "degerGecersiz": "Please enter a threshold greater than zero with at most two decimals."
   },
@@ -479,6 +485,7 @@
     "baslik": "Market Research",
     "altBaslik": "Manage market research and supplier quote process for approved requests.",
     "yetkisiz": "You do not have permission to view this page.",
+    "oturumSonaErdi": "Your session has ended. You need to sign in again.",
     "birimAmiriUyari": "As a department manager, you can only view requests from your own department. Action authority belongs to the purchasing role.",
     "aramaPlaceholder": "Search by request title or department...",
     "siralamaAria": "Sort",
@@ -592,7 +599,7 @@
     "ortamEtiket": "Environment",
     "gercekGoster": "Show real suppliers",
     "provaAciklama": "Demo suppliers are shown (@musfar.local).",
-    "gercekAciklama": "Real supplier records are shown. Sending is still marked as a demo action.",
+    "gercekAciklama": "Real supplier records are shown. Sending is done via real email.",
     "provaRozet": "Demo",
     "gercekRozet": "Real",
     "secim": "Select",

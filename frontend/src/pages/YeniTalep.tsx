@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { talepOlustur } from '../api';
 import { useKimlik } from '../auth';
+import { fotoyuHazirla, mobilMi } from '../camera';
 import { hataMetni } from '../hata';
 import { ACILIYET_KODLARI, KATEGORI_KODLARI } from '../types';
 
@@ -16,15 +17,13 @@ export function YeniTalep() {
   const { t } = useTranslation();
   const { kullanici } = useKimlik();
   const navigate = useNavigate();
+  const mobil = mobilMi();
 
   const [baslik, setBaslik] = useState('');
   const [aciklama, setAciklama] = useState('');
   const [kategori, setKategori] = useState('');
-  const [tutar, setTutar] = useState('');
   const [miktar, setMiktar] = useState('1');
   const [aciliyet, setAciliyet] = useState('');
-  const [tedarikciButce, setTedarikciButce] = useState('');
-  const [yorumEksikBilgi, setYorumEksikBilgi] = useState('');
   const [foto, setFoto] = useState<File | null>(null);
   const [onizleme, setOnizleme] = useState<string | null>(null);
   const [hata, setHata] = useState<unknown>(null);
@@ -42,14 +41,24 @@ export function YeniTalep() {
   }, [foto]);
 
   function fotoSec(olay: ChangeEvent<HTMLInputElement>) {
+    void fotoHazirla(olay);
+  }
+
+  async function fotoHazirla(olay: ChangeEvent<HTMLInputElement>) {
     const secilen = olay.target.files?.[0] ?? null;
     setHata(null);
-    if (secilen && secilen.size > 5 * 1024 * 1024) {
-      setHata('yeni.hataFotoBoyut');
+    if (!secilen) {
       setFoto(null);
       return;
     }
-    setFoto(secilen);
+    const sonuc = await fotoyuHazirla(secilen);
+    if (sonuc.durum === 'hata') {
+      setHata(sonuc.mesaj);
+      setFoto(null);
+      olay.target.value = '';
+      return;
+    }
+    setFoto(sonuc.dosya);
   }
 
   function dogrula(): boolean {
@@ -66,8 +75,7 @@ export function YeniTalep() {
     if (!aciliyet) {
       yeni.aciliyet = 'yeni.hataAciliyet';
     }
-    const miktarSayi = Number(miktar);
-    if (!Number.isFinite(miktarSayi) || miktarSayi < 1) {
+    if (!Number.isFinite(Number(miktar)) || Number(miktar) < 1) {
       yeni.miktar = 'yeni.hataMiktar';
     }
     setFieldErrors(yeni);
@@ -101,17 +109,8 @@ export function YeniTalep() {
     veri.append('baslik', baslik.trim());
     veri.append('aciklama', aciklama.trim());
     veri.append('kategori', kategori);
-    if (tutar.trim()) {
-      veri.append('tutarTahmini', tutar.trim());
-    }
     veri.append('miktar', miktar);
     veri.append('aciliyet', aciliyet);
-    if (tedarikciButce.trim()) {
-      veri.append('tedarikciButce', tedarikciButce.trim());
-    }
-    if (yorumEksikBilgi.trim()) {
-      veri.append('yorumEksikBilgi', yorumEksikBilgi.trim());
-    }
     if (foto) {
       veri.append('foto', foto);
     }
@@ -177,93 +176,81 @@ export function YeniTalep() {
           {fieldErrors.aciklama && <span className="hata">{t(fieldErrors.aciklama)}</span>}
         </label>
 
-        <div className="alan-ikili">
-          <label className="alan">
-            <span>{t('yeni.kategoriEtiket')}</span>
-            <select
-              value={kategori}
-              onChange={(e) => {
-                setKategori(e.target.value);
-                alanHatasiniTemizle('kategori');
-              }}
-            >
-              <option value="">{t('yeni.kategoriSeciniz')}</option>
-              {KATEGORI_KODLARI.map((k) => (
-                <option key={k} value={k}>
-                  {t(`kategori.${k}`)}
-                </option>
-              ))}
-            </select>
-            {fieldErrors.kategori && <span className="hata">{t(fieldErrors.kategori)}</span>}
-          </label>
-
-          <label className="alan">
-            <span>{t('yeni.miktarEtiket')}</span>
-            <input
-              type="number"
-              value={miktar}
-              onChange={(e) => {
-                setMiktar(e.target.value);
-                alanHatasiniTemizle('miktar');
-              }}
-              placeholder={t('yeni.miktarPlaceholder')}
-            />
-            {fieldErrors.miktar && <span className="hata">{t(fieldErrors.miktar)}</span>}
-          </label>
-        </div>
-
-        <div className="alan-ikili">
-          <label className="alan">
-            <span>{t('yeni.aciliyetEtiket')}</span>
-            <select value={aciliyet} onChange={(e) => setAciliyet(e.target.value)}>
-              <option value="">{t('yeni.aciliyetSeciniz')}</option>
-              {ACILIYETLER.map((a) => (
-                <option key={a.deger} value={a.deger}>
-                  {t(a.etiket)}
-                </option>
-              ))}
-            </select>
-            {fieldErrors.aciliyet && <span className="hata">{t(fieldErrors.aciliyet)}</span>}
-          </label>
-
-          <label className="alan">
-            <span>{t('yeni.tutarEtiket')}</span>
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              value={tutar}
-              onChange={(e) => setTutar(e.target.value)}
-              placeholder={t('yeni.tutarPlaceholder')}
-            />
-          </label>
-        </div>
+        <label className="alan">
+          <span>{t('yeni.kategoriEtiket')}</span>
+          <select
+            value={kategori}
+            onChange={(e) => {
+              setKategori(e.target.value);
+              alanHatasiniTemizle('kategori');
+            }}
+          >
+            <option value="">{t('yeni.kategoriSeciniz')}</option>
+            {KATEGORI_KODLARI.map((k) => (
+              <option key={k} value={k}>
+                {t(`kategori.${k}`)}
+              </option>
+            ))}
+          </select>
+          {fieldErrors.kategori && <span className="hata">{t(fieldErrors.kategori)}</span>}
+        </label>
 
         <label className="alan">
-          <span>{t('yeni.tedarikciButceEtiket')}</span>
+          <span>{t('yeni.miktarEtiket')}</span>
           <input
-            type="text"
-            value={tedarikciButce}
-            onChange={(e) => setTedarikciButce(e.target.value)}
-            placeholder={t('yeni.tedarikciButcePlaceholder')}
+            type="number"
+            value={miktar}
+            onChange={(e) => {
+              setMiktar(e.target.value);
+              alanHatasiniTemizle('miktar');
+            }}
+            placeholder={t('yeni.miktarPlaceholder')}
           />
+          {fieldErrors.miktar && <span className="hata">{t(fieldErrors.miktar)}</span>}
         </label>
 
         <label className="alan">
-          <span>{t('yeni.yorumEksikBilgiEtiket')}</span>
-          <textarea
-            value={yorumEksikBilgi}
-            onChange={(e) => setYorumEksikBilgi(e.target.value)}
-            rows={3}
-            placeholder={t('yeni.yorumEksikBilgiPlaceholder')}
-          />
+          <span>{t('yeni.aciliyetEtiket')}</span>
+          <select value={aciliyet} onChange={(e) => setAciliyet(e.target.value)}>
+            <option value="">{t('yeni.aciliyetSeciniz')}</option>
+            {ACILIYETLER.map((a) => (
+              <option key={a.deger} value={a.deger}>
+                {t(a.etiket)}
+              </option>
+            ))}
+          </select>
+          {fieldErrors.aciliyet && <span className="hata">{t(fieldErrors.aciliyet)}</span>}
         </label>
 
-        <label className="alan">
+        <div className="alan">
           <span>{t('yeni.fotoEtiket')}</span>
-          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={fotoSec} />
+          {mobil ? (
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <label className="dugme ikincil" style={{ cursor: 'pointer' }}>
+                {t('foto.kameraylaCek')}
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={fotoSec}
+                  hidden
+                />
+              </label>
+              <label className="dugme ikincil" style={{ cursor: 'pointer' }}>
+                {t('foto.galeridenSec')}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={fotoSec}
+                  hidden
+                />
+              </label>
+            </div>
+          ) : (
+            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={fotoSec} />
+          )}
           <small>{t('yeni.fotoIpucu')}</small>
-        </label>
+        </div>
 
         {onizleme && (
           <div className="foto-onizleme">

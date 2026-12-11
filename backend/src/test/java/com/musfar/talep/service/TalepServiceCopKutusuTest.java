@@ -266,10 +266,11 @@ class TalepServiceCopKutusuTest {
 
     @Test
     void normalListeSilinmisleriDislayanSorguyuKullanir() {
+        when(kimlikServisi.bul(8L)).thenReturn(kullanici(8L, "Selin Koç", Rol.ADMIN, "Yönetim"));
         when(talepler.ara(null, null, null, null, null))
                 .thenReturn(List.of(talep(1L, Durum.YENI, 1L)));
 
-        List<TalepYaniti> sonuc = servis.listele(null, null, null, null, null);
+        List<TalepYaniti> sonuc = servis.listele(8L, null, null, null, null, null);
 
         assertThat(sonuc).hasSize(1);
         verify(talepler).ara(null, null, null, null, null);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -12,6 +12,7 @@ import {
   talepGuncelle,
 } from '../api';
 import { useKimlik } from '../auth';
+import { fotoyuHazirla, mobilMi } from '../camera';
 import { DurumEtiketi } from '../components/DurumEtiketi';
 import { OnayPenceresi } from '../components/OnayPenceresi';
 import { TokyleGorsel } from '../components/TokyleGorsel';
@@ -32,6 +33,7 @@ export function TalepDetay() {
   const konum = useLocation();
   const { kullanici } = useKimlik();
   const dil = i18n.resolvedLanguage ?? i18n.language;
+  const mobil = mobilMi();
   const [talep, setTalep] = useState<Talep | null>(null);
   const [yukleniyor, setYukleniyor] = useState(true);
   const [yuklemeHatasi, setYuklemeHatasi] = useState<unknown>(null);
@@ -50,6 +52,7 @@ export function TalepDetay() {
   const [duzenlemeFoto, setDuzenlemeFoto] = useState<File | null>(null);
   const [fotoOnayUrl, setFotoOnayUrl] = useState<string | null>(null);
   const [fotoKaldir, setFotoKaldir] = useState(false);
+  const [fotoHatasi, setFotoHatasi] = useState<string | null>(null);
 
   const bildirim = konum.state as { basari?: string; mukerrer?: boolean } | null;
 
@@ -216,6 +219,40 @@ export function TalepDetay() {
     }
   }
 
+  function fotoOnizlemeTemizle() {
+    if (fotoOnayUrl) {
+      URL.revokeObjectURL(fotoOnayUrl);
+    }
+    setFotoOnayUrl(null);
+  }
+
+  function duzenlemeFotoSec(olay: ChangeEvent<HTMLInputElement>) {
+    void duzenlemeFotoHazirla(olay);
+  }
+
+  async function duzenlemeFotoHazirla(olay: ChangeEvent<HTMLInputElement>) {
+    const secilen = olay.target.files?.[0] ?? null;
+    setFotoHatasi(null);
+    if (!secilen) {
+      setDuzenlemeFoto(null);
+      fotoOnizlemeTemizle();
+      return;
+    }
+    const sonuc = await fotoyuHazirla(secilen);
+    if (sonuc.durum === 'hata') {
+      setFotoHatasi(sonuc.mesaj);
+      setDuzenlemeFoto(null);
+      fotoOnizlemeTemizle();
+      olay.target.value = '';
+      return;
+    }
+    setDuzenlemeFoto(sonuc.dosya);
+    if (fotoOnayUrl) {
+      URL.revokeObjectURL(fotoOnayUrl);
+    }
+    setFotoOnayUrl(URL.createObjectURL(sonuc.dosya));
+  }
+
   async function duzenlemeKaydet(olay: FormEvent<HTMLFormElement>) {
     olay.preventDefault();
     if (!talep || duzenleniyor) {
@@ -226,17 +263,12 @@ export function TalepDetay() {
     const aciklama = String(veri.get('aciklama') ?? '').trim();
     const kategori = String(veri.get('kategori') ?? '');
     const miktar = Number(veri.get('miktar'));
-    const tutarMetin = String(veri.get('tutarTahmini') ?? '').trim();
-    const tutarTahmini = tutarMetin ? Number(tutarMetin) : null;
     if (baslik.length < 3 || aciklama.length < 5 || !kategori ||
-        !Number.isFinite(miktar) || miktar < 1 ||
-        (tutarTahmini !== null && (!Number.isFinite(tutarTahmini) || tutarTahmini < 0))) {
+        !Number.isFinite(miktar) || miktar < 1) {
       setIslemHatasi('duzenleme.hataAlanlar');
       return;
     }
     const aciliyet = String(veri.get('aciliyet') ?? '');
-    const tedarikciButce = String(veri.get('tedarikciButce') ?? '').trim() || null;
-    const yorumEksikBilgi = String(veri.get('yorumEksikBilgi') ?? '').trim() || null;
     setDuzenleniyor(true);
     setIslemHatasi(null);
     try {
@@ -247,12 +279,7 @@ export function TalepDetay() {
         formData.set('aciklama', aciklama);
         formData.set('kategori', kategori);
         formData.set('miktar', String(miktar));
-        if (tutarTahmini !== null) {
-          formData.set('tutarTahmini', String(tutarTahmini));
-        }
         formData.set('aciliyet', aciliyet);
-        formData.set('tedarikciButce', tedarikciButce ?? '');
-        formData.set('yorumEksikBilgi', yorumEksikBilgi ?? '');
         if (duzenlemeFoto) {
           formData.append('foto', duzenlemeFoto);
         }
@@ -261,16 +288,13 @@ export function TalepDetay() {
         }
         guncel = await talepGuncelle(talep.id, formData);
       } else {
-        const istek: TalepGuncellemeIstegi = {
+        const istek = {
           baslik,
           aciklama,
           kategori,
           miktar,
-          tutarTahmini,
           aciliyet,
-          tedarikciButce,
-          yorumEksikBilgi,
-        };
+        } as TalepGuncellemeIstegi;
         guncel = await talepGuncelle(talep.id, istek);
       }
       setTalep(guncel);
@@ -369,6 +393,7 @@ export function TalepDetay() {
               onClick={() => {
                 setIslemHatasi(null);
                 setBasariKodu(null);
+                setFotoHatasi(null);
                 setDuzenlemeAcik(true);
               }}
             >
@@ -447,18 +472,6 @@ export function TalepDetay() {
               </dd>
             </div>
             <div>
-              <dt>{t('detay.tahminiTutar')}</dt>
-              <dd>{tutarBicimle(talep.tutarTahmini, dil) ?? t('genel.bosDeger')}</dd>
-            </div>
-            <div>
-              <dt>{t('detay.tedarikciButce')}</dt>
-              <dd>{talep.tedarikciButce?.trim() ? talep.tedarikciButce : t('genel.bosDeger')}</dd>
-            </div>
-            <div>
-              <dt>{t('detay.yorumEksikBilgi')}</dt>
-              <dd>{talep.yorumEksikBilgi?.trim() ? talep.yorumEksikBilgi : t('genel.bosDeger')}</dd>
-            </div>
-            <div>
               <dt>{t('detay.olusturulma')}</dt>
               <dd>{tarihBicimle(talep.createdAt, dil) ?? t('genel.bosDeger')}</dd>
             </div>
@@ -469,6 +482,7 @@ export function TalepDetay() {
           </dl>
         </aside>
       </div>
+
 
       {basariKodu && <div className="uyari uyari-basari">{t(basariKodu)}</div>}
       {islemHatasi !== null && <div className="uyari uyari-hata">{hataMetni(islemHatasi, t)}</div>}
@@ -620,10 +634,6 @@ export function TalepDetay() {
                     ))}
                   </select>
                 </label>
-                <label className="alan">
-                  <span>{t('yeni.miktarEtiket')}</span>
-                  <input name="miktar" type="number" min="1" defaultValue={talep.miktar ?? 1} required />
-                </label>
               </div>
               <div className="alan-ikili">
                 <label className="alan">
@@ -636,19 +646,11 @@ export function TalepDetay() {
                   </select>
                 </label>
                 <label className="alan">
-                  <span>{t('yeni.tutarEtiket')}</span>
-                  <input name="tutarTahmini" type="number" min="0" step="0.01" defaultValue={talep.tutarTahmini ?? ''} />
+                  <span>{t('yeni.miktarEtiket')}</span>
+                  <input name="miktar" type="number" min="1" defaultValue={talep.miktar ?? 1} required />
                 </label>
               </div>
-              <label className="alan">
-                <span>{t('yeni.tedarikciButceEtiket')}</span>
-                <input name="tedarikciButce" defaultValue={talep.tedarikciButce ?? ''} maxLength={255} />
-              </label>
-              <label className="alan">
-                <span>{t('yeni.yorumEksikBilgiEtiket')}</span>
-                <textarea name="yorumEksikBilgi" defaultValue={talep.yorumEksikBilgi ?? ''} maxLength={1000} rows={3} />
-              </label>
-              <label className="alan">
+              <div className="alan">
                 <span>{t('duzenleme.fotoEtiket')}</span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                   {talep.fotoUrl && (
@@ -669,22 +671,35 @@ export function TalepDetay() {
                       </label>
                     </>
                   )}
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={(e) => {
-                      const secilen = e.target.files?.[0] ?? null;
-                      setDuzenlemeFoto(secilen);
-                      if (secilen && fotoOnayUrl) {
-                        URL.revokeObjectURL(fotoOnayUrl);
-                      }
-                      if (secilen) {
-                        setFotoOnayUrl(URL.createObjectURL(secilen));
-                      } else {
-                        setFotoOnayUrl(null);
-                      }
-                    }}
-                  />
+                  {mobil ? (
+                    <>
+                      <label className="dugme ikincil" style={{ cursor: 'pointer' }}>
+                        {t('foto.kameraylaCek')}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          onChange={duzenlemeFotoSec}
+                          hidden
+                        />
+                      </label>
+                      <label className="dugme ikincil" style={{ cursor: 'pointer' }}>
+                        {t('foto.galeridenSec')}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={duzenlemeFotoSec}
+                          hidden
+                        />
+                      </label>
+                    </>
+                  ) : (
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={duzenlemeFotoSec}
+                    />
+                  )}
                   {fotoOnayUrl && (
                     <img
                       src={fotoOnayUrl}
@@ -693,8 +708,9 @@ export function TalepDetay() {
                     />
                   )}
                 </div>
+                {fotoHatasi && <span className="hata">{t(fotoHatasi)}</span>}
                 <small>{t('yeni.fotoIpucu')}</small>
-              </label>
+              </div>
               <div className="silme-dialog-aksiyonlari">
                 <button
                   type="button"

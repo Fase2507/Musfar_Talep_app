@@ -200,6 +200,12 @@
     "hataAlanlar": "Başlık, açıklama, kategori ve miktar alanlarını geçerli biçimde doldurun.",
     "guncellendi": "Talep güncellendi."
   },
+  "foto": {
+    "kameraylaCek": "Kamerayla Çek",
+    "galeridenSec": "Galeriden Seç",
+    "boyutHata": "Fotoğraf en fazla 5 MB olabilir.",
+    "turHata": "Sadece JPEG, PNG veya WEBP görsel yükleyebilirsiniz."
+  },
   "ayar": {
     "degerGecersiz": "Lütfen sıfırdan büyük, en fazla iki ondalık basamaklı bir eşik giriniz."
   },
@@ -495,6 +501,7 @@
     "baslik": "Pazar Araştırması",
     "altBaslik": "Onaylı talepler için pazar araştırması ve tedarikçi teklif sürecini yönetin.",
     "yetkisiz": "Bu sayfayı görüntüleme yetkiniz yok.",
+    "oturumSonaErdi": "Oturumunuz sona erdi. Yeniden giriş yapmanız gerekiyor.",
     "birimAmiriUyari": "Birim amiri olarak sadece kendi biriminize ait talepleri görüntülüyorsunuz. İşlem yetkisi satın alma rolüne aittir.",
     "aramaPlaceholder": "Talep başlığı veya birim ara...",
     "siralamaAria": "Sıralama",
@@ -608,7 +615,7 @@
     "ortamEtiket": "Ortam",
     "gercekGoster": "Gerçek tedarikçileri göster",
     "provaAciklama": "Prova tedarikçileri gösteriliyor (@musfar.local).",
-    "gercekAciklama": "Gerçek tedarikçi kayıtları gösteriliyor. Gönderim prova ortamında işaretlenir.",
+    "gercekAciklama": "Gerçek tedarikçi kayıtları gösteriliyor. Gönderim gerçek e-posta ile yapılır.",
     "provaRozet": "Prova",
     "gercekRozet": "Gerçek",
     "secim": "Seç",

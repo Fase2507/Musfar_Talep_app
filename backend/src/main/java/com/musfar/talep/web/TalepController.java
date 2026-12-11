@@ -66,14 +66,14 @@ public class TalepController {
             @RequestParam(required = false) String arama,
             @RequestParam(required = false) String birim,
             @RequestParam(required = false) Long talepEdenId) {
-        kullaniciId(request, "talep.listeleGiris");
-        return talepServisi.listele(durum, kategori, arama, birim, talepEdenId);
+        long kullaniciId = kullaniciId(request, "talep.listeleGiris");
+        return talepServisi.listele(kullaniciId, durum, kategori, arama, birim, talepEdenId);
     }
 
     @GetMapping("/{id}")
     public TalepYaniti detay(@PathVariable Long id, HttpServletRequest request) {
-        kullaniciId(request, "talep.detayGiris");
-        return talepServisi.detay(id);
+        long kullaniciId = kullaniciId(request, "talep.detayGiris");
+        return talepServisi.detay(id, kullaniciId);
     }
 
     @GetMapping("/cop-kutusu")
@@ -179,10 +179,8 @@ public class TalepController {
 
     @GetMapping("/{id}/foto")
     public ResponseEntity<Resource> foto(@PathVariable Long id, HttpServletRequest request) {
-        if (OturumFiltresi.mevcutKullanici(request).isEmpty()) {
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "talep.fotoGiris");
-        }
-        TalepService.FotoCevabi cevap = talepServisi.foto(id);
+        long kullaniciId = kullaniciId(request, "talep.fotoGiris");
+        TalepService.FotoCevabi cevap = talepServisi.foto(id, kullaniciId);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(cevap.icerikTuru()))
                 .body(cevap.kaynak());

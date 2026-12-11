@@ -930,6 +930,7 @@ input[type='file'] {
   border-radius: var(--yaricap);
   padding: 22px;
   box-shadow: var(--golge);
+  min-width: 0;
 }
 
 .ayar-kart {
@@ -1212,7 +1213,7 @@ input[type='file'] {
   }
 
   .detay-izgara {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .karar-aksiyonlari {
@@ -1292,6 +1293,15 @@ input[type='file'] {
     justify-content: stretch;
   }
 
+  .aciklama-metni {
+    overflow-wrap: anywhere;
+  }
+
+  .bilgi-listesi dd {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
 
   .kapsayici {
     padding: 20px 14px 48px;
@@ -1322,6 +1332,8 @@ input[type='file'] {
 
 .tablo-sarmal {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   border: 1px solid var(--cizgi, #e2e2e2);
   border-radius: 10px;
   overflow-x: auto;
@@ -2147,3 +2159,4 @@ input[type='file'] {
   font-size: 12px;
   color: #7a5600;
 }
+

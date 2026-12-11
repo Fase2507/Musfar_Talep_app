@@ -57,7 +57,7 @@ class ApiHataI18nTest {
 
     @Test
     void basliksizIstekTurkceDoner() throws Exception {
-        when(talepServisi.detay(99L))
+        when(talepServisi.detay(any(), any()))
                 .thenThrow(new ApiException(HttpStatus.NOT_FOUND, "talep.bulunamadi"));
 
         mockMvc.perform(get("/api/talepler/99"))
@@ -68,7 +68,7 @@ class ApiHataI18nTest {
 
     @Test
     void turkceBaslikTurkceDoner() throws Exception {
-        when(talepServisi.detay(99L))
+        when(talepServisi.detay(any(), any()))
                 .thenThrow(new ApiException(HttpStatus.NOT_FOUND, "talep.bulunamadi"));
 
         mockMvc.perform(get("/api/talepler/99").header(HttpHeaders.ACCEPT_LANGUAGE, "tr"))
@@ -79,7 +79,7 @@ class ApiHataI18nTest {
 
     @Test
     void ingilizceBaslikIngilizceDoner() throws Exception {
-        when(talepServisi.detay(99L))
+        when(talepServisi.detay(any(), any()))
                 .thenThrow(new ApiException(HttpStatus.NOT_FOUND, "talep.bulunamadi"));
 
         mockMvc.perform(get("/api/talepler/99").header(HttpHeaders.ACCEPT_LANGUAGE, "en"))
@@ -90,7 +90,7 @@ class ApiHataI18nTest {
 
     @Test
     void desteklenmeyenDilTurkceDoner() throws Exception {
-        when(talepServisi.detay(99L))
+        when(talepServisi.detay(any(), any()))
                 .thenThrow(new ApiException(HttpStatus.NOT_FOUND, "talep.bulunamadi"));
 
         mockMvc.perform(get("/api/talepler/99").header(HttpHeaders.ACCEPT_LANGUAGE, "fr"))

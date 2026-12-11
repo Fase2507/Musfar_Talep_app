@@ -94,15 +94,31 @@ public class TalepService {
     }
 
     @Transactional(readOnly = true)
-    public List<TalepYaniti> listele(Durum durum, Kategori kategori, String arama, String birim, Long talepEdenId) {
+    public List<TalepYaniti> listele(Long kullaniciId, Durum durum, Kategori kategori, String arama,
+                                     String birim, Long talepEdenId) {
+        Kullanici kullanici = kimlikServisi.bul(kullaniciId);
         String aramaDegeri = (arama == null || arama.isBlank()) ? null : arama.trim();
         String birimDegeri = (birim == null || birim.isBlank()) ? null : birim.trim();
-        return yanitlar(talepler.ara(durum, kategori, aramaDegeri, birimDegeri, talepEdenId), false);
+        Long talepEdenDegeri = talepEdenId;
+        if (kullanici.getRol() == Rol.CALISAN) {
+            birimDegeri = null;
+            talepEdenDegeri = kullanici.getId();
+        } else if (kullanici.getRol() == Rol.BIRIM_AMIRI) {
+            talepEdenDegeri = null;
+            birimDegeri = (kullanici.getBirim() == null || kullanici.getBirim().isBlank())
+                    ? null : kullanici.getBirim().trim();
+            if (birimDegeri == null) {
+                return List.of();
+            }
+        }
+        return yanitlar(talepler.ara(durum, kategori, aramaDegeri, birimDegeri, talepEdenDegeri), false);
     }
 
     @Transactional(readOnly = true)
-    public TalepYaniti detay(Long id) {
-        return yanit(bul(id), false);
+    public TalepYaniti detay(Long id, Long kullaniciId) {
+        Talep talep = bul(id);
+        goruntulemeYetkisi(kimlikServisi.bul(kullaniciId), talep);
+        return yanit(talep, false);
     }
 
     @Transactional(readOnly = true)
@@ -967,8 +983,9 @@ public class TalepService {
     }
 
     @Transactional(readOnly = true)
-    public FotoCevabi foto(Long id) {
+    public FotoCevabi foto(Long id, Long kullaniciId) {
         Talep talep = bul(id);
+        goruntulemeYetkisi(kimlikServisi.bul(kullaniciId), talep);
         if (talep.getFotoYolu() == null || talep.getFotoYolu().isBlank()) {
             throw new ApiException(HttpStatus.NOT_FOUND, "talep.fotoYok");
         }
@@ -1054,6 +1071,20 @@ public class TalepService {
     private Talep bul(Long id) {
         return talepler.findByIdAndSilindiFalse(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "talep.bulunamadi"));
+    }
+
+    private void goruntulemeYetkisi(Kullanici kullanici, Talep talep) {
+        if (kullanici.getRol() == Rol.ADMIN || kullanici.getRol() == Rol.SATIN_ALMA) {
+            return;
+        }
+        if (kullanici.getRol() == Rol.CALISAN && kullanici.getId().equals(talep.getTalepEdenId())) {
+            return;
+        }
+        if (kullanici.getRol() == Rol.BIRIM_AMIRI && kullanici.getBirim() != null
+                && kullanici.getBirim().equals(talep.getBirim())) {
+            return;
+        }
+        throw new ApiException(HttpStatus.FORBIDDEN, "talep.yetkisiz");
     }
 
     private void kararYetkisi(Kullanici kullanici, Talep talep) {

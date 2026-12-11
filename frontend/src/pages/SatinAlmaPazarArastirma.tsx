@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useKimlik } from '../auth';
 import {
   amirOnay,
+  ApiHatasi,
   kuyrukListele,
   pazarArastirmaBaslat,
   satinalmaFormuIndir,
@@ -61,6 +62,7 @@ export function SatinAlmaPazarArastirma() {
 
   const [yukleniyor, setYukleniyor] = useState(true);
   const [hata, setHata] = useState<unknown>(null);
+  const [oturumSonaErdi, setOturumSonaErdi] = useState(false);
   const [durumSecim, setDurumSecim] = useState('');
   const [birimSecim, setBirimSecim] = useState('');
   const [arama, setArama] = useState('');
@@ -92,10 +94,12 @@ export function SatinAlmaPazarArastirma() {
 
   const yukle = useCallback(async () => {
     if (!yetkili && !birimAmiri) {
+      setYukleniyor(false);
       return;
     }
     setYukleniyor(true);
     setHata(null);
+    setOturumSonaErdi(false);
     try {
       const liste = await kuyrukListele({
         durum: durumSecim || undefined,
@@ -130,11 +134,23 @@ export function SatinAlmaPazarArastirma() {
         setTedarikciYuklenen(yeniler);
       }
     } catch (e) {
+      if (e instanceof ApiHatasi && e.durumKodu === 401) {
+        setOturumSonaErdi(true);
+      }
       setHata(e);
     } finally {
       setYukleniyor(false);
     }
   }, [durumSecim, birimSecim, arama, yetkili, birimAmiri, kullanici?.birim, tedarikciYuklenen]);
+
+  useEffect(() => {
+    const oturumSonaErdiDinle = () => {
+      setOturumSonaErdi(true);
+      setYukleniyor(false);
+    };
+    window.addEventListener('musfar:oturum-suresi-doldu', oturumSonaErdiDinle);
+    return () => window.removeEventListener('musfar:oturum-suresi-doldu', oturumSonaErdiDinle);
+  }, []);
 
   useEffect(() => {
     if (!kullanici) {
@@ -434,6 +450,9 @@ export function SatinAlmaPazarArastirma() {
 
       {bildirim && <div className="uyari uyari-basari">{bildirim}</div>}
       {hata !== null && <div className="uyari uyari-hata">{hataMetni(hata, t)}</div>}
+      {oturumSonaErdi && (
+        <div className="uyari uyari-hata">{t('satinAlmaPazarArastirma.oturumSonaErdi')}</div>
+      )}
       {birimAmiriUyarisi && (
         <div className="uyari uyari-bilgi">
           {t('satinAlmaPazarArastirma.birimAmiriUyari')}

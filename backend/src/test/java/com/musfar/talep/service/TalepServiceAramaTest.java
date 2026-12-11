@@ -2,6 +2,8 @@ package com.musfar.talep.service;
 
 import com.musfar.talep.domain.Durum;
 import com.musfar.talep.domain.Kategori;
+import com.musfar.talep.domain.Kullanici;
+import com.musfar.talep.domain.Rol;
 import com.musfar.talep.domain.Talep;
 import com.musfar.talep.dto.TalepYaniti;
 import com.musfar.talep.repo.TalepRepository;
@@ -66,9 +68,10 @@ class TalepServiceAramaTest {
     @ValueSource(strings = {"İdari", "idari", "IŞIK", "ışık"})
     void aramaMetniVeritabaninaHamIletilir(String arama) {
         Talep talep = talep(1L, "İdari işler için IŞIK kontrolü");
+        when(kimlikServisi.bul(8L)).thenReturn(kullanici(8L, Rol.ADMIN));
         when(talepler.ara(null, null, arama, null, null)).thenReturn(List.of(talep));
 
-        List<TalepYaniti> sonuc = servis.listele(null, null, arama, null, null);
+        List<TalepYaniti> sonuc = servis.listele(8L, null, null, arama, null, null);
 
         assertThat(sonuc).hasSize(1);
         verify(talepler).ara(null, null, arama, null, null);
@@ -89,6 +92,13 @@ class TalepServiceAramaTest {
                 null,
                 "ışık");
         verify(talepler, never()).findBySilindiFalse(any());
+    }
+
+    private Kullanici kullanici(Long id, Rol rol) {
+        Kullanici kullanici = new Kullanici();
+        kullanici.setId(id);
+        kullanici.setRol(rol);
+        return kullanici;
     }
 
     private Talep talep(Long id, String baslik) {

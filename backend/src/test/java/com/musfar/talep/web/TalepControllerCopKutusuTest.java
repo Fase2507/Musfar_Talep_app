@@ -102,7 +102,7 @@ class TalepControllerCopKutusuTest {
                 .andExpect(jsonPath("$[0].silenAd").value("Selin Koç"));
 
         verify(talepServisi).copKutusu(8L, "kalem");
-        verify(talepServisi, never()).detay(any());
+        verify(talepServisi, never()).detay(any(), any());
     }
 
     @Test
