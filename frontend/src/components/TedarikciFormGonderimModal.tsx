@@ -180,7 +180,7 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat, onUploaded }:
                     <span>{t('formGonderim.dosyaSec')}</span>
                     <input
                       type="file"
-                      accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                      accept=".xlsx"
                       onChange={(e) => setSecilenDosya(e.target.files?.[0] ?? null)}
                     />
                     <small className="soluk">{t('formGonderim.dosyaIpucu')}</small>
@@ -257,7 +257,7 @@ function GelenFormSatiri({
     setIndiriliyor(true);
     onHata(null);
     try {
-      await tedarikciFormuDosyaIndir(talepId, form.id, form.dosyaAdi ?? `tedarikci-formu-${form.id}.pdf`);
+      await tedarikciFormuDosyaIndir(talepId, form.id, form.dosyaAdi ?? `tedarikci-formu-${form.id}.xlsx`);
     } catch (e) {
       onHata(e);
     } finally {

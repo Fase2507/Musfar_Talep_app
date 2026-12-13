@@ -184,7 +184,7 @@ export function FormOnayYazismalar() {
     }
     setHata(null);
     try {
-      await tedarikciFormuDosyaIndir(seciliTalepId, form.id, form.dosyaAdi ?? `tedarikci-formu-${form.id}.pdf`);
+      await tedarikciFormuDosyaIndir(seciliTalepId, form.id, form.dosyaAdi ?? `tedarikci-formu-${form.id}.xlsx`);
     } catch (e) {
       setHata(e);
     }

@@ -31,6 +31,8 @@ import com.musfar.talep.repo.TalepRepository;
 import com.musfar.talep.repo.TalepTedarikciFormuRepository;
 import com.musfar.talep.repo.TalepTedarikciRepository;
 import com.musfar.talep.repo.TedarikciRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -43,6 +45,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -56,6 +59,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class TalepService {
+
+    private static final Logger log = LoggerFactory.getLogger(TalepService.class);
 
     private final TalepRepository talepler;
     private final KimlikService kimlikServisi;
@@ -474,16 +479,31 @@ public class TalepService {
             try {
                 LocalDateTime belgeTarihi = iliski.getFormGonderimTarihi() != null
                         ? iliski.getFormGonderimTarihi() : LocalDateTime.now();
-                byte[] pdf = formPdfServisi.olustur(talep, tedarikci, null, pdfOnayBilgisi(talep), belgeTarihi);
+                byte[] ekIcerik;
+                try (InputStream girdi = TalepService.class.getResourceAsStream("/forms/fiyat-talep-formu.xlsx")) {
+                    if (girdi == null) {
+                        throw new IllegalStateException("Statik fiyat talep formu bulunamadi");
+                    }
+                    ekIcerik = girdi.readAllBytes();
+                }
                 String konu = "Musfar Satın Alma Teklif Formu - Talep No " + talep.getId();
-                String govde = mesaj("mail.formGovde", talep.getBaslik() == null ? "-" : talep.getBaslik(), talep.getId());
-                String ekAdi = "musfar-satinalma-formu-" + talep.getId() + "-" + tedarikciId + ".pdf";
+                String aciliyetEtiketi = talep.getAciliyet() == null ? "-"
+                        : mesaj("aciliyet." + talep.getAciliyet().name());
+                String govde = mesaj("mail.formGovde",
+                        htmlKacir(talep.getBaslik() == null ? "-" : talep.getBaslik()),
+                        talep.getId(),
+                        htmlKacir(talep.getAciklama() == null ? "-" : talep.getAciklama()),
+                        talep.getMiktar() == null ? "-" : talep.getMiktar(),
+                        htmlKacir(aciliyetEtiketi));
+                String ekAdi = "musfar-" + talep.getId() + "-" + tedarikciId + "-fiyat-talep-formu.xlsx";
                 String idempotencyAnahtari = "tedarikci-form/" + talep.getId() + "/" + tedarikciId;
-                mailGonderici.ekliGonder(tedarikci.getEPosta(), konu, govde, ekAdi, pdf, idempotencyAnahtari);
+                mailGonderici.ekliGonder(tedarikci.getEPosta(), konu, govde, ekAdi, ekIcerik, idempotencyAnahtari);
                 iliski.setFormGonderildiMi(true);
                 iliski.setFormGonderimTarihi(belgeTarihi);
                 iliski.setFormHataMesaji(null);
             } catch (Exception e) {
+                log.error("Tedarikçi formu gönderilemedi | alıcı={} | hata={}",
+                        maskele(tedarikci.getEPosta()), e.getClass().getSimpleName());
                 hata = mesaj("mail.gonderilemedi");
             }
         }
@@ -651,6 +671,32 @@ public class TalepService {
 
     private String mesaj(String kod, Object... argumanlar) {
         return mesajlar.getMessage(kod, argumanlar, kod, LocaleContextHolder.getLocale());
+    }
+
+    private static String htmlKacir(String deger) {
+        if (deger == null) {
+            return "-";
+        }
+        return deger.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;")
+                .replace("\r\n", "<br>")
+                .replace("\n", "<br>")
+                .replace("\r", "<br>");
+    }
+
+    private static String maskele(String adres) {
+        if (adres == null) {
+            return "***";
+        }
+        String duzeltilen = adres.trim();
+        int at = duzeltilen.lastIndexOf('@');
+        if (at <= 0 || at == duzeltilen.length() - 1) {
+            return "***";
+        }
+        return duzeltilen.substring(0, 1) + "***@" + duzeltilen.substring(at + 1);
     }
 
     private void yazismaYetkisi(Kullanici kullanici, Talep talep) {
