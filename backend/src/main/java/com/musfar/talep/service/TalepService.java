@@ -37,6 +37,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
@@ -448,22 +449,100 @@ public class TalepService {
         return new ByteArrayResource(pdf);
     }
 
+    @Transactional(readOnly = true)
+    public Resource fkfSofIndir(Long id, Long kullaniciId) {
+        Kullanici kullanici = kimlikServisi.bul(kullaniciId);
+        pazarArastirmaYetkisi(kullanici);
+        bul(id);
+        return new ClassPathResource("/forms/fkf-sof.xlsx");
+    }
+
     @Transactional
-    public List<TedarikciFormGonderimDto> satinalmaFormuGonder(Long id, Long kullaniciId, List<Long> tedarikciIdList) {
+    public TedarikciFormGonderimDto satinalmaFormuGonder(Long id, Long kullaniciId, Long tedarikciId,
+                                                          String disTanim, String denemeKimligi, MultipartFile dosya) {
         Kullanici kullanici = kimlikServisi.bul(kullaniciId);
         pazarArastirmaYetkisi(kullanici);
         Talep talep = bul(id);
-        if (tedarikciIdList == null || tedarikciIdList.isEmpty()) {
+        if (tedarikciId == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "talep.tedarikciZorunlu");
         }
-        List<TedarikciFormGonderimDto> sonuclar = new ArrayList<>();
-        for (Long tedarikciId : tedarikciIdList.stream().filter(Objects::nonNull).distinct().toList()) {
-            sonuclar.add(tedarikciyeFormGonder(talep, tedarikciId, kullanici));
-        }
-        return sonuclar;
+        String temizDisTanim = disTanimDogrula(disTanim);
+        String temizDeneme = denemeKimligiTemizle(denemeKimligi);
+        byte[] ozelIcerik = ozelDosyaIcerigi(dosya);
+        String dosyaKaynagi = ozelIcerik != null ? "ozel" : "sistem";
+        String orijinalDosyaAdi = ozelIcerik != null
+                ? guvenliDosyaAdi(dosya.getOriginalFilename())
+                : "fiyat-talep-formu.xlsx";
+        return tedarikciyeFormGonder(talep, tedarikciId, kullanici, temizDisTanim, temizDeneme,
+                ozelIcerik, dosyaKaynagi, orijinalDosyaAdi);
     }
 
-    private TedarikciFormGonderimDto tedarikciyeFormGonder(Talep talep, Long tedarikciId, Kullanici gonderen) {
+    private String disTanimDogrula(String disTanim) {
+        String temiz = disTanim == null ? "" : disTanim.trim();
+        if (temiz.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "talep.disTanimZorunlu");
+        }
+        if (disTanim.indexOf('\n') >= 0 || disTanim.indexOf('\r') >= 0 || temiz.length() > 80) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "talep.disTanimGecersiz");
+        }
+        return temiz;
+    }
+
+    private String denemeKimligiTemizle(String denemeKimligi) {
+        if (denemeKimligi == null || denemeKimligi.isBlank()) {
+            return UUID.randomUUID().toString();
+        }
+        String temiz = denemeKimligi.trim().replaceAll("[\\s\\p{Cntrl}]+", "-");
+        String kisaltilmis = kisalt(temiz, 100);
+        return kisaltilmis == null || kisaltilmis.isBlank() ? UUID.randomUUID().toString() : kisaltilmis;
+    }
+
+    private byte[] ozelDosyaIcerigi(MultipartFile dosya) {
+        if (dosya == null || dosya.isEmpty()) {
+            return null;
+        }
+        if (dosya.getSize() > 5L * 1024 * 1024) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "dosya.boyut");
+        }
+        String orijinalAd = dosya.getOriginalFilename();
+        if (orijinalAd == null || !orijinalAd.toLowerCase(java.util.Locale.ROOT).endsWith(".xlsx")) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "talep.formDosyaTuru");
+        }
+        try (InputStream girdi = dosya.getInputStream()) {
+            if (girdi.read() != 'P' || girdi.read() != 'K') {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "talep.formDosyaTuru");
+            }
+        } catch (java.io.IOException e) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "talep.formDosyaTuru");
+        }
+        try {
+            return dosya.getBytes();
+        } catch (java.io.IOException e) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "talep.formDosyaTuru");
+        }
+    }
+
+    private String guvenliDosyaAdi(String ad) {
+        if (ad == null || ad.isBlank()) {
+            return "Musfar-Fiyat-Teklif-Formu.xlsx";
+        }
+        String temiz = ad.trim();
+        int ayrac = Math.max(temiz.lastIndexOf('/'), temiz.lastIndexOf('\\'));
+        if (ayrac >= 0) {
+            temiz = temiz.substring(ayrac + 1);
+        }
+        temiz = temiz.replaceAll("[\\r\\n\\p{Cntrl}]+", "_").trim();
+        if (temiz.isEmpty()) {
+            return "Musfar-Fiyat-Teklif-Formu.xlsx";
+        }
+        String kisaltilmis = kisalt(temiz, 200);
+        return kisaltilmis == null || kisaltilmis.isBlank() ? "Musfar-Fiyat-Teklif-Formu.xlsx" : kisaltilmis;
+    }
+
+    private TedarikciFormGonderimDto tedarikciyeFormGonder(Talep talep, Long tedarikciId, Kullanici gonderen,
+                                                             String disTanim, String denemeKimligi,
+                                                             byte[] ozelIcerik, String dosyaKaynagi,
+                                                             String orijinalDosyaAdi) {
         Tedarikci tedarikci = tedarikciler.findById(tedarikciId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "tedarikci.bulunamadi"));
         TalepTedarikci iliski = talepTedarikciler.findByTalepIdAndTedarikciId(talep.getId(), tedarikciId)
@@ -479,24 +558,23 @@ public class TalepService {
             try {
                 LocalDateTime belgeTarihi = iliski.getFormGonderimTarihi() != null
                         ? iliski.getFormGonderimTarihi() : LocalDateTime.now();
-                byte[] ekIcerik;
-                try (InputStream girdi = TalepService.class.getResourceAsStream("/forms/fiyat-talep-formu.xlsx")) {
-                    if (girdi == null) {
-                        throw new IllegalStateException("Statik fiyat talep formu bulunamadi");
+                byte[] ekIcerik = ozelIcerik;
+                if (ekIcerik == null) {
+                    try (InputStream girdi = TalepService.class.getResourceAsStream("/forms/fiyat-talep-formu.xlsx")) {
+                        if (girdi == null) {
+                            throw new IllegalStateException("Statik fiyat talep formu bulunamadi");
+                        }
+                        ekIcerik = girdi.readAllBytes();
                     }
-                    ekIcerik = girdi.readAllBytes();
                 }
-                String konu = "Musfar Satın Alma Teklif Formu - Talep No " + talep.getId();
-                String aciliyetEtiketi = talep.getAciliyet() == null ? "-"
-                        : mesaj("aciliyet." + talep.getAciliyet().name());
-                String govde = mesaj("mail.formGovde",
-                        htmlKacir(talep.getBaslik() == null ? "-" : talep.getBaslik()),
-                        talep.getId(),
-                        htmlKacir(talep.getAciklama() == null ? "-" : talep.getAciklama()),
-                        talep.getMiktar() == null ? "-" : talep.getMiktar(),
-                        htmlKacir(aciliyetEtiketi));
-                String ekAdi = "musfar-" + talep.getId() + "-" + tedarikciId + "-fiyat-talep-formu.xlsx";
-                String idempotencyAnahtari = "tedarikci-form/" + talep.getId() + "/" + tedarikciId;
+                java.util.Locale trLocale = java.util.Locale.forLanguageTag("tr-TR");
+                String konu = mesajlar.getMessage("mail.formKonu", null, "Musfar Satın Alma Teklif Formu", trLocale)
+                        + " – " + disTanim;
+                String govde = mesajlar.getMessage("mail.formGovde",
+                        new Object[]{htmlKacir(disTanim), talep.getMiktar() == null ? "-" : talep.getMiktar()},
+                        "mail.formGovde", trLocale);
+                String ekAdi = "Musfar-Fiyat-Teklif-Formu.xlsx";
+                String idempotencyAnahtari = "tedarikci-form/" + talep.getId() + "/" + tedarikciId + "/" + denemeKimligi;
                 mailGonderici.ekliGonder(tedarikci.getEPosta(), konu, govde, ekAdi, ekIcerik, idempotencyAnahtari);
                 iliski.setFormGonderildiMi(true);
                 iliski.setFormGonderimTarihi(belgeTarihi);
@@ -513,8 +591,9 @@ public class TalepService {
             iliski.setFormHataMesaji(kisalt(hata, 500));
         }
         TalepTedarikci kaydedilen = talepTedarikciler.saveAndFlush(iliski);
+        String olayAyrintisi = (hata == null ? "OK" : "HATA") + ":" + tedarikciId + ":" + dosyaKaynagi + ":" + orijinalDosyaAdi;
         olayYayinlayici.publishEvent(TalepOlayi.olustur(TalepOlayTuru.TEDARIKCI_FORMU_GONDERILDI, talep, gonderen,
-                (hata == null ? "OK" : "HATA") + ":" + tedarikciId));
+                kisalt(olayAyrintisi, 500)));
         return new TedarikciFormGonderimDto(
                 tedarikci.getId(),
                 tedarikci.getAd(),

@@ -16,7 +16,6 @@ import com.musfar.talep.dto.TalepTopluCopeTasimaSonucu;
 import com.musfar.talep.dto.TalepTedarikciFormuDto;
 import com.musfar.talep.dto.TalepYaniti;
 import com.musfar.talep.dto.TedarikciFormGonderimDto;
-import com.musfar.talep.dto.TedarikciFormGonderimIstegi;
 import com.musfar.talep.dto.TedarikciFormYazismaDto;
 import com.musfar.talep.dto.TeklifIstegi;
 import com.musfar.talep.service.OturumFiltresi;
@@ -241,13 +240,29 @@ public class TalepController {
                 .body(kaynak);
     }
 
-    @PostMapping("/{id}/satinalma-formu-gonder")
+    @GetMapping("/{id}/fkf-sof-indir")
+    public ResponseEntity<Resource> fkfSofIndir(@PathVariable Long id,
+                                                HttpServletRequest request) {
+        long kullaniciId = kullaniciId(request, "talep.formIndirmeGiris");
+        Resource kaynak = talepServisi.fkfSofIndir(id, kullaniciId);
+        String dosyaAdi = "musfar-" + id + "-fkf-sof.xlsx";
+        return ResponseEntity.ok()
+                .contentType(new MediaType("application", "vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + dosyaAdi + "\"")
+                .body(kaynak);
+    }
+
+    @PostMapping(value = "/{id}/satinalma-formu-gonder", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public List<TedarikciFormGonderimDto> satinalmaFormuGonder(@PathVariable Long id,
                                                                HttpServletRequest request,
-                                                               @RequestBody(required = false) TedarikciFormGonderimIstegi istek) {
+                                                               @RequestParam("tedarikciId") Long tedarikciId,
+                                                               @RequestParam(value = "disTanim", required = false) String disTanim,
+                                                               @RequestParam(value = "denemeKimligi", required = false) String denemeKimligi,
+                                                               @RequestParam(value = "dosya", required = false) MultipartFile dosya) {
         long kullaniciId = kullaniciId(request, "talep.formGonderimGiris");
-        List<Long> idler = istek == null ? List.of() : istek.tedarikciIdList();
-        return talepServisi.satinalmaFormuGonder(id, kullaniciId, idler);
+        TedarikciFormGonderimDto sonuc = talepServisi.satinalmaFormuGonder(id, kullaniciId, tedarikciId,
+                disTanim, denemeKimligi, dosya);
+        return List.of(sonuc);
     }
 
     @PostMapping(value = "/{id}/tedarikci-formu-yukle", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

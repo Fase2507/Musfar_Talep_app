@@ -389,14 +389,46 @@ export async function satinalmaFormuIndir(
   URL.revokeObjectURL(nesneUrl);
 }
 
+export async function fkfSofIndir(talepId: number | string): Promise<void> {
+  const url = `/api/talepler/${talepId}/fkf-sof-indir`;
+  const yanit = await fetch(url, {
+    headers: {
+      Authorization: `Bearer ${localStorage.getItem('musfar.token') ?? ''}`,
+      'Accept-Language': seciliDil(),
+    },
+  });
+  if (!yanit.ok) {
+    throw await hataBilgisi(yanit);
+  }
+  const blob = await yanit.blob();
+  const dosyaAdi = dosyaAdiAl(yanit, `musfar-${talepId}-fkf-sof.xlsx`);
+  const nesneUrl = URL.createObjectURL(blob);
+  const baglanti = document.createElement('a');
+  baglanti.href = nesneUrl;
+  baglanti.download = dosyaAdi;
+  document.body.appendChild(baglanti);
+  baglanti.click();
+  baglanti.remove();
+  URL.revokeObjectURL(nesneUrl);
+}
+
 export function satinalmaFormuGonder(
   talepId: number | string,
-  tedarikciIdList: number[],
+  tedarikciId: number,
+  disTanim: string,
+  denemeKimligi: string,
+  dosya?: File | null,
 ): Promise<TedarikciFormGonderimSonucu[]> {
+  const veri = new FormData();
+  veri.append('tedarikciId', String(tedarikciId));
+  veri.append('disTanim', disTanim);
+  veri.append('denemeKimligi', denemeKimligi);
+  if (dosya) {
+    veri.append('dosya', dosya);
+  }
   return istek<TedarikciFormGonderimSonucu[]>(`/talepler/${talepId}/satinalma-formu-gonder`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ tedarikciIdList }),
+    body: veri,
   });
 }
 

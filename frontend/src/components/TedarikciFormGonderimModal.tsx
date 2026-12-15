@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { satinalmaFormuGonder, tedarikciFormlariGetir, tedarikciFormuDosyaIndir, tedarikciFormuYukle } from '../api';
+import { ApiHatasi, satinalmaFormuGonder, tedarikciFormlariGetir, tedarikciFormuDosyaIndir, tedarikciFormuYukle } from '../api';
 import { hataMetni } from '../hata';
 import { tarihBicimle } from '../types';
 import type { Talep, TalepTedarikciFormu, TedarikciFormYazisma } from '../types';
@@ -25,6 +25,17 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat, onUploaded }:
   const [yuklemeNotu, setYuklemeNotu] = useState('');
   const [secilenDosya, setSecilenDosya] = useState<File | null>(null);
   const [hata, setHata] = useState<unknown>(null);
+  const [disTanim, setDisTanim] = useState(talep.baslik ?? '');
+  const [ozelDosyalar, setOzelDosyalar] = useState<Record<number, File | null>>({});
+  const [dosyaGirisSurumleri, setDosyaGirisSurumleri] = useState<Record<number, number>>({});
+  const denemeKimlikleri = useRef<Record<number, string>>({});
+
+  const yeniDenemeKimligi = () => {
+    if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+      return crypto.randomUUID();
+    }
+    return `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+  };
 
   const yukle = useCallback(async () => {
     setYukleniyor(true);
@@ -40,19 +51,75 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat, onUploaded }:
 
   useEffect(() => {
     if (acik) {
+      setDisTanim(talep.baslik ?? '');
+      setOzelDosyalar({});
+      setDosyaGirisSurumleri({});
+      denemeKimlikleri.current = {};
       yukle();
     }
-  }, [acik, yukle]);
+  }, [acik, talep.baslik, yukle]);
+
+  const ozelDosyaSec = (tedarikciId: number, dosya: File | null) => {
+    setHata(null);
+    if (!dosya) {
+      setOzelDosyalar((onceki) => ({ ...onceki, [tedarikciId]: null }));
+      return;
+    }
+    if (!dosya.name.toLowerCase().endsWith('.xlsx')) {
+      setHata('talep.formDosyaTuru');
+      setOzelDosyalar((onceki) => ({ ...onceki, [tedarikciId]: null }));
+      setDosyaGirisSurumleri((onceki) => ({ ...onceki, [tedarikciId]: (onceki[tedarikciId] ?? 0) + 1 }));
+      return;
+    }
+    if (dosya.size > 5 * 1024 * 1024) {
+      setHata('dosya.boyut');
+      setOzelDosyalar((onceki) => ({ ...onceki, [tedarikciId]: null }));
+      setDosyaGirisSurumleri((onceki) => ({ ...onceki, [tedarikciId]: (onceki[tedarikciId] ?? 0) + 1 }));
+      return;
+    }
+    setOzelDosyalar((onceki) => ({ ...onceki, [tedarikciId]: dosya }));
+  };
+
+  const ozelDosyaTemizle = (tedarikciId: number) => {
+    setHata(null);
+    setOzelDosyalar((onceki) => ({ ...onceki, [tedarikciId]: null }));
+    setDosyaGirisSurumleri((onceki) => ({ ...onceki, [tedarikciId]: (onceki[tedarikciId] ?? 0) + 1 }));
+  };
 
   const gonder = async (tedarikciId: number) => {
+    const temizDisTanim = disTanim.trim();
+    if (!temizDisTanim) {
+      setHata('talep.disTanimZorunlu');
+      return;
+    }
+    if (disTanim.includes('\n') || disTanim.includes('\r') || temizDisTanim.length > 80) {
+      setHata('talep.disTanimGecersiz');
+      return;
+    }
+    const ozelDosya = ozelDosyalar[tedarikciId] ?? null;
+    if (ozelDosya && !ozelDosya.name.toLowerCase().endsWith('.xlsx')) {
+      setHata('talep.formDosyaTuru');
+      return;
+    }
+    if (ozelDosya && ozelDosya.size > 5 * 1024 * 1024) {
+      setHata('dosya.boyut');
+      return;
+    }
+    const denemeKimligi = denemeKimlikleri.current[tedarikciId] ?? yeniDenemeKimligi();
+    denemeKimlikleri.current[tedarikciId] = denemeKimligi;
     setGonderilen(tedarikciId);
     setHata(null);
     try {
-      await satinalmaFormuGonder(talep.id, [tedarikciId]);
+      await satinalmaFormuGonder(talep.id, tedarikciId, temizDisTanim, denemeKimligi, ozelDosya);
+      denemeKimlikleri.current[tedarikciId] = yeniDenemeKimligi();
       await yukle();
       yuklemePaneliniAc(tedarikciId);
     } catch (e) {
       setHata(e);
+      const yanitsiz = e instanceof ApiHatasi && e.durumKodu === undefined;
+      if (!yanitsiz) {
+        denemeKimlikleri.current[tedarikciId] = yeniDenemeKimligi();
+      }
     } finally {
       setGonderilen(null);
     }
@@ -131,6 +198,62 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat, onUploaded }:
               {!y.formGonderildiMi && !y.formHataMesaji && (
                 <span className="soluk gonderim-durum">{t('formGonderim.gonderilmedi')}</span>
               )}
+
+              <div className="alan">
+                <span>{t('formGonderim.ozelForm')}</span>
+                <div className="form-alt">
+                  <input
+                    key={dosyaGirisSurumleri[y.tedarikciId] ?? 0}
+                    type="file"
+                    accept=".xlsx"
+                    onChange={(e) => ozelDosyaSec(y.tedarikciId, e.target.files?.[0] ?? null)}
+                    disabled={gonderilen === y.tedarikciId || yukleniyorTedId != null}
+                  />
+                  <span className="soluk">{(ozelDosyalar[y.tedarikciId] ?? null)?.name ?? t('formGonderim.dosyaYok')}</span>
+                  <button
+                    type="button"
+                    className="dugme kucuk ikincil"
+                    onClick={() => ozelDosyaTemizle(y.tedarikciId)}
+                    disabled={!ozelDosyalar[y.tedarikciId] || gonderilen === y.tedarikciId}
+                  >
+                    {t('formGonderim.temizle')}
+                  </button>
+                </div>
+                <small className="soluk">
+                  {t('formGonderim.dosyaIpucu')}{' — '}
+                  {(ozelDosyalar[y.tedarikciId] ?? null)
+                    ? t('formGonderim.ozelFormEtiketi')
+                    : t('formGonderim.sistemVarsayilani')}
+                </small>
+              </div>
+
+              <div className="form-onizleme">
+                <strong>{t('formGonderim.onizleme')}</strong>
+                <div>
+                  {t('formGonderim.alici')}: {y.ePosta ?? '-'}
+                </div>
+                <div className="alan">
+                  <label htmlFor={`dis-tanim-${y.tedarikciId}`}>{t('formGonderim.disTanimEtiket')}</label>
+                  <input
+                    id={`dis-tanim-${y.tedarikciId}`}
+                    type="text"
+                    value={disTanim}
+                    onChange={(e) => setDisTanim(e.target.value)}
+                    disabled={gonderilen === y.tedarikciId}
+                  />
+                </div>
+                <div>{t('formGonderim.konu')}: {`Musfar Satın Alma Teklif Formu – ${disTanim.trim()}`}</div>
+                <div>{t('formGonderim.govde')}:</div>
+                <div className="onizleme-govde">
+                  {`Sayın İlgili,\n\n${disTanim.trim()} için ekteki fiyat talep formunu doldurup geri göndermenizi rica ederiz.\n\nMiktar: ${talep.miktar ?? '-'}\n\nSaygılarımızla,\nMusfar Satın Alma`}
+                </div>
+                <div>{t('formGonderim.ekAdi')}: Musfar-Fiyat-Teklif-Formu.xlsx</div>
+                <div>
+                  {t('formGonderim.dosyaKaynagi')}: {(ozelDosyalar[y.tedarikciId] ?? null)
+                    ? t('formGonderim.ozelFormEtiketi')
+                    : t('formGonderim.sistemVarsayilani')}
+                </div>
+              </div>
 
               <div className="form-alt">
                 {y.ePosta ? (

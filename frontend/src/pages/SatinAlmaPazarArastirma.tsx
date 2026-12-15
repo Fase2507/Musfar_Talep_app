@@ -5,6 +5,7 @@ import { useKimlik } from '../auth';
 import {
   amirOnay,
   ApiHatasi,
+  fkfSofIndir,
   kuyrukListele,
   pazarArastirmaBaslat,
   satinalmaFormuIndir,
@@ -62,6 +63,31 @@ const ASAMA_KODLARI: AsamaKodu[] = [
   'TAMAMLANDI',
 ];
 
+type SekmeKodu = 'yapilacaklar' | 'yoneticiBekliyor' | 'bitenler' | 'tumu';
+
+type SiralamaKodu = 'varsayilan' | 'yeni' | 'eski';
+
+const YAPILACAKLAR_ASAMALARI: AsamaKodu[] = [
+  'TEDARIKCI_SEC',
+  'FORMU_GONDER',
+  'TEKLIF_ALINDI',
+  'SATIN_ALINACAK',
+  'TESLIM_BEKLIYOR',
+];
+
+function sekmeAsamaKodlari(sekme: SekmeKodu): AsamaKodu[] {
+  if (sekme === 'yapilacaklar') {
+    return YAPILACAKLAR_ASAMALARI;
+  }
+  if (sekme === 'yoneticiBekliyor') {
+    return ['YONETICI_BEKLIYOR'];
+  }
+  if (sekme === 'bitenler') {
+    return ['REDDEDILDI', 'TAMAMLANDI'];
+  }
+  return ASAMA_KODLARI;
+}
+
 interface AsamaBilgisi {
   kod: AsamaKodu;
   gerekce?: string;
@@ -86,7 +112,7 @@ function asamaBul(talep: Talep): AsamaBilgisi {
   ) {
     return { kod: 'REDDEDILDI', gerekce: talep.etkinAmirOnayNotu ?? undefined };
   }
-  if (d === 'AMIR_ONAYI_BEKLIYOR' || bekleyenForm > 0) {
+  if (d === 'AMIR_ONAYI_BEKLIYOR' || (bekleyenForm > 0 && d !== 'TEKLIF_ALINDI')) {
     return { kod: 'YONETICI_BEKLIYOR' };
   }
   if (d === 'ONAYLANDI' || talep.etkinAmirFormDurumu === 'ONAYLANDI') {
@@ -141,12 +167,11 @@ export function SatinAlmaPazarArastirma() {
   const [hata, setHata] = useState<unknown>(null);
   const [oturumSonaErdi, setOturumSonaErdi] = useState(false);
   const [asamaSecim, setAsamaSecim] = useState('');
-  const [sekme, setSekme] = useState<'yapilacaklar' | 'yoneticiBekliyor' | 'bitenler' | 'tumu'>(
-    'yapilacaklar',
-  );
+  const [sekme, setSekme] = useState<SekmeKodu>('yapilacaklar');
   const [acikMenuId, setAcikMenuId] = useState<number | null>(null);
   const [birimSecim, setBirimSecim] = useState('');
   const [arama, setArama] = useState('');
+  const [siralama, setSiralama] = useState<SiralamaKodu>('varsayilan');
   const [talepler, setTalepler] = useState<Talep[]>([]);
   const [bildirim, setBildirim] = useState<string | null>(null);
 
@@ -273,11 +298,7 @@ export function SatinAlmaPazarArastirma() {
     let yoneticiBekliyor = 0;
     let bitenler = 0;
     asamaMap.forEach((bilgi) => {
-      if (
-        bilgi.kod === 'TEDARIKCI_SEC'
-        || bilgi.kod === 'FORMU_GONDER'
-        || bilgi.kod === 'TEKLIF_ALINDI'
-      ) {
+      if (YAPILACAKLAR_ASAMALARI.includes(bilgi.kod)) {
         yapilacaklar += 1;
       } else if (bilgi.kod === 'YONETICI_BEKLIYOR') {
         yoneticiBekliyor += 1;
@@ -291,8 +312,9 @@ export function SatinAlmaPazarArastirma() {
   const mevcutAsamalar = useMemo(() => {
     const bulunan = new Set<AsamaKodu>();
     asamaMap.forEach((bilgi) => bulunan.add(bilgi.kod));
-    return ASAMA_KODLARI.filter((kod) => bulunan.has(kod));
-  }, [asamaMap]);
+    const sekmedekiler = new Set<AsamaKodu>(sekmeAsamaKodlari(sekme));
+    return ASAMA_KODLARI.filter((kod) => bulunan.has(kod) && sekmedekiler.has(kod));
+  }, [asamaMap, sekme]);
 
   const siraliTalepler = useMemo(() => {
     const zamanAl = (talep: Talep): number | null => {
@@ -313,18 +335,46 @@ export function SatinAlmaPazarArastirma() {
       if (sekme === 'tumu') {
         return true;
       }
-      if (sekme === 'yapilacaklar') {
-        return (
-          bilgi.kod === 'TEDARIKCI_SEC'
-          || bilgi.kod === 'FORMU_GONDER'
-          || bilgi.kod === 'TEKLIF_ALINDI'
-        );
-      }
-      if (sekme === 'yoneticiBekliyor') {
-        return bilgi.kod === 'YONETICI_BEKLIYOR';
-      }
-      return bilgi.kod === 'TAMAMLANDI' || bilgi.kod === 'REDDEDILDI';
+      return sekmeAsamaKodlari(sekme).includes(bilgi.kod);
     });
+    if (siralama === 'yeni') {
+      return filtreli.sort((a, b) => {
+        const aZaman = zamanAl(a);
+        const bZaman = zamanAl(b);
+        if (aZaman === null && bZaman === null) {
+          return b.id - a.id;
+        }
+        if (aZaman === null) {
+          return 1;
+        }
+        if (bZaman === null) {
+          return -1;
+        }
+        if (aZaman !== bZaman) {
+          return bZaman - aZaman;
+        }
+        return b.id - a.id;
+      });
+    }
+    if (siralama === 'eski') {
+      return filtreli.sort((a, b) => {
+        const aZaman = zamanAl(a);
+        const bZaman = zamanAl(b);
+        if (aZaman === null && bZaman === null) {
+          return a.id - b.id;
+        }
+        if (aZaman === null) {
+          return 1;
+        }
+        if (bZaman === null) {
+          return -1;
+        }
+        if (aZaman !== bZaman) {
+          return aZaman - bZaman;
+        }
+        return a.id - b.id;
+      });
+    }
     return filtreli.sort((a, b) => {
       const once = aciliyetOnceligi(b.aciliyet) - aciliyetOnceligi(a.aciliyet);
       if (once !== 0) {
@@ -346,7 +396,7 @@ export function SatinAlmaPazarArastirma() {
       }
       return a.id - b.id;
     });
-  }, [talepler, asamaMap, asamaSecim, sekme]);
+  }, [talepler, asamaMap, asamaSecim, sekme, siralama]);
 
   const birimler = [...new Set(talepler.map((talep) => talep.birim))].sort();
 
@@ -522,6 +572,23 @@ export function SatinAlmaPazarArastirma() {
     }
   };
 
+  const fkfSofIndirIslem = async (talep: Talep) => {
+    setHata(null);
+    setBildirim(null);
+    setIslemde(talep.id);
+    try {
+      await fkfSofIndir(talep.id);
+    } catch (e) {
+      if (e && typeof e === 'object' && 'kod' in e) {
+        setHata(e);
+      } else {
+        setHata('satinAlmaPazarArastirma.fkfSofIndirmeHatasi');
+      }
+    } finally {
+      setIslemde(null);
+    }
+  };
+
   const indirPdf = async (talep: Talep) => {
     setHata(null);
     setBildirim(null);
@@ -617,6 +684,14 @@ export function SatinAlmaPazarArastirma() {
 
   const birimAmiriUyarisi = birimAmiri && !yetkili;
   const teklifDusukFiyat = enDusukTeklif(teklifTedarikcileri);
+  const sekmeEtiketAnahtari =
+    sekme === 'yapilacaklar'
+      ? 'satinAlmaPazarArastirma.sekmeYapilacaklar'
+      : sekme === 'yoneticiBekliyor'
+        ? 'satinAlmaPazarArastirma.sekmeYoneticiBekliyor'
+        : sekme === 'bitenler'
+          ? 'satinAlmaPazarArastirma.sekmeBittenler'
+          : 'satinAlmaPazarArastirma.sekmeTumu';
 
   return (
     <div className="sayfa">
@@ -703,6 +778,15 @@ export function SatinAlmaPazarArastirma() {
             <option key={b} value={b}>{b}</option>
           ))}
         </select>
+        <select
+          value={siralama}
+          onChange={(e) => setSiralama(e.target.value as SiralamaKodu)}
+          aria-label={t('satinAlmaPazarArastirma.siralamaAria')}
+        >
+          <option value="varsayilan">{t('satinAlmaPazarArastirma.siralamaVarsayilan')}</option>
+          <option value="yeni">{t('satinAlmaPazarArastirma.siralamaYeni')}</option>
+          <option value="eski">{t('satinAlmaPazarArastirma.siralamaEski')}</option>
+        </select>
       </div>
 
       <p className="sonuc-sayisi">
@@ -711,8 +795,22 @@ export function SatinAlmaPazarArastirma() {
 
       {!yukleniyor && hata === null && siraliTalepler.length === 0 && (
         <div className="bos-durum">
-          <h2>{t('satinAlmaPazarArastirma.bos')}</h2>
-          <p>{t('satinAlmaPazarArastirma.bosMetin')}</p>
+          {asamaSecim ? (
+            <>
+              <h2>{t('satinAlmaPazarArastirma.bosAsamaBaslik')}</h2>
+              <p>
+                {t('satinAlmaPazarArastirma.bosAsamaMetin', {
+                  asama: t(`satinAlmaPazarArastirma.asama.${asamaSecim}`),
+                  sekme: t(sekmeEtiketAnahtari),
+                })}
+              </p>
+            </>
+          ) : (
+            <>
+              <h2>{t('satinAlmaPazarArastirma.bos')}</h2>
+              <p>{t('satinAlmaPazarArastirma.bosMetin')}</p>
+            </>
+          )}
         </div>
       )}
 
@@ -737,16 +835,45 @@ export function SatinAlmaPazarArastirma() {
               const anaTur = anaIslemTuru(talep);
               const gun = beklemeGunuHesapla(talep.createdAt);
               const menuAcik = acikMenuId === talep.id;
+              const bitenSatir = asama.kod === 'TAMAMLANDI' || asama.kod === 'REDDEDILDI';
+              const teklifMenuGoster =
+                !bitenSatir
+                && asama.kod !== 'YONETICI_BEKLIYOR'
+                && eylemGorunur(talep, 'teklif')
+                && yetkili;
+              const formMenuGoster =
+                !bitenSatir
+                && anaTur !== 'formModal'
+                && eylemGorunur(talep, 'mailGonder')
+                && yetkili;
+              const baslatMenuGoster =
+                anaTur !== 'baslat' && eylemGorunur(talep, 'baslat') && yetkili;
+              const yoneticiMenuGoster =
+                anaTur !== 'yonetici' && eylemGorunur(talep, 'form') && yetkili;
+              const amirMenuGoster =
+                eylemGorunur(talep, 'amir') && kullanici?.rol === 'ADMIN';
+              const pdfMenuGoster = eylemGorunur(talep, 'pdf') && yetkili;
+              const fkfSofMenuGoster = !bitenSatir && yetkili;
+              const menuVarMi =
+                baslatMenuGoster
+                || teklifMenuGoster
+                || formMenuGoster
+                || yoneticiMenuGoster
+                || amirMenuGoster
+                || pdfMenuGoster
+                || fkfSofMenuGoster;
               return (
               <tr key={talep.id}>
                 <td data-etiket={t('satinAlmaPazarArastirma.tabloTalep')}>
                   <Link to={`/talep/${talep.id}`} className="talep-baslik">
                     {talep.baslik}
                   </Link>
-                  {talep.aciliyet && (
+                  {talep.aciliyet ? (
                     <span className={`aciliyet-rozeti aciliyet-${talep.aciliyet.toLowerCase()}`}>
                       {t(`aciliyet.${talep.aciliyet}`, { defaultValue: talep.aciliyet })}
                     </span>
+                  ) : (
+                    <span className="soluk">{t('satinAlmaPazarArastirma.aciliyetYok')}</span>
                   )}
                   {gun != null && asama.kod !== 'TAMAMLANDI' && asama.kod !== 'REDDEDILDI' && (
                     <span className="soluk bekleme-metin">
@@ -826,12 +953,7 @@ export function SatinAlmaPazarArastirma() {
                         {t('satinAlmaPazarArastirma.anaYoneticiyeGonder')}
                       </button>
                     )}
-                    {(anaTur !== 'baslat' && eylemGorunur(talep, 'baslat') && yetkili)
-                      || (anaTur !== 'formModal' && eylemGorunur(talep, 'mailGonder') && yetkili)
-                      || (anaTur !== 'yonetici' && eylemGorunur(talep, 'form') && yetkili)
-                      || (eylemGorunur(talep, 'teklif') && yetkili)
-                      || (eylemGorunur(talep, 'amir') && kullanici?.rol === 'ADMIN')
-                      || (eylemGorunur(talep, 'pdf') && yetkili) ? (
+                    {menuVarMi ? (
                       <>
                         <button
                           type="button"
@@ -846,7 +968,7 @@ export function SatinAlmaPazarArastirma() {
                         </button>
                         {menuAcik && (
                           <div className="pazar-menu" role="menu" aria-label={t('satinAlmaPazarArastirma.digerIslemler')}>
-                            {anaTur !== 'baslat' && eylemGorunur(talep, 'baslat') && yetkili && (
+                            {baslatMenuGoster && (
                               <button
                                 type="button"
                                 role="menuitem"
@@ -860,7 +982,7 @@ export function SatinAlmaPazarArastirma() {
                                 {t('satinAlmaPazarArastirma.anaTedarikciSec')}
                               </button>
                             )}
-                            {eylemGorunur(talep, 'teklif') && yetkili && (
+                            {teklifMenuGoster && (
                               <button
                                 type="button"
                                 role="menuitem"
@@ -874,7 +996,7 @@ export function SatinAlmaPazarArastirma() {
                                 {t('satinAlmaPazarArastirma.teklifKaydet')}
                               </button>
                             )}
-                            {anaTur !== 'formModal' && eylemGorunur(talep, 'mailGonder') && yetkili && (
+                            {formMenuGoster && (
                               <button
                                 type="button"
                                 role="menuitem"
@@ -889,7 +1011,7 @@ export function SatinAlmaPazarArastirma() {
                                 {t('satinAlmaPazarArastirma.anaFormIslemleri')}
                               </button>
                             )}
-                            {anaTur !== 'yonetici' && eylemGorunur(talep, 'form') && yetkili && (
+                            {yoneticiMenuGoster && (
                               <button
                                 type="button"
                                 role="menuitem"
@@ -903,7 +1025,7 @@ export function SatinAlmaPazarArastirma() {
                                 {t('satinAlmaPazarArastirma.anaYoneticiyeGonder')}
                               </button>
                             )}
-                            {eylemGorunur(talep, 'amir') && kullanici?.rol === 'ADMIN' && (
+                            {amirMenuGoster && (
                               <button
                                 type="button"
                                 role="menuitem"
@@ -917,7 +1039,7 @@ export function SatinAlmaPazarArastirma() {
                                 {t('satinAlmaPazarArastirma.amirOnay')}
                               </button>
                             )}
-                            {eylemGorunur(talep, 'pdf') && yetkili && (
+                            {pdfMenuGoster && (
                               <button
                                 type="button"
                                 role="menuitem"
@@ -928,7 +1050,21 @@ export function SatinAlmaPazarArastirma() {
                                 }}
                                 disabled={yukleniyor || islemde !== null || pdfIndiriliyor}
                               >
-                                {t('satinAlmaPazarArastirma.pdfIndir')}
+                                {t('satinAlmaPazarArastarma.pdfIndir')}
+                              </button>
+                            )}
+                            {fkfSofMenuGoster && (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="pazar-menu-oge"
+                                onClick={() => {
+                                  setAcikMenuId(null);
+                                  void fkfSofIndirIslem(talep);
+                                }}
+                                disabled={yukleniyor || islemde !== null}
+                              >
+                                {t('satinAlmaPazarArastirma.fkfSofIndir')}
                               </button>
                             )}
                           </div>
@@ -937,9 +1073,10 @@ export function SatinAlmaPazarArastirma() {
                     ) : null}
                     {anaTur === null
                       && !eylemGorunur(talep, 'baslat')
-                      && !eylemGorunur(talep, 'teklif')
-                      && !eylemGorunur(talep, 'mailGonder')
+                      && (bitenSatir || asama.kod === 'YONETICI_BEKLIYOR' || !eylemGorunur(talep, 'teklif'))
+                      && (bitenSatir || !eylemGorunur(talep, 'mailGonder'))
                       && !eylemGorunur(talep, 'form')
+                      && !fkfSofMenuGoster
                       && !eylemGorunur(talep, 'pdf') && (
                         <span className="soluk">—</span>
                       )}

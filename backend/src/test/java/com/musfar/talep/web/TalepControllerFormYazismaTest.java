@@ -60,25 +60,27 @@ class TalepControllerFormYazismaTest {
 
     @Test
     void satinalmaFormuGonderUcuServisiCagirir() throws Exception {
-        when(talepServisi.satinalmaFormuGonder(eq(1L), eq(6L), eq(List.of(10L, 11L))))
-                .thenReturn(List.of(new TedarikciFormGonderimDto(10L, "fthsvr2026", "fthsvr2026@gmail.com",
-                        true, LocalDateTime.now(), null, false)));
+        when(talepServisi.satinalmaFormuGonder(eq(1L), eq(6L), eq(10L), eq("Ofis malzemesi"), eq("deneme-1"), any()))
+                .thenReturn(new TedarikciFormGonderimDto(10L, "fthsvr2026", "fthsvr2026@gmail.com",
+                        true, LocalDateTime.now(), null, false));
 
-        mockMvc.perform(post("/api/talepler/1/satinalma-formu-gonder")
-                        .contentType("application/json")
-                        .content("{\"tedarikciIdList\":[10,11]}")
+        mockMvc.perform(multipart("/api/talepler/1/satinalma-formu-gonder")
+                        .param("tedarikciId", "10")
+                        .param("disTanim", "Ofis malzemesi")
+                        .param("denemeKimligi", "deneme-1")
                         .requestAttr(OturumFiltresi.KULLANICI_ATTR, kullanici(6L, Rol.SATIN_ALMA)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].ePosta").value("fthsvr2026@gmail.com"));
 
-        verify(talepServisi).satinalmaFormuGonder(1L, 6L, List.of(10L, 11L));
+        verify(talepServisi).satinalmaFormuGonder(1L, 6L, 10L, "Ofis malzemesi", "deneme-1", null);
     }
 
     @Test
     void girisYoksaFormGonderim401Doner() throws Exception {
-        mockMvc.perform(post("/api/talepler/1/satinalma-formu-gonder")
-                        .contentType("application/json")
-                        .content("{\"tedarikciIdList\":[10]}"))
+        mockMvc.perform(multipart("/api/talepler/1/satinalma-formu-gonder")
+                        .param("tedarikciId", "10")
+                        .param("disTanim", "Ofis malzemesi")
+                        .param("denemeKimligi", "deneme-1"))
                 .andExpect(status().isUnauthorized());
     }
 
