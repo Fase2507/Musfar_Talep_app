@@ -265,7 +265,7 @@ class TalepServiceSatinAlmaTest {
                         new Object[]{Durum.SATIN_ALINDI, true, 1L, new BigDecimal("200.00")},
                         new Object[]{Durum.TESLIM_EDILDI, true, 1L, new BigDecimal("300.00")}));
 
-        var ozet = servis.satinAlmaOzet();
+        var ozet = servis.satinAlmaOzet(null, null);
 
         assertThat(ozet.toplamTutar()).isEqualByComparingTo(new BigDecimal("600.00"));
         assertThat(ozet.bekleyenSayisi()).isEqualTo(1);

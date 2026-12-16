@@ -509,8 +509,12 @@ export function kuyrukSirala(siralar: Map<number, number>): Promise<void> {
   });
 }
 
-export function satinAlmaOzet(): Promise<SatinAlmaOzet> {
-  return istek<SatinAlmaOzet>('/satin-alma/ozet');
+export function satinAlmaOzet(filtre: { durum?: string; birim?: string } = {}): Promise<SatinAlmaOzet> {
+  const p = new URLSearchParams();
+  if (filtre.durum) p.set('durum', filtre.durum);
+  if (filtre.birim) p.set('birim', filtre.birim);
+  const s = p.toString();
+  return istek<SatinAlmaOzet>(`/satin-alma/ozet${s ? `?${s}` : ''}`);
 }
 
 export function talepOlustur(veri: FormData): Promise<Talep> {

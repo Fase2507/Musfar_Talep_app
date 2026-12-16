@@ -341,6 +341,14 @@ export function TalepDetay() {
     talep.durum === 'YENI';
   const kararHedefi = kararVerilebilir ? 'karar-paneli' : 'ikinci-onay-paneli';
   const kararBilgisiVar = talep.kararVerenAd !== null || talep.kararTarihi !== null;
+  const yoneticiOnayTarihi = talep.etkinAmirOnayTarihi ?? talep.amirOnayTarihi;
+  const yoneticiOnayNotu = talep.etkinAmirOnayNotu ?? talep.amirOnayNotu;
+  const yoneticiOnayiVar = yoneticiOnayTarihi != null
+    || (yoneticiOnayNotu != null && yoneticiOnayNotu.trim() !== '')
+    || talep.etkinAmirOnayVerenAd != null;
+  const satinAlmaGecmisiVar = talep.satinAlmaTarihi !== null || talep.satinAlanAd !== null;
+  const teslimGecmisiVar = talep.teslimTarihi !== null || talep.teslimEdenAd !== null;
+  const gecmisVar = yoneticiOnayiVar || satinAlmaGecmisiVar || teslimGecmisiVar;
   const silinebilir =
     kullanici !== null &&
     (kullanici.rol === 'ADMIN' ||
@@ -525,6 +533,62 @@ export function TalepDetay() {
                   <div>
                     <dt>{t('detay.ikinciOnayNotu')}</dt>
                     <dd>{talep.onay2Notu}</dd>
+                  </div>
+                )}
+              </>
+            )}
+          </dl>
+        </section>
+      )}
+
+      {gecmisVar && (
+        <section className="detay-kart">
+          <h2>{t('detay.gecmis')}</h2>
+          <dl className="bilgi-listesi">
+            {yoneticiOnayiVar && (
+              <>
+                {talep.etkinAmirOnayVerenAd && (
+                  <div>
+                    <dt>{t('detay.yoneticiOnayVeren')}</dt>
+                    <dd>{talep.etkinAmirOnayVerenAd}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>{t('detay.yoneticiOnayTarihi')}</dt>
+                  <dd>{tarihBicimle(yoneticiOnayTarihi, dil) ?? t('genel.bosDeger')}</dd>
+                </div>
+                {yoneticiOnayNotu && (
+                  <div>
+                    <dt>{t('detay.yoneticiOnayNotu')}</dt>
+                    <dd>{yoneticiOnayNotu}</dd>
+                  </div>
+                )}
+              </>
+            )}
+            {satinAlmaGecmisiVar && (
+              <>
+                <div>
+                  <dt>{t('detay.satinAlmaTarihi')}</dt>
+                  <dd>{tarihBicimle(talep.satinAlmaTarihi, dil) ?? t('genel.bosDeger')}</dd>
+                </div>
+                {talep.satinAlanAd && (
+                  <div>
+                    <dt>{t('detay.satinAlan')}</dt>
+                    <dd>{talep.satinAlanAd}</dd>
+                  </div>
+                )}
+              </>
+            )}
+            {teslimGecmisiVar && (
+              <>
+                <div>
+                  <dt>{t('detay.teslimTarihi')}</dt>
+                  <dd>{tarihBicimle(talep.teslimTarihi, dil) ?? t('genel.bosDeger')}</dd>
+                </div>
+                {talep.teslimEdenAd && (
+                  <div>
+                    <dt>{t('detay.teslimEden')}</dt>
+                    <dd>{talep.teslimEdenAd}</dd>
                   </div>
                 )}
               </>

@@ -97,8 +97,7 @@ function UstBar() {
               {t('menu.satinAlmaKuyrugu')}
               {badge > 0 && (
                 <span className="menu-rozet">
-                  {badge}
-                  {kullanici.rol === 'SATIN_ALMA'
+                  {badge} {kullanici.rol === 'SATIN_ALMA'
                     ? t('satinAlma.bekleyen')
                     : t('menu.ikinciOnayBekliyor')}
                 </span>
@@ -108,7 +107,7 @@ function UstBar() {
           {(kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA') && (
             <NavLink to="/satin-alma/pazar-arastirma">{t('menu.satinAlmaPazarArastirma')}</NavLink>
           )}
-          {(kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA' || kullanici.rol === 'BIRIM_AMIRI') && (
+          {(kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA') && (
             <NavLink to="/form-onaylar">
               {t('menu.formOnayYazismalar')}
             </NavLink>
@@ -190,7 +189,7 @@ function Rotalar() {
           <Route
             path="/form-onaylar"
             element={
-              kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA' || kullanici.rol === 'BIRIM_AMIRI'
+              kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA'
                 ? <FormOnayYazismalar />
                 : <div className="uyari uyari-hata">{t('formOnay.yetkisiz')}</div>
             }

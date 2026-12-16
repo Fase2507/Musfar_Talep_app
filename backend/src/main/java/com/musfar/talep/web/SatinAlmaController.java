@@ -62,9 +62,11 @@ public class SatinAlmaController {
     }
 
     @GetMapping("/ozet")
-    public SatinAlmaOzet ozet(HttpServletRequest request) {
+    public SatinAlmaOzet ozet(HttpServletRequest request,
+                             @RequestParam(required = false) String durum,
+                             @RequestParam(required = false) String birim) {
         Kullanici kullanici = kullanici(request);
         kuyrukYetkisi(kullanici);
-        return talepServisi.satinAlmaOzet();
+        return talepServisi.satinAlmaOzet(durum, birim);
     }
 }

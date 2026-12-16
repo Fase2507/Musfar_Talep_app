@@ -273,7 +273,7 @@ class TalepServiceFormGonderimTest {
 
     @Test
     void amirOnayiKararBilgileriniIsler() {
-        Kullanici amir = kullanici(5L, Rol.BIRIM_AMIRI, "Murat Demir", "İdari İşler");
+        Kullanici amir = kullanici(5L, Rol.ADMIN, "Murat Demir", "İdari İşler");
         when(kimlikServisi.bul(5L)).thenReturn(amir);
         when(talepler.findByIdAndSilindiFalse(1L)).thenReturn(Optional.of(talep));
         TalepTedarikciFormu form = new TalepTedarikciFormu();
@@ -300,7 +300,7 @@ class TalepServiceFormGonderimTest {
 
     @Test
     void amirReddiNotsuzKabulEdilmez() {
-        Kullanici amir = kullanici(5L, Rol.BIRIM_AMIRI, "Murat Demir", "İdari İşler");
+        Kullanici amir = kullanici(5L, Rol.ADMIN, "Murat Demir", "İdari İşler");
         when(kimlikServisi.bul(5L)).thenReturn(amir);
         when(talepler.findByIdAndSilindiFalse(1L)).thenReturn(Optional.of(talep));
         TalepTedarikciFormu form = new TalepTedarikciFormu();
@@ -318,18 +318,16 @@ class TalepServiceFormGonderimTest {
     }
 
     @Test
-    void birimAmiriKendiBirimininYazismalariniGorur() {
+    void birimAmiriYazismalariGoremez() {
         Kullanici amir = kullanici(5L, Rol.BIRIM_AMIRI, "Murat Demir", "İdari İşler");
         when(kimlikServisi.bul(5L)).thenReturn(amir);
         when(talepler.findByIdAndSilindiFalse(1L)).thenReturn(Optional.of(talep));
-        when(talepTedarikciler.findByTalepIdOrderByTeklifIstemeTarihiDesc(1L)).thenReturn(List.of(iliski1));
-        when(formKayitlari.talebeGoreListele(1L)).thenReturn(List.of());
-        when(tedarikciler.findById(10L)).thenReturn(Optional.of(tedarikci1));
 
-        var yazismalar = talepServisi.tedarikciFormlari(1L, 5L);
+        ApiException hata = assertThrows(ApiException.class,
+                () -> talepServisi.tedarikciFormlari(1L, 5L));
 
-        assertEquals(1, yazismalar.size());
-        assertEquals("fthsvr2026", yazismalar.get(0).tedarikciAdi());
+        assertEquals(HttpStatus.FORBIDDEN, hata.getDurum());
+        assertEquals("talep.yazismaYetkisiz", hata.getHataKodu());
     }
 
     @Test

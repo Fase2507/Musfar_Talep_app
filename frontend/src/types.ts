@@ -67,9 +67,14 @@ export interface Talep {
 
 export interface SatinAlmaOzet {
   toplamTutar: number | null;
+  bekleyenTutar: number | null;
+  satinAlinanTutar: number | null;
+  teslimEdilenTutar: number | null;
   bekleyenSayisi: number;
   satinAlinanSayisi: number;
   teslimEdilenSayisi: number;
+  filtreliTutar: number;
+  filtreliAdet: number;
 }
 
 export interface SatinAlmaKuyruguFiltresi {
@@ -275,6 +280,7 @@ export function tarihBicimle(iso: string | null | undefined, dil: string | undef
   return new Intl.DateTimeFormat(dilKodu(dil), {
     dateStyle: 'medium',
     timeStyle: 'short',
+    timeZone: 'Europe/Istanbul',
   }).format(tarih);
 }
 

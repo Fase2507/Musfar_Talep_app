@@ -146,13 +146,16 @@ export function TalepListesi() {
   }, [durum, kategori, arama, kapsam, aciliyet, ikinciOnay, zamanAraligi, siralama, esik, degisimSayaci]);
 
   function tasinabilirMi(talep: Talep): boolean {
-    if (talep.durum !== 'YENI') {
-      return false;
-    }
     if (!kullanici) {
       return false;
     }
-    if (kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA') {
+    if (kullanici.rol === 'ADMIN') {
+      return true;
+    }
+    if (talep.durum !== 'YENI') {
+      return false;
+    }
+    if (kullanici.rol === 'SATIN_ALMA') {
       return true;
     }
     return talep.talepEdenId === kullanici.id;
@@ -269,7 +272,7 @@ export function TalepListesi() {
         />
         <select value={durum} onChange={(e) => setDurum(e.target.value)} aria-label={t('liste.durumAria')}>
           <option value="">{t('liste.tumDurumlar')}</option>
-          {DURUM_KODLARI.map((d) => (
+          {DURUM_KODLARI.filter((d) => d !== 'ONAY_BEKLIYOR').map((d) => (
             <option key={d} value={d}>
               {t(`durum.${d}`)}
             </option>

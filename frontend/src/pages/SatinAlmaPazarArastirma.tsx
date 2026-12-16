@@ -105,6 +105,9 @@ function asamaBul(talep: Talep): AsamaBilgisi {
     return { kod: 'REDDEDILDI', gerekce: talep.redGerekcesi ?? talep.amirOnayNotu ?? undefined };
   }
   const bekleyenForm = talep.bekleyenFormSayisi ?? 0;
+  if (bekleyenForm > 0 && d !== 'TEKLIF_ALINDI') {
+    return { kod: 'YONETICI_BEKLIYOR' };
+  }
   if (
     talep.etkinAmirFormDurumu === 'REDDEDILDI'
     && bekleyenForm === 0
@@ -112,11 +115,11 @@ function asamaBul(talep: Talep): AsamaBilgisi {
   ) {
     return { kod: 'REDDEDILDI', gerekce: talep.etkinAmirOnayNotu ?? undefined };
   }
-  if (d === 'AMIR_ONAYI_BEKLIYOR' || (bekleyenForm > 0 && d !== 'TEKLIF_ALINDI')) {
-    return { kod: 'YONETICI_BEKLIYOR' };
-  }
-  if (d === 'ONAYLANDI' || talep.etkinAmirFormDurumu === 'ONAYLANDI') {
+  if (d === 'ONAYLANDI' || (talep.etkinAmirFormDurumu === 'ONAYLANDI' && bekleyenForm === 0)) {
     return { kod: 'SATIN_ALINACAK' };
+  }
+  if (d === 'AMIR_ONAYI_BEKLIYOR') {
+    return { kod: 'YONETICI_BEKLIYOR' };
   }
   if (d === 'TEKLIF_ALINDI') {
     return { kod: 'TEKLIF_ALINDI' };
@@ -149,8 +152,20 @@ function beklemeGunuHesapla(createdAt: string | undefined): number | null {
 function enDusukTeklif(secimler: TedarikciSecim[]): number | null {
   const fiyatlar = secimler
     .map((secim) => secim.teklifFiyati)
-    .filter((fiyat): fiyat is number => fiyat != null);
+    .filter((fiyat): fiyat is number => fiyat != null && fiyat > 0);
   return fiyatlar.length > 0 ? Math.min(...fiyatlar) : null;
+}
+
+function hesaplananTutar(talep: Talep, enDusukFiyat: number | null | undefined): number | null {
+  if (talep.miktar == null || talep.miktar <= 0) {
+    return null;
+  }
+  const adaylar = [enDusukFiyat, talep.teklifFiyati]
+    .filter((fiyat): fiyat is number => fiyat != null && fiyat > 0);
+  if (adaylar.length === 0) {
+    return null;
+  }
+  return Math.min(...adaylar) * talep.miktar;
 }
 
 export function SatinAlmaPazarArastirma() {
@@ -181,7 +196,9 @@ export function SatinAlmaPazarArastirma() {
   const [onayGerekce, setOnayGerekce] = useState('');
 
   const [secimTalepId, setSecimTalepId] = useState<number | null>(null);
+  const [yoneticiGonderimTalebi, setYoneticiGonderimTalebi] = useState<Talep | null>(null);
   const [tedarikciAdlari, setTedarikciAdlari] = useState<Record<number, string>>({});
+  const [tedarikciEnDusukFiyatlari, setTedarikciEnDusukFiyatlari] = useState<Record<number, number | null>>({});
   const [tedarikciYuklenen, setTedarikciYuklenen] = useState<Set<number>>(new Set());
   const [formGonderimTalep, setFormGonderimTalep] = useState<Talep | null>(null);
 
@@ -216,25 +233,35 @@ export function SatinAlmaPazarArastirma() {
       setTalepler(filtreli);
 
       const bekleyen = filtreli.filter(
-        (t) => t.satinAlmaFormuDurumu != null
-          && t.satinAlmaFormuDurumu !== 'BEKLIYOR'
-          && !tedarikciYuklenen.has(t.id),
+        (t) => !tedarikciYuklenen.has(t.id)
+          && ((t.satinAlmaFormuDurumu != null && t.satinAlmaFormuDurumu !== 'BEKLIYOR')
+            || t.durum === 'TESLIM_EDILDI'
+            || t.durum === 'SATIN_ALINDI'
+            || t.teslimEdildiMi
+            || t.satinAlindiMi
+            || (t.miktar != null && t.miktar > 0)),
       );
       if (bekleyen.length > 0) {
         const adlar = { ...tedarikciAdlari };
+        const fiyatlar = { ...tedarikciEnDusukFiyatlari };
         const yeniler = new Set(tedarikciYuklenen);
         await Promise.all(
           bekleyen.map(async (talep) => {
             try {
               const secimler = await talepTedarikcileri(talep.id);
               adlar[talep.id] = secimler.map((s) => s.ad).join(', ');
+              fiyatlar[talep.id] = enDusukTeklif(secimler);
+              yeniler.add(talep.id);
             } catch {
-              adlar[talep.id] = '-';
+              if (talep.tedarikciListesi && talep.tedarikciListesi.trim()) {
+                adlar[talep.id] = talep.tedarikciListesi.trim();
+              }
+              fiyatlar[talep.id] = fiyatlar[talep.id] ?? null;
             }
-            yeniler.add(talep.id);
           }),
         );
         setTedarikciAdlari(adlar);
+        setTedarikciEnDusukFiyatlari(fiyatlar);
         setTedarikciYuklenen(yeniler);
       }
     } catch (e) {
@@ -498,9 +525,11 @@ export function SatinAlmaPazarArastirma() {
     setHata(null);
     try {
       await satinalmaFormuOlustur(talep.id);
+      setYoneticiGonderimTalebi(null);
       setBildirim(t('satinAlmaPazarArastirma.formOlusturuldu'));
       yukle();
     } catch (e) {
+      setYoneticiGonderimTalebi(null);
       setHata(e);
     } finally {
       setIslemde(null);
@@ -616,14 +645,25 @@ export function SatinAlmaPazarArastirma() {
   };
 
   const tedarikciAdListesi = (talep: Talep): string[] => {
-    if (talep.satinAlmaFormuDurumu == null || talep.satinAlmaFormuDurumu === 'BEKLIYOR') {
-      return [];
-    }
+    const dtoListesi = talep.tedarikciListesi?.trim() ?? '';
     const ham = tedarikciAdlari[talep.id];
-    if (!ham || ham === '-') {
+    const bitenSatir = talep.durum === 'TESLIM_EDILDI' || talep.teslimEdildiMi
+      || talep.durum === 'SATIN_ALINDI' || talep.satinAlindiMi
+      || talep.durum === 'REDDEDILDI';
+    const kaynak = dtoListesi && dtoListesi !== '-'
+      ? dtoListesi
+      : ham && ham !== '-'
+        ? ham
+        : '';
+    if (!kaynak) {
       return [];
     }
-    return ham.split(', ').map((ad) => ad.trim()).filter(Boolean);
+    if (!bitenSatir
+      && (talep.satinAlmaFormuDurumu == null || talep.satinAlmaFormuDurumu === 'BEKLIYOR')
+      && !dtoListesi) {
+      return [];
+    }
+    return kaynak.split(/[,;]/).map((ad) => ad.trim()).filter(Boolean);
   };
 
   const anaIslemTuru = (talep: Talep): 'baslat' | 'formModal' | 'yonetici' | null => {
@@ -854,6 +894,7 @@ export function SatinAlmaPazarArastirma() {
                 eylemGorunur(talep, 'amir') && kullanici?.rol === 'ADMIN';
               const pdfMenuGoster = eylemGorunur(talep, 'pdf') && yetkili;
               const fkfSofMenuGoster = !bitenSatir && yetkili;
+              const kuyrugaGitMenuGoster = asama.kod === 'SATIN_ALINACAK' && yetkili;
               const menuVarMi =
                 baslatMenuGoster
                 || teklifMenuGoster
@@ -861,7 +902,8 @@ export function SatinAlmaPazarArastirma() {
                 || yoneticiMenuGoster
                 || amirMenuGoster
                 || pdfMenuGoster
-                || fkfSofMenuGoster;
+                || fkfSofMenuGoster
+                || kuyrugaGitMenuGoster;
               return (
               <tr key={talep.id}>
                 <td data-etiket={t('satinAlmaPazarArastirma.tabloTalep')}>
@@ -886,10 +928,10 @@ export function SatinAlmaPazarArastirma() {
                 <td data-etiket={t('satinAlmaPazarArastirma.tabloBirim')}>{talep.birim}</td>
                 <td data-etiket={t('satinAlmaPazarArastirma.tabloKategori')}>{t(`kategori.${talep.kategori}`, { defaultValue: talep.kategori })}</td>
                 <td data-etiket={t('satinAlmaPazarArastirma.tabloTutar')}>
-                  {tutarBicimle(talep.tutarTahmini, dil) ?? (
+                  {tutarBicimle(hesaplananTutar(talep, tedarikciEnDusukFiyatlari[talep.id]), dil) ?? (
                     <span className="soluk">{t('satinAlmaPazarArastirma.tutarYok')}</span>
                   )}
-                  {talep.tutarTahmini != null && talep.miktar != null && (
+                  {hesaplananTutar(talep, tedarikciEnDusukFiyatlari[talep.id]) != null && talep.miktar != null && (
                     <span className="soluk satir-miktar">
                       {' • '}{t('satinAlmaPazarArastirma.adetKisa', { miktar: talep.miktar })}
                     </span>
@@ -947,7 +989,10 @@ export function SatinAlmaPazarArastirma() {
                       <button
                         type="button"
                         className="dugme kucuk pazar-ana-dugme"
-                        onClick={() => formuOlustur(talep)}
+                        onClick={() => {
+                          setHata(null);
+                          setYoneticiGonderimTalebi(talep);
+                        }}
                         disabled={yukleniyor || islemde !== null}
                       >
                         {t('satinAlmaPazarArastirma.anaYoneticiyeGonder')}
@@ -1018,7 +1063,8 @@ export function SatinAlmaPazarArastirma() {
                                 className="pazar-menu-oge"
                                 onClick={() => {
                                   setAcikMenuId(null);
-                                  void formuOlustur(talep);
+                                  setHata(null);
+                                  setYoneticiGonderimTalebi(talep);
                                 }}
                                 disabled={yukleniyor || islemde !== null}
                               >
@@ -1067,6 +1113,19 @@ export function SatinAlmaPazarArastirma() {
                                 {t('satinAlmaPazarArastirma.fkfSofIndir')}
                               </button>
                             )}
+                            {kuyrugaGitMenuGoster && (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="pazar-menu-oge"
+                                onClick={() => {
+                                  setAcikMenuId(null);
+                                  navigate('/satin-alma/kuyruk');
+                                }}
+                              >
+                                {t('satinAlmaPazarArastirma.kuyrugaGit')}
+                              </button>
+                            )}
                           </div>
                         )}
                       </>
@@ -1077,6 +1136,7 @@ export function SatinAlmaPazarArastirma() {
                       && (bitenSatir || !eylemGorunur(talep, 'mailGonder'))
                       && !eylemGorunur(talep, 'form')
                       && !fkfSofMenuGoster
+                      && !kuyrugaGitMenuGoster
                       && !eylemGorunur(talep, 'pdf') && (
                         <span className="soluk">—</span>
                       )}
@@ -1119,8 +1179,41 @@ export function SatinAlmaPazarArastirma() {
           talep={formGonderimTalep}
           acik
           onKapat={() => setFormGonderimTalep(null)}
-          onUploaded={(talepId) => navigate('/form-onaylar', { state: { talepId } })}
+          onUploaded={() => { void yukle(); }}
         />
+      )}
+
+      {yoneticiGonderimTalebi != null && (
+        <div className="silme-dialog-arka" onClick={() => setYoneticiGonderimTalebi(null)}>
+          <div className="silme-dialog" onClick={(e) => e.stopPropagation()}>
+            <h2>{t('satinAlmaPazarArastirma.yoneticiGonderOnayBaslik')}</h2>
+            <div className="uyari uyari-bilgi karar-baglam">
+              <strong>{yoneticiGonderimTalebi.baslik}</strong>
+              <span>{t('satinAlmaPazarArastirma.yoneticiGonderOnayMetin')}</span>
+              <span>{t('satinAlmaPazarArastirma.yoneticiGonderOnayAdim')}</span>
+            </div>
+            <div className="form-alt" style={{ marginTop: 12 }}>
+              <button
+                type="button"
+                className="dugme ikincil"
+                onClick={() => setYoneticiGonderimTalebi(null)}
+                disabled={islemde === yoneticiGonderimTalebi.id}
+              >
+                {t('detay.vazgec')}
+              </button>
+              <button
+                type="button"
+                className="dugme"
+                onClick={() => void formuOlustur(yoneticiGonderimTalebi)}
+                disabled={islemde === yoneticiGonderimTalebi.id}
+              >
+                {islemde === yoneticiGonderimTalebi.id
+                  ? t('satinAlmaPazarArastirma.isleniyor')
+                  : t('satinAlmaPazarArastirma.yoneticiGonderOnayDugme')}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {teklifTalep != null && (
@@ -1149,13 +1242,13 @@ export function SatinAlmaPazarArastirma() {
                       const enUygun = teklifDusukFiyat != null && secim.teklifFiyati === teklifDusukFiyat;
                       return (
                         <tr key={secim.id}>
-                          <td>
+                          <td data-etiket={t('formOnay.tabloTedarikci')}>
                             <strong>{secim.ad}</strong>
                             <span className="soluk yazisma-eposta">
                               {secim.ePosta ?? t('formGonderim.ePostaYok')}
                             </span>
                           </td>
-                          <td>
+                          <td data-etiket={t('formOnay.tabloTeklifFiyati')}>
                             <input
                               type="number"
                               min="0"
@@ -1167,7 +1260,7 @@ export function SatinAlmaPazarArastirma() {
                               aria-label={`${secim.ad} ${t('satinAlmaPazarArastirma.fiyat')}`}
                             />
                           </td>
-                          <td>
+                          <td data-etiket={t('formOnay.tabloTeslimSuresi')}>
                             <input
                               className="teklif-girdi"
                               value={form.teslimSuresi}
@@ -1176,7 +1269,7 @@ export function SatinAlmaPazarArastirma() {
                               aria-label={`${secim.ad} ${t('satinAlmaPazarArastirma.teslimSuresi')}`}
                             />
                           </td>
-                          <td>
+                          <td data-etiket={t('satinAlmaPazarArastirma.not')}>
                             <input
                               className="teklif-girdi"
                               value={form.not}
@@ -1185,7 +1278,7 @@ export function SatinAlmaPazarArastirma() {
                               aria-label={`${secim.ad} ${t('satinAlmaPazarArastirma.not')}`}
                             />
                           </td>
-                          <td>
+                          <td data-etiket={t('formOnay.tabloFormDurumu')}>
                             {enUygun ? (
                               <span className="en-uygun-rozet">{t('formOnay.enUygunFiyat')}</span>
                             ) : secim.teklifFiyati == null ? (
@@ -1194,7 +1287,7 @@ export function SatinAlmaPazarArastirma() {
                               <span className="soluk">{t('satinAlmaFormuDurumu.TEKLIF_ALINDI')}</span>
                             )}
                           </td>
-                          <td>
+                          <td data-etiket={t('satinAlmaPazarArastirma.tabloIslem')}>
                             <button
                               type="button"
                               className="dugme kucuk"
@@ -1239,7 +1332,7 @@ export function SatinAlmaPazarArastirma() {
               <strong>{t('satinAlmaPazarArastirma.kararBaglam')}</strong>
               <span>{onayDialog.talep.baslik}</span>
               <span>
-                {t('satinAlmaPazarArastirma.tabloTutar')}: {tutarBicimle(onayDialog.talep.tutarTahmini, dil) ?? t('genel.bosDeger')}
+                {t('satinAlmaPazarArastirma.tabloTutar')}: {tutarBicimle(hesaplananTutar(onayDialog.talep, tedarikciEnDusukFiyatlari[onayDialog.talep.id]), dil) ?? t('genel.bosDeger')}
                 {onayDialog.talep.miktar != null && (
                   <>{' • '}{t('satinAlmaPazarArastirma.adetKisa', { miktar: onayDialog.talep.miktar })}</>
                 )}

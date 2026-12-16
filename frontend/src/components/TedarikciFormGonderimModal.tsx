@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { ApiHatasi, satinalmaFormuGonder, tedarikciFormlariGetir, tedarikciFormuDosyaIndir, tedarikciFormuYukle } from '../api';
 import { hataMetni } from '../hata';
 import { tarihBicimle } from '../types';
-import type { Talep, TalepTedarikciFormu, TedarikciFormYazisma } from '../types';
+import type { Talep, TalepTedarikciFormu, TedarikciFormGonderimSonucu, TedarikciFormYazisma } from '../types';
 
 interface Props {
   talep: Talep;
@@ -19,12 +19,14 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat, onUploaded }:
 
   const [yazismalar, setYazismalar] = useState<TedarikciFormYazisma[]>([]);
   const [yukleniyor, setYukleniyor] = useState(false);
-  const [gonderilen, setGonderilen] = useState<number | null>(null);
+  const [gonderilenler, setGonderilenler] = useState<Set<number>>(new Set());
+  const [topluGonderim, setTopluGonderim] = useState<{ toplam: number; tamamlanan: number } | null>(null);
   const [yukleniyorTedId, setYukleniyorTedId] = useState<number | null>(null);
   const [yuklemePaneli, setYuklemePaneli] = useState<number | null>(null);
   const [yuklemeNotu, setYuklemeNotu] = useState('');
   const [secilenDosya, setSecilenDosya] = useState<File | null>(null);
   const [hata, setHata] = useState<unknown>(null);
+  const [basari, setBasari] = useState<string | null>(null);
   const [disTanim, setDisTanim] = useState(talep.baslik ?? '');
   const [ozelDosyalar, setOzelDosyalar] = useState<Record<number, File | null>>({});
   const [dosyaGirisSurumleri, setDosyaGirisSurumleri] = useState<Record<number, number>>({});
@@ -35,6 +37,71 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat, onUploaded }:
       return crypto.randomUUID();
     }
     return `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+  };
+
+  const gonderimdeMi = (tedarikciId: number) => gonderilenler.has(tedarikciId);
+
+  const gonderimBaslat = (tedarikciId: number) => {
+    setGonderilenler((onceki) => new Set(onceki).add(tedarikciId));
+  };
+
+  const gonderimBitir = (tedarikciId: number) => {
+    setGonderilenler((onceki) => {
+      const sonraki = new Set(onceki);
+      sonraki.delete(tedarikciId);
+      return sonraki;
+    });
+  };
+
+  const satirGuncelle = (tedarikciId: number, sonuc: TedarikciFormGonderimSonucu) => {
+    setYazismalar((onceki) =>
+      onceki.map((y) =>
+        y.tedarikciId === tedarikciId
+          ? {
+              ...y,
+              formGonderildiMi: sonuc.gonderildiMi,
+              formGonderimTarihi: sonuc.gonderimTarihi,
+              formHataMesaji: sonuc.hataMesaji,
+            }
+          : y,
+      ),
+    );
+  };
+
+  const satirHata = (tedarikciId: number, mesaj: string) => {
+    setYazismalar((onceki) =>
+      onceki.map((y) =>
+        y.tedarikciId === tedarikciId
+          ? { ...y, formGonderildiMi: false, formGonderimTarihi: null, formHataMesaji: mesaj }
+          : y,
+      ),
+    );
+  };
+
+  const disTanimKontrol = (): string | null => {
+    const temizDisTanim = disTanim.trim();
+    if (!temizDisTanim) {
+      setHata('talep.disTanimZorunlu');
+      return null;
+    }
+    if (disTanim.includes('\n') || disTanim.includes('\r') || temizDisTanim.length > 80) {
+      setHata('talep.disTanimGecersiz');
+      return null;
+    }
+    return temizDisTanim;
+  };
+
+  const ozelDosyaKontrol = (tedarikciId: number): File | null | undefined => {
+    const ozelDosya = ozelDosyalar[tedarikciId] ?? null;
+    if (ozelDosya && !ozelDosya.name.toLowerCase().endsWith('.xlsx')) {
+      setHata('talep.formDosyaTuru');
+      return undefined;
+    }
+    if (ozelDosya && ozelDosya.size > 5 * 1024 * 1024) {
+      setHata('dosya.boyut');
+      return undefined;
+    }
+    return ozelDosya;
   };
 
   const yukle = useCallback(async () => {
@@ -54,6 +121,7 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat, onUploaded }:
       setDisTanim(talep.baslik ?? '');
       setOzelDosyalar({});
       setDosyaGirisSurumleri({});
+      setBasari(null);
       denemeKimlikleri.current = {};
       yukle();
     }
@@ -87,32 +155,26 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat, onUploaded }:
   };
 
   const gonder = async (tedarikciId: number) => {
-    const temizDisTanim = disTanim.trim();
-    if (!temizDisTanim) {
-      setHata('talep.disTanimZorunlu');
+    const temizDisTanim = disTanimKontrol();
+    if (temizDisTanim === null) {
       return;
     }
-    if (disTanim.includes('\n') || disTanim.includes('\r') || temizDisTanim.length > 80) {
-      setHata('talep.disTanimGecersiz');
-      return;
-    }
-    const ozelDosya = ozelDosyalar[tedarikciId] ?? null;
-    if (ozelDosya && !ozelDosya.name.toLowerCase().endsWith('.xlsx')) {
-      setHata('talep.formDosyaTuru');
-      return;
-    }
-    if (ozelDosya && ozelDosya.size > 5 * 1024 * 1024) {
-      setHata('dosya.boyut');
+    const ozelDosya = ozelDosyaKontrol(tedarikciId);
+    if (ozelDosya === undefined) {
       return;
     }
     const denemeKimligi = denemeKimlikleri.current[tedarikciId] ?? yeniDenemeKimligi();
     denemeKimlikleri.current[tedarikciId] = denemeKimligi;
-    setGonderilen(tedarikciId);
+    gonderimBaslat(tedarikciId);
     setHata(null);
+    setBasari(null);
     try {
-      await satinalmaFormuGonder(talep.id, tedarikciId, temizDisTanim, denemeKimligi, ozelDosya);
+      const sonuclar = await satinalmaFormuGonder(talep.id, tedarikciId, temizDisTanim, denemeKimligi, ozelDosya);
       denemeKimlikleri.current[tedarikciId] = yeniDenemeKimligi();
-      await yukle();
+      const sonuc = sonuclar.find((s) => s.tedarikciId === tedarikciId) ?? sonuclar[0];
+      if (sonuc) {
+        satirGuncelle(tedarikciId, sonuc);
+      }
       yuklemePaneliniAc(tedarikciId);
     } catch (e) {
       setHata(e);
@@ -121,8 +183,79 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat, onUploaded }:
         denemeKimlikleri.current[tedarikciId] = yeniDenemeKimligi();
       }
     } finally {
-      setGonderilen(null);
+      gonderimBitir(tedarikciId);
     }
+  };
+
+  const hepsineGonder = async () => {
+    if (topluGonderim) {
+      return;
+    }
+    const temizDisTanim = disTanimKontrol();
+    if (temizDisTanim === null) {
+      return;
+    }
+    const hedefler = yazismalar.filter((y) => y.ePosta && (!y.formGonderildiMi || Boolean(y.formHataMesaji)));
+    if (hedefler.length === 0) {
+      return;
+    }
+    const dosyalar = new Map<number, File | null>();
+    for (const y of hedefler) {
+      const ozelDosya = ozelDosyaKontrol(y.tedarikciId);
+      if (ozelDosya === undefined) {
+        return;
+      }
+      dosyalar.set(y.tedarikciId, ozelDosya);
+    }
+    setHata(null);
+    setBasari(null);
+    setTopluGonderim({ toplam: hedefler.length, tamamlanan: 0 });
+    let basarili = 0;
+    let hatali = 0;
+    for (const y of hedefler) {
+      const denemeKimligi = denemeKimlikleri.current[y.tedarikciId] ?? yeniDenemeKimligi();
+      denemeKimlikleri.current[y.tedarikciId] = denemeKimligi;
+      try {
+        const sonuclar = await satinalmaFormuGonder(
+          talep.id,
+          y.tedarikciId,
+          temizDisTanim,
+          denemeKimligi,
+          dosyalar.get(y.tedarikciId) ?? null,
+        );
+        const sonuc = sonuclar.find((s) => s.tedarikciId === y.tedarikciId) ?? sonuclar[0];
+        if (sonuc) {
+          satirGuncelle(y.tedarikciId, sonuc);
+          if (sonuc.gonderildiMi && !sonuc.hataMesaji) {
+            basarili++;
+          } else {
+            hatali++;
+          }
+        } else {
+          hatali++;
+          satirHata(y.tedarikciId, t('hata.bilinmeyen'));
+        }
+        denemeKimlikleri.current[y.tedarikciId] = yeniDenemeKimligi();
+      } catch (e) {
+        hatali++;
+        satirHata(y.tedarikciId, hataMetni(e, t));
+        const yanitsiz = e instanceof ApiHatasi && e.durumKodu === undefined;
+        if (!yanitsiz) {
+          denemeKimlikleri.current[y.tedarikciId] = yeniDenemeKimligi();
+        }
+      } finally {
+        setTopluGonderim((onceki) =>
+          onceki ? { ...onceki, tamamlanan: onceki.tamamlanan + 1 } : onceki,
+        );
+      }
+    }
+    await yukle();
+    setTopluGonderim(null);
+    setBasari(
+      hatali > 0
+        ? t('formGonderim.topluOzetKismi', { gonderilen: basarili, hatali })
+        : t('formGonderim.topluOzetBasarili', { sayi: basarili }),
+    );
   };
 
   const yuklemePaneliniAc = (tedarikciId: number) => {
@@ -130,6 +263,7 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat, onUploaded }:
     setSecilenDosya(null);
     setYuklemeNotu('');
     setHata(null);
+    setBasari(null);
   };
 
   const gelenFormuYukle = async (tedarikciId: number) => {
@@ -143,12 +277,14 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat, onUploaded }:
     }
     setYukleniyorTedId(tedarikciId);
     setHata(null);
+    setBasari(null);
     try {
       await tedarikciFormuYukle(talep.id, tedarikciId, secilenDosya, yuklemeNotu);
       setYuklemePaneli(null);
       setSecilenDosya(null);
       setYuklemeNotu('');
       await yukle();
+      setBasari(t('formGonderim.yuklendiMesaj'));
       onUploaded(talep.id);
     } catch (e) {
       setHata(e);
@@ -156,6 +292,8 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat, onUploaded }:
       setYukleniyorTedId(null);
     }
   };
+
+  const hedefSayisi = yazismalar.filter((y) => y.ePosta && (!y.formGonderildiMi || Boolean(y.formHataMesaji))).length;
 
   if (!acik) {
     return null;
@@ -165,15 +303,35 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat, onUploaded }:
     <div className="silme-dialog-arka" onClick={onKapat}>
       <div className="silme-dialog form-gonderim-dialog" onClick={(e) => e.stopPropagation()}>
         <h2>{t('formGonderim.baslik')}</h2>
+        <div className="form-gonderim-govde">
         <p className="soluk">{talep.baslik}</p>
         <p className="soluk">{t('formGonderim.akisAciklama')}</p>
 
         {hata !== null && <div className="uyari uyari-hata">{hataMetni(hata, t)}</div>}
+        {basari !== null && <div className="uyari uyari-basari">{basari}</div>}
 
         {yukleniyor && <p className="soluk">{t('formGonderim.yukleniyor')}</p>}
 
         {!yukleniyor && yazismalar.length > 0 && yazismalar[0].simulasyon && (
           <div className="uyari uyari-bilgi">{t('formGonderim.simulasyonNotu')}</div>
+        )}
+
+        {hedefSayisi > 0 && (
+          <div className="form-alt form-gonderim-toplu">
+            <button
+              type="button"
+              className="dugme kucuk"
+              onClick={hepsineGonder}
+              disabled={topluGonderim != null || gonderilenler.size > 0 || yukleniyorTedId != null}
+            >
+              {topluGonderim
+                ? t('formGonderim.topluGonderiliyor', {
+                    tamamlanan: Math.min(topluGonderim.tamamlanan + 1, topluGonderim.toplam),
+                    toplam: topluGonderim.toplam,
+                  })
+                : t('formGonderim.hepsineGonder', { sayi: hedefSayisi })}
+            </button>
+          </div>
         )}
 
         {yazismalar.map((y) => (
@@ -207,14 +365,14 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat, onUploaded }:
                     type="file"
                     accept=".xlsx"
                     onChange={(e) => ozelDosyaSec(y.tedarikciId, e.target.files?.[0] ?? null)}
-                    disabled={gonderilen === y.tedarikciId || yukleniyorTedId != null}
+                    disabled={topluGonderim != null || gonderimdeMi(y.tedarikciId) || yukleniyorTedId != null}
                   />
                   <span className="soluk">{(ozelDosyalar[y.tedarikciId] ?? null)?.name ?? t('formGonderim.dosyaYok')}</span>
                   <button
                     type="button"
                     className="dugme kucuk ikincil"
                     onClick={() => ozelDosyaTemizle(y.tedarikciId)}
-                    disabled={!ozelDosyalar[y.tedarikciId] || gonderilen === y.tedarikciId}
+                    disabled={topluGonderim != null || !ozelDosyalar[y.tedarikciId] || gonderimdeMi(y.tedarikciId)}
                   >
                     {t('formGonderim.temizle')}
                   </button>
@@ -239,7 +397,7 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat, onUploaded }:
                     type="text"
                     value={disTanim}
                     onChange={(e) => setDisTanim(e.target.value)}
-                    disabled={gonderilen === y.tedarikciId}
+                    disabled={topluGonderim != null || gonderimdeMi(y.tedarikciId)}
                   />
                 </div>
                 <div>{t('formGonderim.konu')}: {`Musfar Satın Alma Teklif Formu – ${disTanim.trim()}`}</div>
@@ -261,9 +419,9 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat, onUploaded }:
                     type="button"
                     className="dugme kucuk"
                     onClick={() => gonder(y.tedarikciId)}
-                    disabled={gonderilen != null || yukleniyorTedId != null}
+                    disabled={topluGonderim != null || gonderimdeMi(y.tedarikciId) || yukleniyorTedId != null}
                   >
-                    {gonderilen === y.tedarikciId
+                    {gonderimdeMi(y.tedarikciId)
                       ? t('formGonderim.gonderiliyor')
                       : y.formHataMesaji || y.formGonderildiMi
                         ? t('formGonderim.yenidenDene')
@@ -291,7 +449,7 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat, onUploaded }:
                   type="button"
                   className="dugme kucuk ikincil"
                   onClick={() => yuklemePaneliniAc(y.tedarikciId)}
-                  disabled={gonderilen != null || yukleniyorTedId != null}
+                  disabled={topluGonderim != null || gonderimdeMi(y.tedarikciId) || yukleniyorTedId != null}
                 >
                   {t('formGonderim.gelenFormuYukle')}
                 </button>
@@ -328,7 +486,7 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat, onUploaded }:
                       type="button"
                       className="dugme kucuk"
                       onClick={() => gelenFormuYukle(y.tedarikciId)}
-                      disabled={yukleniyorTedId != null || !secilenDosya}
+                      disabled={topluGonderim != null || yukleniyorTedId != null || !secilenDosya}
                     >
                       {yukleniyorTedId === y.tedarikciId
                         ? t('formGonderim.yukleniyor')
@@ -348,8 +506,9 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat, onUploaded }:
             </section>
           </div>
         ))}
+        </div>
 
-        <div className="form-alt" style={{ marginTop: 12 }}>
+        <div className="form-alt form-gonderim-alt">
           <button type="button" className="dugme ikincil" onClick={onKapat}>
             {t('formGonderim.kapat')}
           </button>

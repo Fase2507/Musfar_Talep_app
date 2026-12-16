@@ -52,12 +52,8 @@ export function SatinAlmaKuyrugu() {
     setYukleniyor(true);
     setHata(null);
     try {
-      const [liste, ozetSonuc] = await Promise.all([
-        kuyrukListele({ durum, birim: birimSecim, arama }),
-        satinAlmaOzet(),
-      ]);
+      const liste = await kuyrukListele({ durum, birim: birimSecim, arama });
       setTalepler(liste);
-      setOzet(ozetSonuc);
       const siralar = new Map<number, number>();
       liste.forEach((talep, index) => {
         siralar.set(talep.id, talep.sira ?? index + 1);
@@ -70,12 +66,34 @@ export function SatinAlmaKuyrugu() {
     }
   }, [durum, birimSecim, arama, yetkili]);
 
+  const ozetYukle = useCallback(async () => {
+    if (!yetkili) {
+      return;
+    }
+    try {
+      const ozetSonuc = await satinAlmaOzet({
+        durum: durum || undefined,
+        birim: birimSecim || undefined,
+      });
+      setOzet(ozetSonuc);
+    } catch (e) {
+      setHata(e);
+    }
+  }, [durum, birimSecim, yetkili]);
+
   useEffect(() => {
     if (!kullanici) {
       return;
     }
     yukle();
   }, [kullanici, yukle]);
+
+  useEffect(() => {
+    if (!kullanici) {
+      return;
+    }
+    ozetYukle();
+  }, [kullanici, ozetYukle]);
 
   if (!kullanici || !yetkili) {
     return null;
@@ -118,6 +136,17 @@ export function SatinAlmaKuyrugu() {
     return `${birOnay} \u2022 ${t('satinAlma.onayTamam')}`;
   };
 
+  const gosterimTutari = (talep: Talep): number | null => {
+    if (talep.teklifFiyati != null && talep.teklifFiyati > 0 && talep.miktar != null && talep.miktar > 0) {
+      return talep.teklifFiyati * talep.miktar;
+    }
+    return null;
+  };
+
+  const filtreEtiketi = [durum ? t(`durum.${durum}`) : null, birimSecim || null]
+    .filter(Boolean)
+    .join(' \u2022 ') || t('satinAlma.tumu');
+
   const satinAlOnayla = (talep: Talep) => setIslemPenceresi({ tur: 'satinAl', talep });
 
   const teslimEtOnayla = (talep: Talep) => setIslemPenceresi({ tur: 'teslimEt', talep });
@@ -139,6 +168,7 @@ export function SatinAlmaKuyrugu() {
       }
       setIslemPenceresi(null);
       yukle();
+      ozetYukle();
     } catch (e) {
       setHata(e);
       setIslemPenceresi(null);
@@ -188,20 +218,33 @@ export function SatinAlmaKuyrugu() {
         <h2>{t('satinAlma.ozet')}</h2>
         <div className="ozet-satiri">
           <div className="ozet-kutu">
-            <span className="ozet-deger">{tutarBicimle(ozet?.toplamTutar ?? null, dil)}</span>
+            <span className="ozet-deger">{tutarBicimle(ozet?.bekleyenTutar ?? null, dil)}</span>
+            <span className="ozet-etiket">{t('satinAlma.bekleyenTutar')}</span>
+            <span className="ozet-etiket">
+              {t('satinAlma.bekleyen')}: {ozet?.bekleyenSayisi ?? 0}
+            </span>
+          </div>
+          <div className="ozet-kutu">
+            <span className="ozet-deger">{tutarBicimle(ozet?.satinAlinanTutar ?? null, dil)}</span>
+            <span className="ozet-etiket">{t('satinAlma.satinAlinanTutar')}</span>
+            <span className="ozet-etiket">
+              {t('satinAlma.satinAlinan')}: {ozet?.satinAlinanSayisi ?? 0}
+            </span>
+          </div>
+          <div className="ozet-kutu">
+            <span className="ozet-deger">{tutarBicimle(ozet?.teslimEdilenTutar ?? null, dil)}</span>
+            <span className="ozet-etiket">{t('satinAlma.teslimEdilenTutar')}</span>
+            <span className="ozet-etiket">
+              {t('satinAlma.teslimEdilen')}: {ozet?.teslimEdilenSayisi ?? 0}
+            </span>
+          </div>
+          <div className="ozet-kutu ozet-kutu-vurgu">
+            <span className="ozet-deger">{tutarBicimle(ozet?.filtreliTutar ?? 0, dil)}</span>
             <span className="ozet-etiket">{t('satinAlma.toplamTutar')}</span>
-          </div>
-          <div className="ozet-kutu">
-            <span className="ozet-deger">{ozet?.bekleyenSayisi ?? 0}</span>
-            <span className="ozet-etiket">{t('satinAlma.bekleyen')}</span>
-          </div>
-          <div className="ozet-kutu">
-            <span className="ozet-deger">{ozet?.satinAlinanSayisi ?? 0}</span>
-            <span className="ozet-etiket">{t('satinAlma.satinAlinan')}</span>
-          </div>
-          <div className="ozet-kutu">
-            <span className="ozet-deger">{ozet?.teslimEdilenSayisi ?? 0}</span>
-            <span className="ozet-etiket">{t('satinAlma.teslimEdilen')}</span>
+            <span className="ozet-etiket">
+              {t('satinAlma.adet')}: {ozet?.filtreliAdet ?? 0}
+            </span>
+            <span className="ozet-etiket ozet-filtre-etiketi">{filtreEtiketi}</span>
           </div>
         </div>
       </div>
@@ -276,7 +319,7 @@ export function SatinAlmaKuyrugu() {
                 </td>
                 <td>{talep.birim}</td>
                 <td>{t(`kategori.${talep.kategori}`, { defaultValue: talep.kategori })}</td>
-                <td>{tutarBicimle(talep.tutarTahmini, dil)}</td>
+                <td>{tutarBicimle(gosterimTutari(talep), dil) ?? t('genel.bosDeger')}</td>
                 <td>
                   <DurumEtiketi durum={kuyrukDurumu(talep)} />
                 </td>
@@ -330,7 +373,7 @@ export function SatinAlmaKuyrugu() {
               : t('satinAlma.teslimEtOnay')
           }
           talepBasligi={islemPenceresi.talep.baslik}
-          tutar={tutarBicimle(islemPenceresi.talep.tutarTahmini, dil) ?? t('genel.bosDeger')}
+          tutar={tutarBicimle(gosterimTutari(islemPenceresi.talep), dil) ?? t('genel.bosDeger')}
           miktar={islemPenceresi.talep.miktar ?? null}
           onayEtiket={
             islemPenceresi.tur === 'satinAl'

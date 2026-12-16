@@ -20,6 +20,7 @@ function bicimTarih(iso: string | null | undefined, dil: string): string {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
+    timeZone: 'Europe/Istanbul',
   }).format(d);
 }
 
@@ -37,6 +38,7 @@ function bicimTarihSaat(iso: string | null | undefined, dil: string): string {
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone: 'Europe/Istanbul',
   }).format(d);
 }
 

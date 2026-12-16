@@ -8,7 +8,6 @@ import {
   satinAlmaEsigiGetir,
   satinAlmaEsigiGuncelle,
   talepGetir,
-  talepleriGetir,
   tedarikciFormlariGetir,
   tedarikciFormuDosyaIndir,
   tedarikciFormuAmirKarar,
@@ -28,8 +27,8 @@ export function FormOnayYazismalar() {
   const hedefTalepId = (konum.state as { talepId?: number } | null)?.talepId ?? null;
 
   const yetkiliRol =
-    kullanici?.rol === 'ADMIN' || kullanici?.rol === 'SATIN_ALMA' || kullanici?.rol === 'BIRIM_AMIRI';
-  const amirYetkisi = kullanici?.rol === 'ADMIN' || kullanici?.rol === 'BIRIM_AMIRI';
+    kullanici?.rol === 'ADMIN' || kullanici?.rol === 'SATIN_ALMA';
+  const amirYetkisi = kullanici?.rol === 'ADMIN';
   const satinAlmaYetkisi = kullanici?.rol === 'ADMIN' || kullanici?.rol === 'SATIN_ALMA';
 
   const [talepler, setTalepler] = useState<Talep[]>([]);
@@ -43,8 +42,10 @@ export function FormOnayYazismalar() {
     kayitId: number;
     onay: boolean;
     tedarikciAdi: string;
+    teklifFiyati: number | null;
     form: TalepTedarikciFormu | null;
   } | null>(null);
+  const [talepArama, setTalepArama] = useState('');
   const [kararNotu, setKararNotu] = useState('');
   const [esikDeger, setEsikDeger] = useState('');
   const [esikKaydediliyor, setEsikKaydediliyor] = useState(false);
@@ -66,9 +67,7 @@ export function FormOnayYazismalar() {
       setYukleniyor(true);
       setHata(null);
       try {
-        const liste = kullanici.rol === 'BIRIM_AMIRI'
-          ? await talepleriGetir({ birim: kullanici.birim })
-          : await kuyrukListele({});
+        const liste = await kuyrukListele({});
          const ilgili = liste.filter((talep) => {
            const d = talep.satinAlmaFormuDurumu;
            return d != null && d !== 'BEKLIYOR';
@@ -125,6 +124,16 @@ export function FormOnayYazismalar() {
   }, [seciliTalepId, yazismalariYukle]);
 
   const seciliTalep = talepler.find((talep) => talep.id === seciliTalepId) ?? null;
+  const aramaMetni = talepArama.trim().toLocaleLowerCase('tr-TR');
+  const filtreliTalepler = aramaMetni
+    ? talepler.filter((talep) =>
+        String(talep.id).includes(aramaMetni)
+        || `#${talep.id}`.includes(aramaMetni)
+        || talep.baslik.toLocaleLowerCase('tr-TR').includes(aramaMetni))
+    : talepler;
+  const gorunenTalepler = seciliTalep != null && !filtreliTalepler.some((t) => t.id === seciliTalep.id)
+    ? [seciliTalep, ...filtreliTalepler]
+    : filtreliTalepler;
   const bekleyenFormSayisi = yazismalar.reduce(
     (toplam, yazisma) =>
       toplam + yazisma.formlar.filter((form) => form.amirDurumu === 'BEKLIYOR').length,
@@ -257,6 +266,13 @@ export function FormOnayYazismalar() {
       )}
 
       <div className="filtreler">
+        <input
+          type="search"
+          value={talepArama}
+          onChange={(e) => setTalepArama(e.target.value)}
+          placeholder={t('formOnay.talepAraPlaceholder')}
+          aria-label={t('formOnay.talepAraPlaceholder')}
+        />
         <select
           value={seciliTalepId ?? ''}
           onChange={(e) => setSeciliTalepId(Number(e.target.value))}
@@ -265,7 +281,7 @@ export function FormOnayYazismalar() {
           <option value="" disabled>
             {t('formOnay.talepSecim')}
           </option>
-           {talepler.map((talep) => (
+           {gorunenTalepler.map((talep) => (
              <option key={talep.id} value={talep.id}>
                #{talep.id} — {talep.baslik}
                {(talep.bekleyenFormSayisi ?? 0) > 0 ? ` (${talep.bekleyenFormSayisi} ${t('menu.gelenForm')})` : ''}
@@ -415,6 +431,7 @@ export function FormOnayYazismalar() {
                             kayitId: form.id,
                             onay: true,
                             tedarikciAdi: y.tedarikciAdi,
+                            teklifFiyati: y.teklifFiyati,
                             form,
                           });
                           setKararNotu('');
@@ -431,6 +448,7 @@ export function FormOnayYazismalar() {
                             kayitId: form.id,
                             onay: false,
                             tedarikciAdi: y.tedarikciAdi,
+                            teklifFiyati: y.teklifFiyati,
                             form,
                           });
                           setKararNotu('');
@@ -468,8 +486,19 @@ export function FormOnayYazismalar() {
             <div className="uyari uyari-bilgi karar-baglam">
               <strong>{seciliTalep?.baslik}</strong>
               <span>
-                {t('satinAlmaPazarArastirma.tabloTutar')}: {tutarBicimle(seciliTalep?.tutarTahmini ?? null, dil) ?? t('genel.bosDeger')}
-                {' • '}{t('satinAlmaPazarArastirma.tabloTedarikciler')}: {kararDialog.tedarikciAdi}
+                {t('formOnay.birimFiyat')}: {tutarBicimle(kararDialog.teklifFiyati, dil) ?? t('genel.bosDeger')}
+                {' • '}{t('formOnay.toplamTutar')}: {
+                  kararDialog.teklifFiyati != null && kararDialog.teklifFiyati > 0
+                    && seciliTalep?.miktar != null && seciliTalep.miktar > 0
+                    ? (tutarBicimle(kararDialog.teklifFiyati * seciliTalep.miktar, dil) ?? t('genel.bosDeger'))
+                    : t('genel.bosDeger')
+                }
+                {seciliTalep?.miktar != null && (
+                  <>{' • '}{t('satinAlmaPazarArastirma.adetKisa', { miktar: seciliTalep.miktar })}</>
+                )}
+              </span>
+              <span>
+                {t('satinAlmaPazarArastirma.tabloTedarikciler')}: {kararDialog.tedarikciAdi}
               </span>
               {kararDialog.form?.dosyaAdi && (
                 <span>

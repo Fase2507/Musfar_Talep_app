@@ -88,13 +88,25 @@ public interface TalepRepository extends JpaRepository<Talep, Long> {
                                     @Param("arama") String arama);
 
     @Query("""
-            select t.durum, t.satinAlindiMi, count(t), sum(t.tutarTahmini)
+            select t.durum, t.satinAlindiMi, count(t), sum(t.teklifFiyati * t.miktar)
             from Talep t
             where t.silindi = false
               and t.durum in :durumlar
             group by t.durum, t.satinAlindiMi
             """)
     List<Object[]> satinAlmaOzetGruplari(@Param("durumlar") Collection<Durum> durumlar);
+
+    @Query("""
+            select count(t), sum(t.teklifFiyati * t.miktar)
+            from Talep t
+            where t.silindi = false
+              and (t.durum <> :onaylandi or t.satinAlindiMi = false)
+              and t.durum in :durumlar
+              and (:birim is null or t.birim = :birim)
+            """)
+    List<Object[]> kuyrukOzet(@Param("durumlar") List<Durum> durumlar,
+                              @Param("onaylandi") Durum onaylandi,
+                              @Param("birim") String birim);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from Talep t where t.silindi = false and t.id in :idler order by t.id asc")

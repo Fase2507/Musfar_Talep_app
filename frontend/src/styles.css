@@ -1054,6 +1054,10 @@ input[type='file'] {
   padding: 24px;
   max-width: 440px;
   width: 100%;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  box-sizing: border-box;
 }
 
 .talep-duzenleme-dialog {
@@ -1430,6 +1434,20 @@ input[type='file'] {
   gap: 4px;
 }
 
+.ozet-kutu-vurgu {
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+
+.ozet-kutu-vurgu .ozet-deger {
+  color: #1d4ed8;
+}
+
+.ozet-filtre-etiketi {
+  font-weight: 600;
+  color: #1d4ed8;
+}
+
 .ozet-deger {
   font-size: 20px;
   font-weight: 700;
@@ -1535,7 +1553,23 @@ input[type='file'] {
   max-width: 640px;
   width: min(640px, 100%);
   max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.form-gonderim-govde {
   overflow-y: auto;
+  min-height: 0;
+  padding-right: 4px;
+}
+
+.form-gonderim-alt {
+  flex-shrink: 0;
+  border-top: 1px solid var(--cizgi);
+  padding-top: 12px;
+  margin-top: 12px;
 }
 
 .form-gonderim-satir {
@@ -2331,7 +2365,13 @@ input[type='file'] {
   }
 
   .teklif-tablo td::before {
-    content: '';
+    content: attr(data-etiket);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--soluk, #64748b);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    padding-top: 2px;
     flex: 0 0 auto;
   }
 
