@@ -95,7 +95,6 @@ class TalepServiceKuyrukSiralaTest {
                 mock(TalepTedarikciRepository.class),
                 mock(TalepTedarikciFormuRepository.class),
                 mock(MailGonderici.class),
-                mock(TedarikciFormuPdfServisi.class),
                 mock(AyarlarService.class));
     }
 

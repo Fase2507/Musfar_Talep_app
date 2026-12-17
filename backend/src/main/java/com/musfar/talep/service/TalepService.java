@@ -72,7 +72,6 @@ public class TalepService {
     private final TalepTedarikciRepository talepTedarikciler;
     private final TalepTedarikciFormuRepository tedarikciFormlari;
     private final MailGonderici mailGonderici;
-    private final TedarikciFormuPdfServisi formPdfServisi;
     private final AyarlarService ayarlarServisi;
     private final FkfSofServisi fkfSofServisi;
 
@@ -85,10 +84,9 @@ public class TalepService {
                         TalepTedarikciRepository talepTedarikciler,
                         TalepTedarikciFormuRepository tedarikciFormlari,
                         MailGonderici mailGonderici,
-                        TedarikciFormuPdfServisi formPdfServisi,
                         AyarlarService ayarlarServisi) {
         this(talepler, kimlikServisi, dosyaDeposu, olayYayinlayici, mesajlar, tedarikciler,
-                talepTedarikciler, tedarikciFormlari, mailGonderici, formPdfServisi, ayarlarServisi,
+                talepTedarikciler, tedarikciFormlari, mailGonderici, ayarlarServisi,
                 new FkfSofServisi(talepTedarikciler, tedarikciler, tedarikciFormlari, dosyaDeposu));
     }
 
@@ -102,7 +100,6 @@ public class TalepService {
                         TalepTedarikciRepository talepTedarikciler,
                         TalepTedarikciFormuRepository tedarikciFormlari,
                         MailGonderici mailGonderici,
-                        TedarikciFormuPdfServisi formPdfServisi,
                         AyarlarService ayarlarServisi,
                         FkfSofServisi fkfSofServisi) {
         this.talepler = talepler;
@@ -114,7 +111,6 @@ public class TalepService {
         this.talepTedarikciler = talepTedarikciler;
         this.tedarikciFormlari = tedarikciFormlari;
         this.mailGonderici = mailGonderici;
-        this.formPdfServisi = formPdfServisi;
         this.ayarlarServisi = ayarlarServisi;
         this.fkfSofServisi = fkfSofServisi;
     }
@@ -453,23 +449,6 @@ public class TalepService {
     }
 
     @Transactional(readOnly = true)
-    public Resource satinalmaFormuIndir(Long id, Long kullaniciId, Long tedarikciId) {
-        Kullanici kullanici = kimlikServisi.bul(kullaniciId);
-        pazarArastirmaYetkisi(kullanici);
-        Talep talep = bul(id);
-        if (tedarikciId == null) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "talep.tedarikciZorunlu");
-        }
-        Tedarikci tedarikci = tedarikciler.findById(tedarikciId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "tedarikci.bulunamadi"));
-        TalepTedarikci iliski = iliskiBul(talep.getId(), tedarikciId);
-        LocalDateTime belgeTarihi = iliski.getFormGonderimTarihi() != null
-                ? iliski.getFormGonderimTarihi() : talep.getCreatedAt();
-        byte[] pdf = formPdfServisi.olustur(talep, tedarikci, iliski, pdfOnayBilgisi(talep), belgeTarihi);
-        return new ByteArrayResource(pdf);
-    }
-
-    @Transactional(readOnly = true)
     public Resource fkfSofIndir(Long id, Long kullaniciId) {
         Kullanici kullanici = kimlikServisi.bul(kullaniciId);
         pazarArastirmaYetkisi(kullanici);
@@ -643,10 +622,7 @@ public class TalepService {
         form.setSatinAlmaNotu(not == null ? null : kisalt(not.trim(), 500));
         form.setAmirDurumu(AmirFormDurumu.BEKLIYOR);
         TalepTedarikciFormu kaydedilen = tedarikciFormlari.saveAndFlush(form);
-        if (talep.getSatinAlmaFormuDurumu() == SatinAlmaFormuDurumu.REDDEDILDI) {
-            talep.setSatinAlmaFormuDurumu(SatinAlmaFormuDurumu.AMIR_ONAYI_BEKLIYOR);
-            talepler.saveAndFlush(talep);
-        }
+        talepFormDurumunuTopla(talep, kaydedilen);
         olayYayinlayici.publishEvent(TalepOlayi.olustur(TalepOlayTuru.TEDARIKCI_FORMU_YUKLENDI, talep, kullanici, tedarikciId + ":" + kayitli.orijinalAd()));
         Tedarikci tedarikci = tedarikciler.findById(tedarikciId).orElse(null);
         return formDto(kaydedilen, talep.getId(), tedarikci == null ? "-" : tedarikci.getAd());
@@ -685,6 +661,9 @@ public class TalepService {
         form.setAmirKararVerenId(kullanici.getId());
         form.setAmirKararVerenAd(kullanici.getAdSoyad());
         TalepTedarikciFormu kaydedilen = tedarikciFormlari.saveAndFlush(form);
+        if (istek.onay()) {
+            digerBekleyenFormlariKapat(talep, kayitId);
+        }
         talepFormDurumunuTopla(talep, kaydedilen);
         olayYayinlayici.publishEvent(TalepOlayi.olustur(TalepOlayTuru.TEDARIKCI_FORMU_AMIR_KARARI, talep, kullanici,
                 (istek.onay() ? "ONAY" : "RED") + ":" + kayitId + ":" + (temizNot == null ? "" : temizNot)));
@@ -1169,17 +1148,6 @@ public class TalepService {
         throw new ApiException(HttpStatus.FORBIDDEN, "talep.yetkisiz");
     }
 
-    private TedarikciFormuPdfServisi.OnayBilgisi pdfOnayBilgisi(Talep talep) {
-        AmirOnayOzeti onay = etkinAmirOnay(talep);
-        String etiket = "Amir onayı bekleniyor";
-        if (onay.durumu() == SatinAlmaFormuDurumu.ONAYLANDI) {
-            etiket = "Onaylandı";
-        } else if (onay.durumu() == SatinAlmaFormuDurumu.REDDEDILDI) {
-            etiket = "Reddedildi";
-        }
-        return new TedarikciFormuPdfServisi.OnayBilgisi(etiket, onay.verenAd(), onay.tarihi());
-    }
-
     private String deger(Object o) {
         if (o == null) {
             return "-";
@@ -1288,6 +1256,23 @@ public class TalepService {
         return "/api/talepler/" + talep.getId() + "/foto";
     }
 
+    private void digerBekleyenFormlariKapat(Talep talep, Long kayitId) {
+        List<TalepTedarikciFormu> digerleri = tedarikciFormlari.talebeGoreListele(talep.getId()).stream()
+                .filter(diger -> !kayitId.equals(diger.getId()) && diger.getAmirDurumu() == AmirFormDurumu.BEKLIYOR)
+                .toList();
+        if (digerleri.isEmpty()) {
+            return;
+        }
+        LocalDateTime kararTarihi = LocalDateTime.now();
+        String sistemNotu = mesaj("talep.digerFormOtomatikReddedildi");
+        for (TalepTedarikciFormu diger : digerleri) {
+            diger.setAmirDurumu(AmirFormDurumu.REDDEDILDI);
+            diger.setAmirKararTarihi(kararTarihi);
+            diger.setAmirNotu(sistemNotu);
+        }
+        tedarikciFormlari.saveAllAndFlush(digerleri);
+    }
+
     private void talepFormDurumunuTopla(Talep talep, TalepTedarikciFormu guncelForm) {
         if (talep.isTeslimEdildiMi() || talep.isSatinAlindiMi()
                 || talep.getDurum() == Durum.SATIN_ALINDI || talep.getDurum() == Durum.TESLIM_EDILDI
@@ -1380,16 +1365,47 @@ public class TalepService {
         }
         Map<Long, AmirOnayOzeti> etkinOnaylar = new HashMap<>(redler);
         etkinOnaylar.putAll(onaylar);
+        Map<Long, String> tedarikciListesiHaritasi = tedarikciListeleri(idler);
         return taleplerListe.stream()
-                .map(t -> yanit(t, mukerrerUyarisi, etkinOnaylar.get(t.getId())))
+                .map(t -> yanit(t, mukerrerUyarisi, etkinOnaylar.get(t.getId()),
+                        tedarikciListesiHaritasi.getOrDefault(t.getId(), "")))
                 .toList();
     }
 
-    private TalepYaniti yanit(Talep talep, boolean mukerrerUyarisi) {
-        return yanit(talep, mukerrerUyarisi, etkinAmirOnay(talep));
+    private Map<Long, String> tedarikciListeleri(List<Long> talepIdler) {
+        if (talepIdler.isEmpty()) {
+            return Map.of();
+        }
+        List<TalepTedarikci> iliskiler = talepTedarikciler.findByTalepIdInOrderByTeklifIstemeTarihiDesc(talepIdler);
+        if (iliskiler.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, String> adlar = tedarikciler.findAllById(
+                        iliskiler.stream().map(TalepTedarikci::getTedarikciId).distinct().toList())
+                .stream()
+                .collect(Collectors.toMap(Tedarikci::getId, Tedarikci::getAd));
+        Map<Long, List<String>> talepBazli = new HashMap<>();
+        for (TalepTedarikci iliski : iliskiler) {
+            String ad = adlar.get(iliski.getTedarikciId());
+            if (ad != null) {
+                talepBazli.computeIfAbsent(iliski.getTalepId(), k -> new ArrayList<>()).add(ad);
+            }
+        }
+        Map<Long, String> sonuc = new HashMap<>();
+        talepBazli.forEach((talepId, liste) -> sonuc.put(talepId, String.join(", ", liste)));
+        return sonuc;
     }
 
-    private TalepYaniti yanit(Talep talep, boolean mukerrerUyarisi, AmirOnayOzeti verilenOnay) {
+    private TalepYaniti yanit(Talep talep, boolean mukerrerUyarisi) {
+        return yanit(talep, mukerrerUyarisi, etkinAmirOnay(talep), tedarikciListesi(talep.getId()));
+    }
+
+    private String tedarikciListesi(Long talepId) {
+        return tedarikciListeleri(List.of(talepId)).getOrDefault(talepId, "");
+    }
+
+    private TalepYaniti yanit(Talep talep, boolean mukerrerUyarisi, AmirOnayOzeti verilenOnay,
+                             String tedarikciListesi) {
         AmirOnayOzeti amirOnay = verilenOnay != null ? verilenOnay : new AmirOnayOzeti(
                 talep.getSatinAlmaFormuDurumu(), talep.getAmirOnayTarihi(), talep.getAmirOnayNotu(), null);
         return new TalepYaniti(
@@ -1432,7 +1448,7 @@ public class TalepService {
                 mukerrerUyarisi,
                 null,
                 talep.getSatinAlmaFormuDurumu() == null ? null : talep.getSatinAlmaFormuDurumu().name(),
-                talep.getTedarikciListesi(),
+                tedarikciListesi,
                 talep.getTeklifFiyati(),
                 talep.getTeklifTeslimSuresi(),
                 talep.getTeklifNotu(),

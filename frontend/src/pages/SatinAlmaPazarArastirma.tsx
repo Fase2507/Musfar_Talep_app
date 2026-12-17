@@ -8,7 +8,6 @@ import {
   fkfSofIndir,
   kuyrukListele,
   pazarArastirmaBaslat,
-  satinalmaFormuIndir,
   satinalmaFormuOlustur,
   talepTedarikcileri,
   tedarikciFormlariGetir,
@@ -16,8 +15,8 @@ import {
 } from '../api';
 import { TedarikciSecimModal } from '../components/TedarikciSecimModal';
 import { TedarikciFormGonderimModal } from '../components/TedarikciFormGonderimModal';
-import { TedarikciFormuIndirmeModal } from '../components/TedarikciFormuIndirmeModal';
 import { hataMetni } from '../hata';
+import { talepDegisimiBildir } from '../talepDegisimleri';
 import { tarihBicimle, tutarBicimle } from '../types';
 import type { Talep, TedarikciFormYazisma, TedarikciSecim } from '../types';
 
@@ -130,6 +129,10 @@ function asamaBul(talep: Talep): AsamaBilgisi {
   return { kod: 'TEDARIKCI_SEC' };
 }
 
+function kaliciKapanmisSatir(asama: AsamaBilgisi): boolean {
+  return asama.kod === 'TAMAMLANDI';
+}
+
 function aciliyetOnceligi(aciliyet: string | undefined): number {
   if (aciliyet === 'YUKSEK') return 3;
   if (aciliyet === 'ORTA') return 2;
@@ -206,13 +209,6 @@ export function SatinAlmaPazarArastirma() {
   const [teklifTedarikcileri, setTeklifTedarikcileri] = useState<TedarikciSecim[]>([]);
   const [teklifFormlari, setTeklifFormlari] = useState<Record<number, TeklifFormu>>({});
   const [teklifKaydedilen, setTeklifKaydedilen] = useState<number | null>(null);
-
-  const [pdfDialog, setPdfDialog] = useState<{
-    talep: Talep;
-    tedarikciler: TedarikciSecim[];
-    seciliId: number | null;
-  } | null>(null);
-  const [pdfIndiriliyor, setPdfIndiriliyor] = useState(false);
 
   const yukle = useCallback(async () => {
     if (!yetkili && !birimAmiri) {
@@ -482,6 +478,7 @@ export function SatinAlmaPazarArastirma() {
     if (!teklifTalep) {
       return;
     }
+    const talepId = teklifTalep.id;
     const form = teklifFormlari[tedarikciId] ?? BOS_TEKLIF;
     const fiyat = Number(form.fiyat);
     if (!fiyat || fiyat <= 0) {
@@ -491,13 +488,13 @@ export function SatinAlmaPazarArastirma() {
     setTeklifKaydedilen(tedarikciId);
     setHata(null);
     try {
-      await teklifKaydet(teklifTalep.id, {
+      await teklifKaydet(talepId, {
         tedarikciId,
         fiyat,
         teslimSuresi: form.teslimSuresi.trim(),
         not: form.not.trim(),
       });
-      const guncel = await talepTedarikcileri(teklifTalep.id);
+      const guncel = await talepTedarikcileri(talepId);
       const kaydedilen = guncel.find((secim) => secim.id === tedarikciId);
       setTeklifTedarikcileri(guncel);
       setTeklifFormlari((mevcut) => {
@@ -511,7 +508,21 @@ export function SatinAlmaPazarArastirma() {
         }
         return sonraki;
       });
+      setTedarikciAdlari((mevcut) => ({
+        ...mevcut,
+        [talepId]: guncel.map((secim) => secim.ad).join(', '),
+      }));
+      setTedarikciEnDusukFiyatlari((mevcut) => ({
+        ...mevcut,
+        [talepId]: enDusukTeklif(guncel),
+      }));
+      setTedarikciYuklenen((mevcut) => {
+        const sonraki = new Set(mevcut);
+        sonraki.delete(talepId);
+        return sonraki;
+      });
       setBildirim(t('satinAlmaPazarArastirma.teklifKaydedildi'));
+      talepDegisimiBildir('teklif', [talepId]);
       yukle();
     } catch (e) {
       setHata(e);
@@ -582,31 +593,13 @@ export function SatinAlmaPazarArastirma() {
     }
   };
 
-  const pdfIndir = async (talep: Talep, tedarikciId: number) => {
-    setHata(null);
-    setBildirim(null);
-    setPdfIndiriliyor(true);
-    try {
-      await satinalmaFormuIndir(talep.id, tedarikciId);
-      setPdfDialog(null);
-      setBildirim(t('satinAlmaPazarArastirma.pdfIndirildi'));
-    } catch (e) {
-      if (e && typeof e === 'object' && 'kod' in e) {
-        setHata(e);
-      } else {
-        setHata('satinAlmaPazarArastirma.pdfIndirmeHatasi');
-      }
-    } finally {
-      setPdfIndiriliyor(false);
-    }
-  };
-
   const fkfSofIndirIslem = async (talep: Talep) => {
     setHata(null);
     setBildirim(null);
     setIslemde(talep.id);
     try {
       await fkfSofIndir(talep.id);
+      setBildirim(t('satinAlmaPazarArastirma.fkfSofIndirildi'));
     } catch (e) {
       if (e && typeof e === 'object' && 'kod' in e) {
         setHata(e);
@@ -618,49 +611,15 @@ export function SatinAlmaPazarArastirma() {
     }
   };
 
-  const indirPdf = async (talep: Talep) => {
-    setHata(null);
-    setBildirim(null);
-    setIslemde(talep.id);
-    try {
-      const secimler = await talepTedarikcileri(talep.id);
-      if (secimler.length === 0) {
-        setHata(t('satinAlmaPazarArastirma.pdfTedarikciYok'));
-        return;
-      }
-      if (secimler.length === 1) {
-        await pdfIndir(talep, secimler[0].id);
-        return;
-      }
-      setPdfDialog({ talep, tedarikciler: secimler, seciliId: null });
-    } catch (e) {
-      if (e && typeof e === 'object' && 'kod' in e) {
-        setHata(e);
-      } else {
-        setHata('satinAlmaPazarArastirma.pdfIndirmeHatasi');
-      }
-    } finally {
-      setIslemde(null);
-    }
-  };
-
   const tedarikciAdListesi = (talep: Talep): string[] => {
     const dtoListesi = talep.tedarikciListesi?.trim() ?? '';
     const ham = tedarikciAdlari[talep.id];
-    const bitenSatir = talep.durum === 'TESLIM_EDILDI' || talep.teslimEdildiMi
-      || talep.durum === 'SATIN_ALINDI' || talep.satinAlindiMi
-      || talep.durum === 'REDDEDILDI';
     const kaynak = dtoListesi && dtoListesi !== '-'
       ? dtoListesi
       : ham && ham !== '-'
         ? ham
         : '';
     if (!kaynak) {
-      return [];
-    }
-    if (!bitenSatir
-      && (talep.satinAlmaFormuDurumu == null || talep.satinAlmaFormuDurumu === 'BEKLIYOR')
-      && !dtoListesi) {
       return [];
     }
     return kaynak.split(/[,;]/).map((ad) => ad.trim()).filter(Boolean);
@@ -701,8 +660,6 @@ export function SatinAlmaPazarArastirma() {
           || d === 'REDDEDILDI';
       case 'amir':
         return d === 'AMIR_ONAYI_BEKLIYOR';
-      case 'pdf':
-        return d === 'ONAYLANDI';
       default:
         return false;
     }
@@ -875,10 +832,9 @@ export function SatinAlmaPazarArastirma() {
               const anaTur = anaIslemTuru(talep);
               const gun = beklemeGunuHesapla(talep.createdAt);
               const menuAcik = acikMenuId === talep.id;
-              const bitenSatir = asama.kod === 'TAMAMLANDI' || asama.kod === 'REDDEDILDI';
+              const bitenSatir = kaliciKapanmisSatir(asama);
               const teklifMenuGoster =
                 !bitenSatir
-                && asama.kod !== 'YONETICI_BEKLIYOR'
                 && eylemGorunur(talep, 'teklif')
                 && yetkili;
               const formMenuGoster =
@@ -892,7 +848,6 @@ export function SatinAlmaPazarArastirma() {
                 anaTur !== 'yonetici' && eylemGorunur(talep, 'form') && yetkili;
               const amirMenuGoster =
                 eylemGorunur(talep, 'amir') && kullanici?.rol === 'ADMIN';
-              const pdfMenuGoster = eylemGorunur(talep, 'pdf') && yetkili;
               const fkfSofMenuGoster = !bitenSatir && yetkili;
               const kuyrugaGitMenuGoster = asama.kod === 'SATIN_ALINACAK' && yetkili;
               const menuVarMi =
@@ -901,7 +856,6 @@ export function SatinAlmaPazarArastirma() {
                 || formMenuGoster
                 || yoneticiMenuGoster
                 || amirMenuGoster
-                || pdfMenuGoster
                 || fkfSofMenuGoster
                 || kuyrugaGitMenuGoster;
               return (
@@ -1085,20 +1039,6 @@ export function SatinAlmaPazarArastirma() {
                                 {t('satinAlmaPazarArastirma.amirOnay')}
                               </button>
                             )}
-                            {pdfMenuGoster && (
-                              <button
-                                type="button"
-                                role="menuitem"
-                                className="pazar-menu-oge"
-                                onClick={() => {
-                                  setAcikMenuId(null);
-                                  void indirPdf(talep);
-                                }}
-                                disabled={yukleniyor || islemde !== null || pdfIndiriliyor}
-                              >
-                                {t('satinAlmaPazarArastarma.pdfIndir')}
-                              </button>
-                            )}
                             {fkfSofMenuGoster && (
                               <button
                                 type="button"
@@ -1136,8 +1076,7 @@ export function SatinAlmaPazarArastirma() {
                       && (bitenSatir || !eylemGorunur(talep, 'mailGonder'))
                       && !eylemGorunur(talep, 'form')
                       && !fkfSofMenuGoster
-                      && !kuyrugaGitMenuGoster
-                      && !eylemGorunur(talep, 'pdf') && (
+                      && !kuyrugaGitMenuGoster && (
                         <span className="soluk">—</span>
                       )}
                   </div>
@@ -1154,23 +1093,6 @@ export function SatinAlmaPazarArastirma() {
           acik
           onKapat={() => setSecimTalepId(null)}
           onSecim={onTedarikcilerSecili}
-        />
-      )}
-
-      {pdfDialog != null && (
-        <TedarikciFormuIndirmeModal
-          acik
-          talepBaslik={pdfDialog.talep.baslik}
-          tedarikciler={pdfDialog.tedarikciler}
-          seciliId={pdfDialog.seciliId}
-          indiriliyor={pdfIndiriliyor}
-          onSecim={(id) => setPdfDialog((once) => (once == null ? once : { ...once, seciliId: id }))}
-          onKapat={() => setPdfDialog(null)}
-          onIndir={() => {
-            if (pdfDialog.seciliId != null) {
-              void pdfIndir(pdfDialog.talep, pdfDialog.seciliId);
-            }
-          }}
         />
       )}
 
@@ -1313,7 +1235,7 @@ export function SatinAlmaPazarArastirma() {
                 onClick={() => setTeklifTalep(null)}
                 disabled={teklifKaydedilen !== null}
               >
-                {t('detay.vazgec')}
+                {t('satinAlmaPazarArastirma.teklifKapat')}
               </button>
             </div>
           </div>

@@ -13,7 +13,6 @@ import { KayitDogrula } from './pages/KayitDogrula';
 import { Kullanicilar } from './pages/Kullanicilar';
 import { SifreSifirla } from './pages/SifreSifirla';
 import { SifremiUnuttum } from './pages/SifremiUnuttum';
-import { SatinAlmaFormuYazdir } from './pages/SatinAlmaFormuYazdir';
 import { SatinAlmaKuyrugu } from './pages/SatinAlmaKuyrugu';
 import { SatinAlmaPazarArastirma } from './pages/SatinAlmaPazarArastirma';
 import { TalepDetay } from './pages/TalepDetay';
@@ -195,7 +194,6 @@ function Rotalar() {
             }
           />
           <Route path="/yonetim/kullanicilar" element={<Kullanicilar />} />
-          <Route path="/talep/:id/satin-alma-formu" element={<SatinAlmaFormuYazdir />} />
           <Route path="/talep/:id" element={<TalepDetay />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

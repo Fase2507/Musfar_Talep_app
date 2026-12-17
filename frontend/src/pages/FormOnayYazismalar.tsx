@@ -14,7 +14,7 @@ import {
 } from '../api';
 import { DurumEtiketi } from '../components/DurumEtiketi';
 import { hataMetni } from '../hata';
-import { talepDegisimiBildir } from '../talepDegisimleri';
+import { talepDegisimiBildir, useTalepDegisimSayaci } from '../talepDegisimleri';
 import { tarihBicimle, tutarBicimle, VARSAYILAN_SATIN_ALMA_ESIGI } from '../types';
 import type { Talep, TalepTedarikciFormu, TedarikciFormYazisma } from '../types';
 
@@ -25,6 +25,7 @@ export function FormOnayYazismalar() {
   const navigate = useNavigate();
   const dil = i18n.resolvedLanguage ?? i18n.language;
   const hedefTalepId = (konum.state as { talepId?: number } | null)?.talepId ?? null;
+  const degisimSayaci = useTalepDegisimSayaci();
 
   const yetkiliRol =
     kullanici?.rol === 'ADMIN' || kullanici?.rol === 'SATIN_ALMA';
@@ -93,7 +94,7 @@ export function FormOnayYazismalar() {
         setYukleniyor(false);
       }
     })();
-  }, [kullanici, yetkiliRol]);
+  }, [kullanici, yetkiliRol, degisimSayaci]);
 
   useEffect(() => {
     if (konum.state != null) {
@@ -121,7 +122,7 @@ export function FormOnayYazismalar() {
     if (seciliTalepId != null) {
       yazismalariYukle(seciliTalepId);
     }
-  }, [seciliTalepId, yazismalariYukle]);
+  }, [seciliTalepId, yazismalariYukle, degisimSayaci]);
 
   const seciliTalep = talepler.find((talep) => talep.id === seciliTalepId) ?? null;
   const aramaMetni = talepArama.trim().toLocaleLowerCase('tr-TR');

@@ -58,9 +58,6 @@ class TalepServiceAramaTest {
     @Mock
     private MailGonderici mailGonderici;
 
-    @Mock
-    private TedarikciFormuPdfServisi formPdfServisi;
-
     @InjectMocks
     private TalepService servis;
 

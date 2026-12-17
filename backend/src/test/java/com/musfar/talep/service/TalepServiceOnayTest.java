@@ -61,9 +61,6 @@ class TalepServiceOnayTest {
     private MailGonderici mailGonderici;
 
     @Mock
-    private TedarikciFormuPdfServisi formPdfServisi;
-
-    @Mock
     private AyarlarService ayarlarServisi;
 
     @InjectMocks

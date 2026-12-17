@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ClipboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ApiHatasi, satinalmaFormuGonder, tedarikciFormlariGetir, tedarikciFormuDosyaIndir, tedarikciFormuYukle } from '../api';
@@ -28,6 +29,7 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat, onUploaded }:
   const [hata, setHata] = useState<unknown>(null);
   const [basari, setBasari] = useState<string | null>(null);
   const [disTanim, setDisTanim] = useState(talep.baslik ?? '');
+  const [disTanimYapistirmaUyarisi, setDisTanimYapistirmaUyarisi] = useState(false);
   const [ozelDosyalar, setOzelDosyalar] = useState<Record<number, File | null>>({});
   const [dosyaGirisSurumleri, setDosyaGirisSurumleri] = useState<Record<number, number>>({});
   const denemeKimlikleri = useRef<Record<number, string>>({});
@@ -76,6 +78,34 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat, onUploaded }:
           : y,
       ),
     );
+  };
+
+  const disTanimTemiz = disTanim.trim();
+  const disTanimSayaci = `${disTanimTemiz.length}/80`;
+  const disTanimUyarisi = disTanim.includes('\n') || disTanim.includes('\r')
+    ? t('formGonderim.disTanimSatirSonu')
+    : !disTanimTemiz
+      ? t('formGonderim.disTanimBos')
+      : disTanimTemiz.length > 80
+        ? t('formGonderim.disTanimUzun')
+        : null;
+
+  const disTanimDegistir = (deger: string) => {
+    setDisTanim(deger);
+    setDisTanimYapistirmaUyarisi(false);
+  };
+
+  const disTanimYapistir = (e: ClipboardEvent<HTMLInputElement>) => {
+    const metin = e.clipboardData.getData('text');
+    if (!metin.includes('\n') && !metin.includes('\r')) {
+      return;
+    }
+    e.preventDefault();
+    const tekSatir = metin.replace(/[\r\n]+/g, ' ');
+    const bas = e.currentTarget.selectionStart ?? disTanim.length;
+    const son = e.currentTarget.selectionEnd ?? disTanim.length;
+    setDisTanim(`${disTanim.slice(0, bas)}${tekSatir}${disTanim.slice(son)}`);
+    setDisTanimYapistirmaUyarisi(true);
   };
 
   const disTanimKontrol = (): string | null => {
@@ -395,10 +425,17 @@ export function TedarikciFormGonderimModal({ talep, acik, onKapat, onUploaded }:
                   <input
                     id={`dis-tanim-${y.tedarikciId}`}
                     type="text"
+                    className={disTanimUyarisi ? 'hata-giris' : undefined}
                     value={disTanim}
-                    onChange={(e) => setDisTanim(e.target.value)}
+                    onChange={(e) => disTanimDegistir(e.target.value)}
+                    onPaste={disTanimYapistir}
                     disabled={topluGonderim != null || gonderimdeMi(y.tedarikciId)}
                   />
+                  <small className="soluk">{disTanimSayaci}</small>
+                  {disTanimUyarisi && <div className="hata">{disTanimUyarisi}</div>}
+                  {disTanimYapistirmaUyarisi && (
+                    <div className="hata">{t('formGonderim.disTanimSatirSonuYapistirma')}</div>
+                  )}
                 </div>
                 <div>{t('formGonderim.konu')}: {`Musfar Satın Alma Teklif Formu – ${disTanim.trim()}`}</div>
                 <div>{t('formGonderim.govde')}:</div>

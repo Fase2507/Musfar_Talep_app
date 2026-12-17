@@ -363,32 +363,6 @@ export function amirOnay(
   });
 }
 
-export async function satinalmaFormuIndir(
-  talepId: number | string,
-  tedarikciId: number,
-): Promise<void> {
-  const url = `/api/talepler/${talepId}/satinalma-formu-indir?tedarikciId=${encodeURIComponent(tedarikciId)}`;
-  const yanit = await fetch(url, {
-    headers: {
-      Authorization: `Bearer ${localStorage.getItem('musfar.token') ?? ''}`,
-      'Accept-Language': seciliDil(),
-    },
-  });
-  if (!yanit.ok) {
-    throw await hataBilgisi(yanit);
-  }
-  const blob = await yanit.blob();
-  const dosyaAdi = dosyaAdiAl(yanit, `musfar-satinalma-formu-${talepId}-${tedarikciId}.pdf`);
-  const nesneUrl = URL.createObjectURL(blob);
-  const baglanti = document.createElement('a');
-  baglanti.href = nesneUrl;
-  baglanti.download = dosyaAdi;
-  document.body.appendChild(baglanti);
-  baglanti.click();
-  baglanti.remove();
-  URL.revokeObjectURL(nesneUrl);
-}
-
 export async function fkfSofIndir(talepId: number | string): Promise<void> {
   const url = `/api/talepler/${talepId}/fkf-sof-indir`;
   const yanit = await fetch(url, {
