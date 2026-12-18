@@ -2,10 +2,11 @@ import i18n from './i18n';
 import { talepDegisimiBildir } from './talepDegisimleri';
 import type {
   AmirFormKararIstegi,
-  AmirOnayIstegi,
   CopKutusuTalebi,
+  DashboardDonem,
   Kullanici,
   PazarArastirmaIstegi,
+  SatinAlmaDashboard,
   SatinAlmaKuyruguFiltresi,
   SatinAlmaOzet,
   Talep,
@@ -13,6 +14,7 @@ import type {
   TalepGuncellemeIstegi,
   TalepTedarikciFormu,
   TopluCopeTasimaSonucu,
+  TopluGeriYuklemeSonucu,
   Tedarikci,
   TedarikciFiltresi,
   TedarikciFormGonderimSonucu,
@@ -185,6 +187,10 @@ export function talepleriGetir(filtre: TalepFiltresi = {}): Promise<Talep[]> {
   return istek<Talep[]>(`/talepler${sorgu ? `?${sorgu}` : ''}`);
 }
 
+export function rozetSayisiGetir(): Promise<{ sayi: number }> {
+  return istek<{ sayi: number }>('/talepler/rozet');
+}
+
 export async function talebiOnayla(
   id: number | string,
   not: string,
@@ -195,19 +201,6 @@ export async function talebiOnayla(
     body: JSON.stringify({ not }),
   });
   talepDegisimiBildir('onay', [Number(id)]);
-  return sonuc;
-}
-
-export async function talebiIkinciOnayla(
-  id: number | string,
-  not: string,
-): Promise<Talep> {
-  const sonuc = await istek<Talep>(`/talepler/${id}/ikinci-onay`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ not }),
-  });
-  talepDegisimiBildir('ikinciOnay', [Number(id)]);
   return sonuc;
 }
 
@@ -255,6 +248,18 @@ export function silinenTalepleriGetir(arama = ''): Promise<CopKutusuTalebi[]> {
 export async function talebiGeriYukle(id: number | string): Promise<Talep> {
   const sonuc = await istek<Talep>(`/talepler/${id}/geri-yukle`, { method: 'POST' });
   talepDegisimiBildir('geriYukleme', [Number(id)]);
+  return sonuc;
+}
+
+export async function talepleriTopluGeriYukle(ids: number[]): Promise<TopluGeriYuklemeSonucu> {
+  const sonuc = await istek<TopluGeriYuklemeSonucu>('/talepler/cop-kutusu/toplu-geri-yukle', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(ids),
+  });
+  if (sonuc.geriYuklenen > 0) {
+    talepDegisimiBildir('geriYukleme', ids);
+  }
   return sonuc;
 }
 
@@ -352,22 +357,8 @@ export function satinalmaFormuOlustur(talepId: number | string): Promise<Talep> 
   });
 }
 
-export function amirOnay(
-  talepId: number | string,
-  veri: AmirOnayIstegi,
-): Promise<Talep> {
-  return istek<Talep>(`/talepler/${talepId}/amir-onay`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(veri),
-  });
-}
-
-export async function satinalmaFormuIndir(
-  talepId: number | string,
-  tedarikciId: number,
-): Promise<void> {
-  const url = `/api/talepler/${talepId}/satinalma-formu-indir?tedarikciId=${encodeURIComponent(tedarikciId)}`;
+export async function fkfSofIndir(talepId: number | string): Promise<void> {
+  const url = `/api/talepler/${talepId}/fkf-sof-indir`;
   const yanit = await fetch(url, {
     headers: {
       Authorization: `Bearer ${localStorage.getItem('musfar.token') ?? ''}`,
@@ -378,7 +369,7 @@ export async function satinalmaFormuIndir(
     throw await hataBilgisi(yanit);
   }
   const blob = await yanit.blob();
-  const dosyaAdi = dosyaAdiAl(yanit, `musfar-satinalma-formu-${talepId}-${tedarikciId}.pdf`);
+  const dosyaAdi = dosyaAdiAl(yanit, `musfar-${talepId}-fkf-sof.xlsx`);
   const nesneUrl = URL.createObjectURL(blob);
   const baglanti = document.createElement('a');
   baglanti.href = nesneUrl;
@@ -391,12 +382,21 @@ export async function satinalmaFormuIndir(
 
 export function satinalmaFormuGonder(
   talepId: number | string,
-  tedarikciIdList: number[],
+  tedarikciId: number,
+  disTanim: string,
+  denemeKimligi: string,
+  dosya?: File | null,
 ): Promise<TedarikciFormGonderimSonucu[]> {
+  const veri = new FormData();
+  veri.append('tedarikciId', String(tedarikciId));
+  veri.append('disTanim', disTanim);
+  veri.append('denemeKimligi', denemeKimligi);
+  if (dosya) {
+    veri.append('dosya', dosya);
+  }
   return istek<TedarikciFormGonderimSonucu[]>(`/talepler/${talepId}/satinalma-formu-gonder`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ tedarikciIdList }),
+    body: veri,
   });
 }
 
@@ -477,8 +477,16 @@ export function kuyrukSirala(siralar: Map<number, number>): Promise<void> {
   });
 }
 
-export function satinAlmaOzet(): Promise<SatinAlmaOzet> {
-  return istek<SatinAlmaOzet>('/satin-alma/ozet');
+export function satinAlmaOzet(filtre: { durum?: string; birim?: string } = {}): Promise<SatinAlmaOzet> {
+  const p = new URLSearchParams();
+  if (filtre.durum) p.set('durum', filtre.durum);
+  if (filtre.birim) p.set('birim', filtre.birim);
+  const s = p.toString();
+  return istek<SatinAlmaOzet>(`/satin-alma/ozet${s ? `?${s}` : ''}`);
+}
+
+export function satinAlmaDashboard(donem: DashboardDonem = 'tumu'): Promise<SatinAlmaDashboard> {
+  return istek<SatinAlmaDashboard>(`/satin-alma/dashboard?donem=${encodeURIComponent(donem)}`);
 }
 
 export function talepOlustur(veri: FormData): Promise<Talep> {
@@ -496,18 +504,6 @@ export async function talepGuncelle(
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(veri),
-  });
-}
-
-export function satinAlmaEsigiGetir(): Promise<{ deger: number }> {
-  return istek<{ deger: number }>('/ayar/satin-alma-esigi');
-}
-
-export function satinAlmaEsigiGuncelle(deger: number): Promise<{ deger: number }> {
-  return istek<{ deger: number }>('/admin/ayar/satin-alma-esigi', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ deger }),
   });
 }
 
@@ -557,4 +553,8 @@ export function adminKullaniciPasiflestir(id: number): Promise<void> {
 
 export function adminKullaniciSifreSifirla(id: number): Promise<void> {
   return istek<void>(`/admin/kullanicilar/${id}/sifre-sifirla`, { method: 'POST' });
+}
+
+export function adminKullaniciSil(id: number): Promise<void> {
+  return istek<void>(`/admin/kullanicilar/${id}`, { method: 'DELETE' });
 }

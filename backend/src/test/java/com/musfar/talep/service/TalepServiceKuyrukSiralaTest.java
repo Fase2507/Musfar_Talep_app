@@ -85,18 +85,19 @@ class TalepServiceKuyrukSiralaTest {
     }
 
     private TalepService servis(TalepRepository depo) {
+        TalepYetkiYardimcisi yardimci = new TalepYetkiYardimcisi(depo, mock(MessageSource.class));
+        TalepMapper mapper = new TalepMapper(
+                mock(TedarikciRepository.class),
+                mock(TalepTedarikciRepository.class),
+                mock(TalepTedarikciFormuRepository.class),
+                yardimci);
         return new TalepService(
                 depo,
                 mock(KimlikService.class),
                 mock(DosyaDeposu.class),
                 mock(ApplicationEventPublisher.class),
-                mock(MessageSource.class),
-                mock(TedarikciRepository.class),
-                mock(TalepTedarikciRepository.class),
-                mock(TalepTedarikciFormuRepository.class),
-                mock(MailGonderici.class),
-                mock(TedarikciFormuPdfServisi.class),
-                mock(AyarlarService.class));
+                yardimci,
+                mapper);
     }
 
     private Talep talep(Long id) {

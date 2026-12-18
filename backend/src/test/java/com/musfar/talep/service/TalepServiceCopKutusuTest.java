@@ -19,7 +19,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
@@ -71,20 +70,22 @@ class TalepServiceCopKutusuTest {
     private MailGonderici mailGonderici;
 
     @Mock
-    private TedarikciFormuPdfServisi formPdfServisi;
-
-    @Mock
     private AyarlarService ayarlarServisi;
 
-    @InjectMocks
-    private TalepService servis;
+    private TalepCopKutusuServisi servis;
+    private TalepService talepServisi;
 
     @BeforeEach
     void varsayilanMocklariKur() {
+        TalepYetkiYardimcisi yardimci = new TalepYetkiYardimcisi(talepler, mesajlar);
+        TalepMapper mapper = new TalepMapper(tedarikciler, talepTedarikciler, tedarikciFormlari, yardimci);
+        servis = new TalepCopKutusuServisi(
+                talepler, kimlikServisi, olayYayinlayici, talepTedarikciler, tedarikciFormlari, yardimci, mapper);
+        talepServisi = new TalepService(talepler, kimlikServisi, dosyaDeposu, olayYayinlayici, yardimci, mapper);
         lenient().when(tedarikciFormlari.talebeGoreListele(any())).thenReturn(List.of());
         lenient().when(tedarikciFormlari.kararVerilenler(any())).thenReturn(List.of());
         lenient().when(tedarikciFormlari.kararOzetleri(any())).thenReturn(List.of());
-        lenient().when(tedarikciFormlari.countByTalepIdAndAmirDurumu(any(), any())).thenReturn(0L);
+        lenient().when(tedarikciFormlari.bekleyenFormSayilari(any(), any())).thenReturn(List.of());
         lenient().when(talepTedarikciler.findByTalepIdOrderByTeklifIstemeTarihiDesc(any())).thenReturn(List.of());
         lenient().when(talepler.saveAndFlush(any(Talep.class))).thenAnswer(cagri -> cagri.getArgument(0));
     }
@@ -173,15 +174,30 @@ class TalepServiceCopKutusuTest {
     }
 
     @Test
-    void sahibiAmaSilmeyenKullaniciGeriYukleyemez() {
+    void sahibiAmaSilmeyenKullaniciGeriYukler() {
         Kullanici sahip = kullanici(1L, "Elif Yılmaz", Rol.CALISAN, "İdari İşler");
         Talep talep = silinmisTalep(11L, "Kalem talebi", 1L);
         talep.setSilenId(8L);
         talep.setSilenAd("Selin Koç");
         when(kimlikServisi.bul(1L)).thenReturn(sahip);
         when(talepler.findByIdAndSilindiTrue(11L)).thenReturn(Optional.of(talep));
+        when(talepler.saveAndFlush(any(Talep.class))).thenAnswer(cagri -> cagri.getArgument(0));
 
-        ApiException hata = assertThrows(ApiException.class, () -> servis.geriYukle(11L, 1L));
+        assertDoesNotThrow(() -> servis.geriYukle(11L, 1L));
+
+        assertThat(talep.isSilindi()).isFalse();
+    }
+
+    @Test
+    void ilgisizKullaniciGeriYukleyemez() {
+        Kullanici diger = kullanici(2L, "Ahmet Kaya", Rol.CALISAN, "İdari İşler");
+        Talep talep = silinmisTalep(11L, "Kalem talebi", 1L);
+        talep.setSilenId(8L);
+        talep.setSilenAd("Selin Koç");
+        when(kimlikServisi.bul(2L)).thenReturn(diger);
+        when(talepler.findByIdAndSilindiTrue(11L)).thenReturn(Optional.of(talep));
+
+        ApiException hata = assertThrows(ApiException.class, () -> servis.geriYukle(11L, 2L));
 
         assertThat(hata.getDurum()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(hata.getHataKodu()).isEqualTo("talep.geriYuklemeYetkisiz");
@@ -266,10 +282,11 @@ class TalepServiceCopKutusuTest {
 
     @Test
     void normalListeSilinmisleriDislayanSorguyuKullanir() {
+        when(kimlikServisi.bul(8L)).thenReturn(kullanici(8L, "Selin Koç", Rol.ADMIN, "Yönetim"));
         when(talepler.ara(null, null, null, null, null))
                 .thenReturn(List.of(talep(1L, Durum.YENI, 1L)));
 
-        List<TalepYaniti> sonuc = servis.listele(null, null, null, null, null);
+        List<TalepYaniti> sonuc = talepServisi.listele(8L, null, null, null, null, null);
 
         assertThat(sonuc).hasSize(1);
         verify(talepler).ara(null, null, null, null, null);

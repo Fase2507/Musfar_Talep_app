@@ -134,21 +134,12 @@ public class Talep {
     @Column(name = "aciliyet", length = 20)
     private Aciliyet aciliyet;
 
-    @Column(name = "tedarikci_butce", length = 255)
-    private String tedarikciButce;
-
-    @Column(name = "yorum_eksik_bilgi", length = 1000)
-    private String yorumEksikBilgi;
-
     @Column(name = "mukerrer_uyarisi_gonderildi_mi", nullable = false)
     private boolean mukerrerUyarisiGonderildiMi;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "satin_alma_formu_durumu", length = 30)
     private SatinAlmaFormuDurumu satinAlmaFormuDurumu;
-
-    @Column(name = "tedarikci_listesi", length = 1000)
-    private String tedarikciListesi;
 
     @Column(name = "teklif_fiyati", precision = 12, scale = 2)
     private BigDecimal teklifFiyati;
@@ -158,9 +149,6 @@ public class Talep {
 
     @Column(name = "teklif_notu", length = 1000)
     private String teklifNotu;
-
-    @Column(name = "satin_alma_formu_dokumu", length = 255)
-    private String satinAlmaFormuDokumu;
 
     @Column(name = "amir_onay_tarihi")
     private LocalDateTime amirOnayTarihi;
@@ -476,22 +464,6 @@ public class Talep {
         this.aciliyet = aciliyet;
     }
 
-    public String getTedarikciButce() {
-        return tedarikciButce;
-    }
-
-    public void setTedarikciButce(String tedarikciButce) {
-        this.tedarikciButce = tedarikciButce;
-    }
-
-    public String getYorumEksikBilgi() {
-        return yorumEksikBilgi;
-    }
-
-    public void setYorumEksikBilgi(String yorumEksikBilgi) {
-        this.yorumEksikBilgi = yorumEksikBilgi;
-    }
-
     public boolean isMukerrerUyarisiGonderildiMi() {
         return mukerrerUyarisiGonderildiMi;
     }
@@ -506,14 +478,6 @@ public class Talep {
 
     public void setSatinAlmaFormuDurumu(SatinAlmaFormuDurumu satinAlmaFormuDurumu) {
         this.satinAlmaFormuDurumu = satinAlmaFormuDurumu;
-    }
-
-    public String getTedarikciListesi() {
-        return tedarikciListesi;
-    }
-
-    public void setTedarikciListesi(String tedarikciListesi) {
-        this.tedarikciListesi = tedarikciListesi;
     }
 
     public BigDecimal getTeklifFiyati() {
@@ -538,14 +502,6 @@ public class Talep {
 
     public void setTeklifNotu(String teklifNotu) {
         this.teklifNotu = teklifNotu;
-    }
-
-    public String getSatinAlmaFormuDokumu() {
-        return satinAlmaFormuDokumu;
-    }
-
-    public void setSatinAlmaFormuDokumu(String satinAlmaFormuDokumu) {
-        this.satinAlmaFormuDokumu = satinAlmaFormuDokumu;
     }
 
     public LocalDateTime getAmirOnayTarihi() {

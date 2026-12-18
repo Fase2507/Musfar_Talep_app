@@ -8,8 +8,6 @@ public record TalepGuncellemeIstegi(
         String kategori,
         BigDecimal tutarTahmini,
         Integer miktar,
-        String aciliyet,
-        String tedarikciButce,
-        String yorumEksikBilgi
+        String aciliyet
 ) {
 }

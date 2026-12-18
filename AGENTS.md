@@ -65,6 +65,8 @@ Kurallar:
   en son tamamlanan görev esas alınır.
 - Prova tetiklenmediğinde bu bir eksiklik değildir; `current_situation.md` içinde
   "prova edilmedi" olarak not edilir.
+- Prova ekran görüntüleri `docs/feedback/ekranlar/ux-<NN>/` altında saklanır
+  (örn. `ux-08/`); rapor dosyaları `docs/feedback/ux/` altında kalır.
 
 ## Günlük durum kaydı
 

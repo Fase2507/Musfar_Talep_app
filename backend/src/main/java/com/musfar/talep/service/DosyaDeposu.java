@@ -35,13 +35,7 @@ public class DosyaDeposu {
             "image/png", "png",
             "image/webp", "webp"
     );
-    private static final Set<String> FORM_TURLERI = Set.of("image/jpeg", "image/png", "image/webp", "application/pdf");
-    private static final Map<String, String> FORM_UZANTILARI = Map.of(
-            "image/jpeg", "jpg",
-            "image/png", "png",
-            "image/webp", "webp",
-            "application/pdf", "pdf"
-    );
+    private static final String XLSX_ICERIK_TURU = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     private final Path kokDizin;
     private final R2Deposu r2Deposu;
@@ -111,7 +105,7 @@ public class DosyaDeposu {
         if (ad == null || ad.isBlank()) {
             return;
         }
-        if (!ad.matches("[a-f0-9]{32}\\.(jpg|png|webp|pdf)")) {
+        if (!ad.matches("[a-f0-9]{32}\\.(jpg|png|webp|pdf|xlsx)")) {
             log.warn("Geçersiz fotoğraf adı silinemedi: {}", ad);
             return;
         }
@@ -137,6 +131,9 @@ public class DosyaDeposu {
     }
 
     public String icerikTuru(String ad) {
+        if (ad.endsWith(".xlsx")) {
+            return XLSX_ICERIK_TURU;
+        }
         if (ad.endsWith(".png")) {
             return "image/png";
         }
@@ -167,23 +164,34 @@ public class DosyaDeposu {
         return kaynagiOku(ad, "[a-f0-9]{32}\\.(pdf)");
     }
 
-    public KayitliDosya formKaydet(MultipartFile dosya) {
+    public void xlsxDogrula(MultipartFile dosya) {
         if (dosya == null || dosya.isEmpty()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "talep.formDosyaBos");
         }
         if (dosya.getSize() > 5L * 1024 * 1024) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "dosya.boyut");
         }
-        String tur = dosya.getContentType();
-        if (tur == null || !FORM_TURLERI.contains(tur)) {
+        String orijinalAd = dosya.getOriginalFilename();
+        if (orijinalAd == null || !orijinalAd.toLowerCase(Locale.ROOT).endsWith(".xlsx")) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "talep.formDosyaTuru");
         }
-        String yeniAd = UUID.randomUUID().toString().replace("-", "") + "." + FORM_UZANTILARI.get(tur);
+        try (InputStream girdi = dosya.getInputStream()) {
+            if (girdi.read() != 'P' || girdi.read() != 'K') {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "talep.formDosyaTuru");
+            }
+        } catch (IOException e) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "talep.formDosyaTuru");
+        }
+    }
+
+    public KayitliDosya formKaydet(MultipartFile dosya) {
+        xlsxDogrula(dosya);
+        String yeniAd = UUID.randomUUID().toString().replace("-", "") + ".xlsx";
         if (r2Deposu == null) {
             yerelYaz(dosya, yeniAd);
         } else {
             byte[] icerik = okuBytes(dosya);
-            r2yeYaz(yeniAd, icerik, tur);
+            r2yeYaz(yeniAd, icerik, XLSX_ICERIK_TURU);
             if (yerelFallbackYaz) {
                 yerelYaz(icerik, yeniAd);
             }
@@ -192,7 +200,7 @@ public class DosyaDeposu {
     }
 
     public Resource formYukle(String ad) {
-        return kaynagiOku(ad, "[a-f0-9]{32}\\.(jpg|png|webp|pdf)");
+        return kaynagiOku(ad, "[a-f0-9]{32}\\.(jpg|png|webp|pdf|xlsx)");
     }
 
     private Resource kaynagiOku(String ad, String desen) {

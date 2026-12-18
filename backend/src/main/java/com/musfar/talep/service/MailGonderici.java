@@ -47,6 +47,7 @@ public class MailGonderici {
     private final JavaMailSender mailSender;
     private final MessageSource mesajlar;
     private final String from;
+    private final String replyTo;
     private final boolean enabled;
     private final String provider;
     private final int timeoutMs;
@@ -58,12 +59,13 @@ public class MailGonderici {
     public MailGonderici(JavaMailSender mailSender, MessageSource mesajlar,
                          @Value("${app.mail.from:}") String from,
                          @Value("${app.mail.enabled:false}") boolean enabled) {
-        this(mailSender, mesajlar, from, enabled, "smtp", 5000, "", "", "");
+        this(mailSender, mesajlar, from, "", enabled, "smtp", 5000, "", "", "");
     }
 
     @Autowired
     public MailGonderici(JavaMailSender mailSender, MessageSource mesajlar,
                          @Value("${app.mail.from:}") String from,
+                         @Value("${app.mail.reply-to:}") String replyTo,
                          @Value("${app.mail.enabled:false}") boolean enabled,
                          @Value("${app.mail.provider:smtp}") String provider,
                          @Value("${app.mail.timeout-ms:5000}") int timeoutMs,
@@ -73,6 +75,7 @@ public class MailGonderici {
         this.mailSender = mailSender;
         this.mesajlar = mesajlar;
         this.from = from;
+        this.replyTo = replyTo;
         this.enabled = enabled;
         this.provider = provider;
         this.timeoutMs = timeoutMs;
@@ -111,6 +114,9 @@ public class MailGonderici {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, "UTF-8");
             helper.setFrom(from);
+            if (replyTo != null && !replyTo.isBlank()) {
+                helper.setReplyTo(replyTo.trim());
+            }
             helper.setTo(to);
             helper.setSubject(konu);
             helper.setText(govde, true);
@@ -148,7 +154,7 @@ public class MailGonderici {
             Attachment ek = Attachment.builder()
                     .fileName(ekAdi)
                     .content(Base64.getEncoder().encodeToString(ekIcerik))
-                    .contentType("application/pdf")
+                    .contentType(ekIcerikTuru(ekAdi))
                     .build();
             resendGonder(to, konu, govde, template, ek, idempotencyAnahtari);
             return;
@@ -157,15 +163,25 @@ public class MailGonderici {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
             helper.setFrom(from);
+            if (replyTo != null && !replyTo.isBlank()) {
+                helper.setReplyTo(replyTo.trim());
+            }
             helper.setTo(to);
             helper.setSubject(konu);
             helper.setText(govde, true);
-            helper.addAttachment(ekAdi, new ByteArrayResource(ekIcerik));
+            helper.addAttachment(ekAdi, new ByteArrayResource(ekIcerik), ekIcerikTuru(ekAdi));
             mailSender.send(message);
         } catch (MailException | jakarta.mail.MessagingException e) {
             log.error("Mail gönderilemedi: {} | {} | alıcı={}", e.getClass().getSimpleName(), guvenliMesaj(e.getMessage()), maskele(to));
             throw new ApiException(HttpStatus.BAD_GATEWAY, "mail.gonderilemedi");
         }
+    }
+
+    private static String ekIcerikTuru(String ekAdi) {
+        if (ekAdi != null && ekAdi.toLowerCase(Locale.ROOT).endsWith(".xlsx")) {
+            return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        }
+        return "application/pdf";
     }
 
     private boolean resendSecili() {
@@ -186,6 +202,9 @@ public class MailGonderici {
                 .from(from)
                 .to(to)
                 .subject(konu);
+        if (replyTo != null && !replyTo.isBlank()) {
+            epostaSecenekleri.replyTo(replyTo.trim());
+        }
         if (template != null) {
             epostaSecenekleri.template(template);
         } else {

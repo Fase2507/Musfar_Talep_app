@@ -12,4 +12,6 @@ playwright-report/
 .idea/
 .vscode/
 docs/
+scratch/
+scripts/
 uploads/

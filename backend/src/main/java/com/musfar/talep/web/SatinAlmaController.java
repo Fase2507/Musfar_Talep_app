@@ -3,6 +3,7 @@ package com.musfar.talep.web;
 import com.musfar.talep.common.ApiException;
 import com.musfar.talep.domain.Kullanici;
 import com.musfar.talep.domain.Rol;
+import com.musfar.talep.dto.SatinAlmaDashboardYaniti;
 import com.musfar.talep.dto.SatinAlmaOzet;
 import com.musfar.talep.dto.TalepYaniti;
 import com.musfar.talep.service.OturumFiltresi;
@@ -62,9 +63,19 @@ public class SatinAlmaController {
     }
 
     @GetMapping("/ozet")
-    public SatinAlmaOzet ozet(HttpServletRequest request) {
+    public SatinAlmaOzet ozet(HttpServletRequest request,
+                             @RequestParam(required = false) String durum,
+                             @RequestParam(required = false) String birim) {
         Kullanici kullanici = kullanici(request);
         kuyrukYetkisi(kullanici);
-        return talepServisi.satinAlmaOzet();
+        return talepServisi.satinAlmaOzet(durum, birim);
+    }
+
+    @GetMapping("/dashboard")
+    public SatinAlmaDashboardYaniti dashboard(HttpServletRequest request,
+                                              @RequestParam(required = false, defaultValue = "tumu") String donem) {
+        Kullanici kullanici = kullanici(request);
+        kuyrukYetkisi(kullanici);
+        return talepServisi.satinAlmaDashboard(donem);
     }
 }

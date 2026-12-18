@@ -75,7 +75,9 @@ class TalepServiceFormGonderimTest {
     @Mock
     private JavaMailSender mailSender;
 
-    private TalepService talepServisi;
+    private TedarikciSurecServisi talepServisi;
+    private TalepYetkiYardimcisi yardimci;
+    private TalepMapper mapper;
 
     private Kullanici satinAlma;
     private Talep talep;
@@ -93,9 +95,11 @@ class TalepServiceFormGonderimTest {
         lenient().when(formKayitlari.saveAndFlush(any(TalepTedarikciFormu.class)))
                 .thenAnswer(cagri -> cagri.getArgument(0));
         MailGonderici mail = new MailGonderici(mailSender, mesajlar, "form@musfar.local", true);
-        talepServisi = new TalepService(talepler, kimlikServisi, dosyaDeposu, olayYayinlayici,
-                mesajlar, tedarikciler, talepTedarikciler, formKayitlari, mail, new TedarikciFormuPdfServisi(),
-                mock(AyarlarService.class));
+        yardimci = new TalepYetkiYardimcisi(talepler, mesajlar);
+        mapper = new TalepMapper(tedarikciler, talepTedarikciler, formKayitlari, yardimci);
+        talepServisi = new TedarikciSurecServisi(talepler, kimlikServisi, dosyaDeposu, olayYayinlayici,
+                mesajlar, tedarikciler, talepTedarikciler, formKayitlari, mail,
+                mock(FkfSofServisi.class), yardimci, mapper);
 
         satinAlma = kullanici(6L, Rol.SATIN_ALMA, "Zeynep Kaya", "Satın Alma");
         talep = new Talep();
@@ -121,8 +125,9 @@ class TalepServiceFormGonderimTest {
         when(talepTedarikciler.findByTalepIdAndTedarikciId(1L, 11L)).thenReturn(Optional.of(iliski2));
         when(mailSender.createMimeMessage()).thenAnswer(cagri -> new MimeMessage(MAIL_OTURUMU));
 
-        List<TedarikciFormGonderimDto> sonuclar =
-                talepServisi.satinalmaFormuGonder(1L, 6L, List.of(10L, 11L));
+        List<TedarikciFormGonderimDto> sonuclar = List.of(
+                talepServisi.satinalmaFormuGonder(1L, 6L, 10L, "Ofis malzemesi", "deneme-1", null),
+                talepServisi.satinalmaFormuGonder(1L, 6L, 11L, "Ofis malzemesi", "deneme-2", null));
 
         ArgumentCaptor<MimeMessage> mesajYakala = ArgumentCaptor.forClass(MimeMessage.class);
         verify(mailSender, times(2)).send(mesajYakala.capture());
@@ -130,7 +135,7 @@ class TalepServiceFormGonderimTest {
         assertEquals("fthsvr2026@gmail.com", gidenler.get(0).getAllRecipients()[0].toString());
         assertEquals("fase2507@gmail.com", gidenler.get(1).getAllRecipients()[0].toString());
         for (MimeMessage mesaj : gidenler) {
-            assertTrue(mesaj.getSubject().contains("1"));
+            assertTrue(mesaj.getSubject().contains("Ofis malzemesi"));
             assertTrue(mesaj.getContent() instanceof MimeMultipart);
             MimeMultipart parcalar = (MimeMultipart) mesaj.getContent();
             assertTrue(parcalar.getCount() >= 2);
@@ -138,7 +143,7 @@ class TalepServiceFormGonderimTest {
             for (int i = 0; i < parcalar.getCount(); i++) {
                 if ("attachment".equalsIgnoreCase(parcalar.getBodyPart(i).getDisposition())) {
                     ekVar = true;
-                    assertTrue(parcalar.getBodyPart(i).getFileName().endsWith(".pdf"));
+                    assertEquals("Musfar-Fiyat-Teklif-Formu.xlsx", parcalar.getBodyPart(i).getFileName());
                 }
             }
             assertTrue(ekVar);
@@ -156,23 +161,24 @@ class TalepServiceFormGonderimTest {
         verify(olayYayinlayici, times(2)).publishEvent(olayYakala.capture());
         List<TalepOlayi> olaylar = olayYakala.getAllValues();
         assertEquals(TalepOlayTuru.TEDARIKCI_FORMU_GONDERILDI, olaylar.get(0).tur());
-        assertEquals("OK:10", olaylar.get(0).ayrinti());
+        assertEquals("OK:10:sistem:fiyat-talep-formu.xlsx", olaylar.get(0).ayrinti());
         assertEquals(TalepOlayTuru.TEDARIKCI_FORMU_GONDERILDI, olaylar.get(1).tur());
-        assertEquals("OK:11", olaylar.get(1).ayrinti());
+        assertEquals("OK:11:sistem:fiyat-talep-formu.xlsx", olaylar.get(1).ayrinti());
     }
 
     @Test
     void mailKapaliykenGonderimSimulasyonOlarakIsaretlenir() {
         MailGonderici kapaliMail = new MailGonderici(mailSender, mesajlar, "form@musfar.local", false);
-        TalepService servisKapali = new TalepService(talepler, kimlikServisi, dosyaDeposu, olayYayinlayici,
-                mesajlar, tedarikciler, talepTedarikciler, formKayitlari, kapaliMail, new TedarikciFormuPdfServisi(),
-                mock(AyarlarService.class));
+        TedarikciSurecServisi servisKapali = new TedarikciSurecServisi(talepler, kimlikServisi, dosyaDeposu, olayYayinlayici,
+                mesajlar, tedarikciler, talepTedarikciler, formKayitlari, kapaliMail,
+                mock(FkfSofServisi.class), yardimci, mapper);
         when(kimlikServisi.bul(6L)).thenReturn(satinAlma);
         when(talepler.findByIdAndSilindiFalse(1L)).thenReturn(Optional.of(talep));
         when(tedarikciler.findById(10L)).thenReturn(Optional.of(tedarikci1));
         when(talepTedarikciler.findByTalepIdAndTedarikciId(1L, 10L)).thenReturn(Optional.of(iliski1));
 
-        List<TedarikciFormGonderimDto> sonuclar = servisKapali.satinalmaFormuGonder(1L, 6L, List.of(10L));
+        List<TedarikciFormGonderimDto> sonuclar = List.of(
+                servisKapali.satinalmaFormuGonder(1L, 6L, 10L, "Ofis malzemesi", "deneme-1", null));
 
         assertTrue(sonuclar.get(0).gonderildiMi());
         assertTrue(sonuclar.get(0).simulasyon());
@@ -194,7 +200,8 @@ class TalepServiceFormGonderimTest {
         org.mockito.Mockito.doThrow(new org.springframework.mail.MailSendException("smtp kapali"))
                 .when(mailSender).send(any(MimeMessage.class));
 
-        List<TedarikciFormGonderimDto> sonuclar = talepServisi.satinalmaFormuGonder(1L, 6L, List.of(10L));
+        List<TedarikciFormGonderimDto> sonuclar = List.of(
+                talepServisi.satinalmaFormuGonder(1L, 6L, 10L, "Ofis malzemesi", "deneme-1", null));
 
         assertFalse(sonuclar.get(0).gonderildiMi());
         assertNotNull(sonuclar.get(0).hataMesaji());
@@ -205,7 +212,7 @@ class TalepServiceFormGonderimTest {
         ArgumentCaptor<TalepOlayi> olayYakala = ArgumentCaptor.forClass(TalepOlayi.class);
         verify(olayYayinlayici).publishEvent(olayYakala.capture());
         assertEquals(TalepOlayTuru.TEDARIKCI_FORMU_GONDERILDI, olayYakala.getValue().tur());
-        assertEquals("HATA:10", olayYakala.getValue().ayrinti());
+        assertEquals("HATA:10:sistem:fiyat-talep-formu.xlsx", olayYakala.getValue().ayrinti());
     }
 
     @Test
@@ -217,7 +224,8 @@ class TalepServiceFormGonderimTest {
         when(talepTedarikciler.findByTalepIdAndTedarikciId(1L, 12L))
                 .thenReturn(Optional.of(iliski(102L, 1L, 12L)));
 
-        List<TedarikciFormGonderimDto> sonuclar = talepServisi.satinalmaFormuGonder(1L, 6L, List.of(12L));
+        List<TedarikciFormGonderimDto> sonuclar = List.of(
+                talepServisi.satinalmaFormuGonder(1L, 6L, 12L, "Ofis malzemesi", "deneme-1", null));
 
         assertFalse(sonuclar.get(0).gonderildiMi());
         assertNotNull(sonuclar.get(0).hataMesaji());
@@ -233,7 +241,7 @@ class TalepServiceFormGonderimTest {
         when(talepTedarikciler.findByTalepIdAndTedarikciId(1L, 10L)).thenReturn(Optional.empty());
 
         ApiException hata = assertThrows(ApiException.class,
-                () -> talepServisi.satinalmaFormuGonder(1L, 6L, List.of(10L)));
+                () -> talepServisi.satinalmaFormuGonder(1L, 6L, 10L, "Ofis malzemesi", "deneme-1", null));
 
         assertEquals(HttpStatus.BAD_REQUEST, hata.getDurum());
         assertEquals("talep.tedarikciTalebeBagliDegil", hata.getHataKodu());
@@ -269,7 +277,7 @@ class TalepServiceFormGonderimTest {
 
     @Test
     void amirOnayiKararBilgileriniIsler() {
-        Kullanici amir = kullanici(5L, Rol.BIRIM_AMIRI, "Murat Demir", "İdari İşler");
+        Kullanici amir = kullanici(5L, Rol.ADMIN, "Murat Demir", "İdari İşler");
         when(kimlikServisi.bul(5L)).thenReturn(amir);
         when(talepler.findByIdAndSilindiFalse(1L)).thenReturn(Optional.of(talep));
         TalepTedarikciFormu form = new TalepTedarikciFormu();
@@ -296,7 +304,7 @@ class TalepServiceFormGonderimTest {
 
     @Test
     void amirReddiNotsuzKabulEdilmez() {
-        Kullanici amir = kullanici(5L, Rol.BIRIM_AMIRI, "Murat Demir", "İdari İşler");
+        Kullanici amir = kullanici(5L, Rol.ADMIN, "Murat Demir", "İdari İşler");
         when(kimlikServisi.bul(5L)).thenReturn(amir);
         when(talepler.findByIdAndSilindiFalse(1L)).thenReturn(Optional.of(talep));
         TalepTedarikciFormu form = new TalepTedarikciFormu();
@@ -314,18 +322,16 @@ class TalepServiceFormGonderimTest {
     }
 
     @Test
-    void birimAmiriKendiBirimininYazismalariniGorur() {
+    void birimAmiriYazismalariGoremez() {
         Kullanici amir = kullanici(5L, Rol.BIRIM_AMIRI, "Murat Demir", "İdari İşler");
         when(kimlikServisi.bul(5L)).thenReturn(amir);
         when(talepler.findByIdAndSilindiFalse(1L)).thenReturn(Optional.of(talep));
-        when(talepTedarikciler.findByTalepIdOrderByTeklifIstemeTarihiDesc(1L)).thenReturn(List.of(iliski1));
-        when(formKayitlari.talebeGoreListele(1L)).thenReturn(List.of());
-        when(tedarikciler.findById(10L)).thenReturn(Optional.of(tedarikci1));
 
-        var yazismalar = talepServisi.tedarikciFormlari(1L, 5L);
+        ApiException hata = assertThrows(ApiException.class,
+                () -> talepServisi.tedarikciFormlari(1L, 5L));
 
-        assertEquals(1, yazismalar.size());
-        assertEquals("fthsvr2026", yazismalar.get(0).tedarikciAdi());
+        assertEquals(HttpStatus.FORBIDDEN, hata.getDurum());
+        assertEquals("talep.yazismaYetkisiz", hata.getHataKodu());
     }
 
     @Test

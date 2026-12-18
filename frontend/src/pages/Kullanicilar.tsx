@@ -9,6 +9,7 @@ import {
   adminKullaniciOlustur,
   adminKullaniciPasiflestir,
   adminKullaniciSifreSifirla,
+  adminKullaniciSil,
 } from '../api';
 import type { KullaniciYaniti2 } from '../api';
 import { hataMetni } from '../hata';
@@ -19,6 +20,7 @@ const ROLLER = ['CALISAN', 'BIRIM_AMIRI', 'SATIN_ALMA', 'ADMIN'] as const;
 type Diyalog =
   | { mod: 'olustur' }
   | { mod: 'duzenle'; kayit: KullaniciYaniti2 }
+  | { mod: 'sil'; kayit: KullaniciYaniti2 }
   | null;
 
 export function Kullanicilar() {
@@ -99,7 +101,7 @@ export function Kullanicilar() {
           sifre: sifre ? sifre : undefined,
         });
         setMesaj(t('yonetim.olusturuldu'));
-      } else {
+      } else if (diyalog.mod === 'duzenle') {
         await adminKullaniciGuncelle(diyalog.kayit.id, { adSoyad, email, rol, birim });
         setMesaj(t('yonetim.guncellendi'));
       }
@@ -107,6 +109,24 @@ export function Kullanicilar() {
       await yukle();
     } catch (err) {
       setHata(hataMetni(err, t));
+    } finally {
+      setCalisiyor(false);
+    }
+  }
+
+  async function silOnayla() {
+    if (!diyalog || diyalog.mod !== 'sil' || calisiyor) return;
+    setCalisiyor(true);
+    setHata(null);
+    setMesaj(null);
+    try {
+      await adminKullaniciSil(diyalog.kayit.id);
+      setMesaj(t('yonetim.silindi'));
+      setDiyalog(null);
+      await yukle();
+    } catch (err) {
+      setDiyalog(null);
+      setHata(err);
     } finally {
       setCalisiyor(false);
     }
@@ -250,6 +270,18 @@ export function Kullanicilar() {
                     >
                       {calisiyor ? t('yonetim.sifreSifirlaCalisiyor') : t('yonetim.sifreSifirla')}
                     </button>
+                    <button
+                      type="button"
+                      className="dugme kucuk tehlike"
+                      disabled={calisiyor || u.id === kullanici.id}
+                      onClick={() => {
+                        setHata(null);
+                        setMesaj(null);
+                        setDiyalog({ mod: 'sil', kayit: u });
+                      }}
+                    >
+                      {t('yonetim.sil')}
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -269,9 +301,39 @@ export function Kullanicilar() {
             onClick={(e) => e.stopPropagation()}
           >
             <h2 id="kullanici-diyalog-basligi">
-              {diyalog.mod === 'olustur' ? t('yonetim.olusturBaslik') : t('yonetim.duzenleBaslik')}
+              {diyalog.mod === 'olustur'
+                ? t('yonetim.olusturBaslik')
+                : diyalog.mod === 'duzenle'
+                  ? t('yonetim.duzenleBaslik')
+                  : t('yonetim.silOnayBaslik')}
             </h2>
-            <form onSubmit={diyalogKaydet} className="form">
+            {diyalog.mod === 'sil' ? (
+              <>
+                <p>{t('yonetim.silOnayMesaj')}</p>
+                <p>
+                  <strong>{diyalog.kayit.adSoyad}</strong> ({diyalog.kayit.email})
+                </p>
+                <div className="silme-dialog-aksiyonlari">
+                  <button
+                    type="button"
+                    className="dugme ikincil"
+                    disabled={calisiyor}
+                    onClick={diyalogKapat}
+                  >
+                    {t('yonetim.vazgec')}
+                  </button>
+                  <button
+                    type="button"
+                    className="dugme tehlike"
+                    disabled={calisiyor}
+                    onClick={silOnayla}
+                  >
+                    {t('yonetim.sil')}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <form onSubmit={diyalogKaydet} className="form">
               <label className="alan">
                 <span>{t('kullanici.adSoyad')}</span>
                 <input name="adSoyad" defaultValue={diyalog.mod === 'duzenle' ? diyalog.kayit.adSoyad : ''} required />
@@ -317,7 +379,8 @@ export function Kullanicilar() {
                   {diyalog.mod === 'olustur' ? t('yonetim.olusturOnay') : t('yonetim.duzenleOnay')}
                 </button>
               </div>
-            </form>
+              </form>
+            )}
           </div>
         </div>
       )}

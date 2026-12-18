@@ -13,7 +13,6 @@ import com.musfar.talep.repo.TedarikciRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
@@ -61,20 +60,20 @@ class TalepServiceSilmeTest {
     private MailGonderici mailGonderici;
 
     @Mock
-    private TedarikciFormuPdfServisi formPdfServisi;
-
-    @Mock
     private AyarlarService ayarlarServisi;
 
-    @InjectMocks
-    private TalepService servis;
+    private TalepCopKutusuServisi servis;
 
     @BeforeEach
     void varsayilanMocklariKur() {
+        TalepYetkiYardimcisi yardimci = new TalepYetkiYardimcisi(talepler, mesajlar);
+        TalepMapper mapper = new TalepMapper(tedarikciler, talepTedarikciler, tedarikciFormlari, yardimci);
+        servis = new TalepCopKutusuServisi(
+                talepler, kimlikServisi, olayYayinlayici, talepTedarikciler, tedarikciFormlari, yardimci, mapper);
         lenient().when(tedarikciFormlari.talebeGoreListele(any())).thenReturn(List.of());
         lenient().when(tedarikciFormlari.kararVerilenler(any())).thenReturn(List.of());
         lenient().when(tedarikciFormlari.kararOzetleri(any())).thenReturn(List.of());
-        lenient().when(tedarikciFormlari.countByTalepIdAndAmirDurumu(any(), any())).thenReturn(0L);
+        lenient().when(tedarikciFormlari.bekleyenFormSayilari(any(), any())).thenReturn(List.of());
         lenient().when(talepTedarikciler.findByTalepIdOrderByTeklifIstemeTarihiDesc(any())).thenReturn(List.of());
         lenient().when(talepler.saveAndFlush(any(Talep.class))).thenAnswer(cagri -> cagri.getArgument(0));
     }

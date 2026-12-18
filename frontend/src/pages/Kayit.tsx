@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { kayitOl } from '../api';
+import { AuthMarka } from '../components/AuthMarka';
 import { hataMetni } from '../hata';
 
 export function Kayit() {
@@ -36,6 +37,7 @@ export function Kayit() {
   return (
     <div className="kapsayici giris-sayfasi kayit-sayfasi">
       <section className="giris-karti">
+        <AuthMarka />
         <h1>{t('kayit.baslik')}</h1>
         <form onSubmit={gonder} className="form">
           <label className="alan">
@@ -63,7 +65,9 @@ export function Kayit() {
             {yukleniyor ? t('kayit.yukleniyor') : t('kayit.gonder')}
           </button>
         </form>
-        <p><Link to="/giris">{t('giris.formBaslik')}</Link></p>
+        <p className="giris-baglantilari">
+          <Link to="/giris">{t('giris.formBaslik')}</Link>
+        </p>
       </section>
     </div>
   );

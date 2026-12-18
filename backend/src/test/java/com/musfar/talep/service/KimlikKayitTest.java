@@ -14,6 +14,8 @@ import com.musfar.talep.dto.SifreSifirlaIstegi;
 import com.musfar.talep.repo.DogrulamaKoduRepository;
 import com.musfar.talep.repo.KullaniciRepository;
 import com.musfar.talep.repo.OturumRepository;
+import com.musfar.talep.repo.TalepRepository;
+import com.musfar.talep.repo.TalepTedarikciFormuRepository;
 import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.internet.MimeMultipart;
@@ -66,6 +68,10 @@ class KimlikKayitTest {
     @Mock
     private DogrulamaKoduRepository kodlar;
     @Mock
+    private TalepRepository talepler;
+    @Mock
+    private TalepTedarikciFormuRepository tedarikciFormlari;
+    @Mock
     private MessageSource mesajlar;
     @Mock
     private JavaMailSender mailSender;
@@ -77,7 +83,7 @@ class KimlikKayitTest {
         lenient().when(mesajlar.getMessage(anyString(), any(), any(), any()))
                 .thenAnswer(cagri -> cagri.getArgument(2));
         MailGonderici mail = new MailGonderici(mailSender, mesajlar, "test@musfar.local", true);
-        kimlik = new KimlikService(kullanicilar, oturumlar, kodlar, mesajlar, mail);
+        kimlik = new KimlikService(kullanicilar, oturumlar, kodlar, talepler, tedarikciFormlari, mesajlar, mail);
     }
 
     private void mailVeKodAltyapisi() {
@@ -198,7 +204,7 @@ class KimlikKayitTest {
     void mailKapaliKayit502Doner() {
         MailGonderici kapaliMail = new MailGonderici(mailSender, mesajlar, "test@musfar.local", false);
         KimlikService kapaliServis = new KimlikService(
-                kullanicilar, oturumlar, kodlar, mesajlar, kapaliMail);
+                kullanicilar, oturumlar, kodlar, talepler, tedarikciFormlari, mesajlar, kapaliMail);
         when(kullanicilar.findByEmailIgnoreCase(EPOSTA)).thenReturn(Optional.empty());
 
         ApiException hata = assertThrows(ApiException.class, () -> kapaliServis.kayit(

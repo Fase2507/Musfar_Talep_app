@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { satinAlmaEsigiGetir, talepleriCopeTasima, talepleriGetir } from '../api';
+import { talepleriCopeTasima, talepleriGetir } from '../api';
 import { useTalepDegisimSayaci } from '../talepDegisimleri';
 import { useKimlik } from '../auth';
 import { DurumEtiketi } from '../components/DurumEtiketi';
@@ -13,12 +13,12 @@ import {
   KATEGORI_KODLARI,
   tarihBicimle,
   tutarBicimle,
-  VARSAYILAN_SATIN_ALMA_ESIGI,
 } from '../types';
 import type { Talep, TalepFiltresi, TopluCopeTasimaSonucu } from '../types';
 
 type Kapsam = 'varsayilan' | 'tumu';
 type ZamanAraligi = '30gun' | 'tumu';
+const SAYFA_BOYUTU = 36;
 
 export function TalepListesi() {
   const { t, i18n } = useTranslation();
@@ -41,13 +41,14 @@ export function TalepListesi() {
     kullanici?.rol === 'CALISAN' || kullanici?.rol === 'BIRIM_AMIRI' ? 'varsayilan' : 'tumu',
   );
   const [siralama, setSiralama] = useState<'yeni' | 'aciliyet' | 'tutar'>('yeni');
-  const [zamanAraligi, setZamanAraligi] = useState<ZamanAraligi>('30gun');
+  const [zamanAraligi, setZamanAraligi] = useState<ZamanAraligi>(
+    kullanici?.rol === 'BIRIM_AMIRI' ? 'tumu' : '30gun',
+  );
   const [aciliyet, setAciliyet] = useState('');
-  const [ikinciOnay, setIkinciOnay] = useState(false);
-  const [esik, setEsik] = useState(VARSAYILAN_SATIN_ALMA_ESIGI);
   const [yukleniyor, setYukleniyor] = useState(true);
   const [hata, setHata] = useState<unknown>(null);
   const [seciliIdler, setSeciliIdler] = useState<Set<number>>(new Set());
+  const [gorunenSayi, setGorunenSayi] = useState(SAYFA_BOYUTU);
   const [yenilemeSayaci, setYenilemeSayaci] = useState(0);
   const [copOnayAcik, setCopOnayAcik] = useState(false);
   const [copIslemde, setCopIslemde] = useState(false);
@@ -55,10 +56,13 @@ export function TalepListesi() {
   const [tasimaHatasi, setTasimaHatasi] = useState<unknown>(null);
 
   useEffect(() => {
-    satinAlmaEsigiGetir()
-      .then((sonuc) => setEsik(sonuc.deger))
-      .catch(() => setEsik(VARSAYILAN_SATIN_ALMA_ESIGI));
-  }, []);
+    if (kullanici?.rol === 'CALISAN' || kullanici?.rol === 'BIRIM_AMIRI') {
+      setKapsam('varsayilan');
+    }
+    if (kullanici?.rol === 'BIRIM_AMIRI') {
+      setZamanAraligi('tumu');
+    }
+  }, [kullanici?.rol]);
 
   useEffect(() => {
     const gelenDurum = konum.state as { basari?: string; baslik?: string } | null;
@@ -91,23 +95,9 @@ export function TalepListesi() {
             temelFiltre.birim = kullanici.birim;
           }
         }
-        const durumlar =
-          kapsam === 'varsayilan' && kullanici.rol === 'BIRIM_AMIRI' && !durum
-            ? ['YENI', 'ONAY_BEKLIYOR']
-            : [durum];
-        const gruplar = await Promise.all(
-          durumlar.map((seciliDurum) =>
-            talepleriGetir(seciliDurum ? { ...temelFiltre, durum: seciliDurum } : temelFiltre),
-          ),
-        );
-        const birlesik = new Map<number, Talep>();
-        gruplar.flat().forEach((talep) => birlesik.set(talep.id, talep));
-        let sonuc = [...birlesik.values()];
+        let sonuc = await talepleriGetir(durum ? { ...temelFiltre, durum } : temelFiltre);
         if (aciliyet) {
           sonuc = sonuc.filter((t) => t.aciliyet === aciliyet);
-        }
-        if (ikinciOnay) {
-          sonuc = sonuc.filter((t) => (t.tutarTahmini ?? 0) >= esik);
         }
         if (zamanAraligi === '30gun') {
           const sinir = Date.now() - 30 * 24 * 60 * 60 * 1000;
@@ -142,22 +132,26 @@ export function TalepListesi() {
       iptal = true;
       clearTimeout(zamanlayici);
     };
-  }, [durum, kategori, arama, kapsam, kullanici, siralama, zamanAraligi, aciliyet, ikinciOnay, esik, degisimSayaci, yenilemeSayaci]);
+  }, [durum, kategori, arama, kapsam, kullanici, siralama, zamanAraligi, aciliyet, degisimSayaci, yenilemeSayaci]);
 
   useEffect(() => {
     setSeciliIdler(new Set());
+    setGorunenSayi(SAYFA_BOYUTU);
     setTasimaSonucu(null);
     setTasimaHatasi(null);
-  }, [durum, kategori, arama, kapsam, aciliyet, ikinciOnay, zamanAraligi, siralama, esik, degisimSayaci]);
+  }, [durum, kategori, arama, kapsam, aciliyet, zamanAraligi, siralama, degisimSayaci]);
 
   function tasinabilirMi(talep: Talep): boolean {
-    if (talep.durum !== 'YENI') {
-      return false;
-    }
     if (!kullanici) {
       return false;
     }
-    if (kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA') {
+    if (kullanici.rol === 'ADMIN') {
+      return true;
+    }
+    if (talep.durum !== 'YENI') {
+      return false;
+    }
+    if (kullanici.rol === 'SATIN_ALMA') {
       return true;
     }
     return talep.talepEdenId === kullanici.id;
@@ -185,6 +179,7 @@ export function TalepListesi() {
     return null;
   }
 
+  const gorunenTalepler = talepler.slice(0, gorunenSayi);
   const tasinabilirTalepler = talepler.filter(tasinabilirMi);
   const seciliTalepler = talepler.filter((talep) => seciliIdler.has(talep.id));
   const tumSecili =
@@ -248,7 +243,7 @@ export function TalepListesi() {
   const varsayilanKapsamEtiketi =
     kullanici?.rol === 'CALISAN' ? t('liste.kendiTaleplerim') : t('liste.birimim');
   const yeniTalepGorunur = true;
-  const kapsamSecilebilir = kullanici?.rol === 'CALISAN' || kullanici?.rol === 'BIRIM_AMIRI';
+  const kapsamSecilebilir = kullanici?.rol === 'ADMIN' || kullanici?.rol === 'SATIN_ALMA';
 
   return (
     <div className="sayfa">
@@ -274,7 +269,7 @@ export function TalepListesi() {
         />
         <select value={durum} onChange={(e) => setDurum(e.target.value)} aria-label={t('liste.durumAria')}>
           <option value="">{t('liste.tumDurumlar')}</option>
-          {DURUM_KODLARI.map((d) => (
+          {DURUM_KODLARI.filter((d) => d !== 'ONAY_BEKLIYOR').map((d) => (
             <option key={d} value={d}>
               {t(`durum.${d}`)}
             </option>
@@ -321,18 +316,9 @@ export function TalepListesi() {
           <option value="aciliyet">{t('liste.siralamaAciliyet')}</option>
           <option value="tutar">{t('liste.siralamaTutar')}</option>
         </select>
-        {kullanici?.rol !== 'CALISAN' && (
-          <button
-            type="button"
-            className={`dugme kucuk ${ikinciOnay ? '' : 'ikincil'}`}
-            onClick={() => setIkinciOnay((v) => !v)}
-            aria-pressed={ikinciOnay}
-          >
-            {t('liste.ikinciOnayChip', { esik: tutarBicimle(esik, dil) ?? '' })}
-          </button>
-        )}
         {kapsamSecilebilir ? (
           <select
+            className="kapsam-secim"
             value={kapsam}
             onChange={(e) => setKapsam(e.target.value as Kapsam)}
             aria-label={t('liste.gorunumAria')}
@@ -341,8 +327,8 @@ export function TalepListesi() {
             <option value="tumu">{t('liste.tumTalepler')}</option>
           </select>
         ) : (
-          <select value="tumu" onChange={() => undefined} aria-label={t('liste.gorunumAria')}>
-            <option value="tumu">{t('liste.tumTalepler')}</option>
+          <select className="kapsam-secim" value="varsayilan" onChange={() => undefined} aria-label={t('liste.gorunumAria')}>
+            <option value="varsayilan">{varsayilanKapsamEtiketi}</option>
           </select>
         )}
       </div>
@@ -424,7 +410,7 @@ export function TalepListesi() {
       )}
 
       <div className="talep-izgara">
-        {talepler.map((talep) => {
+        {gorunenTalepler.map((talep) => {
           const tasinabilir = tasinabilirMi(talep);
           const neden = tasimaNedeni(talep);
           const durumNedeni = !tasinabilir && !!neden && neden !== t('liste.tasimaNedenYetki');
@@ -480,6 +466,18 @@ export function TalepListesi() {
           );
         })}
       </div>
+
+      {gorunenTalepler.length < talepler.length && (
+        <div style={{ display: 'flex', justifyContent: 'center', marginTop: '1rem' }}>
+          <button
+            type="button"
+            className="dugme ikincil"
+            onClick={() => setGorunenSayi((onceki) => onceki + SAYFA_BOYUTU)}
+          >
+            {t('liste.dahaFazlaGoster', { gorunen: gorunenTalepler.length, toplam: talepler.length })}
+          </button>
+        </div>
+      )}
 
       {copOnayAcik && (
         <div

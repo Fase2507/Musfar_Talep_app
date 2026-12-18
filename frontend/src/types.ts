@@ -1,5 +1,3 @@
-export const VARSAYILAN_SATIN_ALMA_ESIGI = 7500;
-
 export type Rol = 'CALISAN' | 'BIRIM_AMIRI' | 'SATIN_ALMA' | 'ADMIN';
 
 export interface Kullanici {
@@ -47,15 +45,12 @@ export interface Talep {
   sira: number | null;
   miktar?: number;
   aciliyet?: string;
-  tedarikciButce?: string | null;
-  yorumEksikBilgi?: string | null;
   mukerrerTalep?: boolean;
   satinAlmaFormuDurumu?: string | null;
   tedarikciListesi?: string | null;
   teklifFiyati?: number | null;
   teklifTeslimSuresi?: string | null;
   teklifNotu?: string | null;
-  satinAlmaFormuDokumu?: string | null;
   amirOnayTarihi?: string | null;
   amirOnayNotu?: string | null;
   bekleyenFormSayisi?: number | null;
@@ -67,9 +62,48 @@ export interface Talep {
 
 export interface SatinAlmaOzet {
   toplamTutar: number | null;
+  bekleyenTutar: number | null;
+  satinAlinanTutar: number | null;
+  teslimEdilenTutar: number | null;
   bekleyenSayisi: number;
   satinAlinanSayisi: number;
   teslimEdilenSayisi: number;
+  filtreliTutar: number;
+  filtreliAdet: number;
+}
+
+export type DashboardDonem = '30g' | '90g' | 'tumu';
+
+export interface BirimMaliyetSatiri {
+  birim: string;
+  toplamTutar: number;
+  talepAdedi: number;
+  yuzdePayi: number;
+}
+
+export interface KategoriDagilimSatiri {
+  kategori: string;
+  toplamTutar: number;
+  talepAdedi: number;
+}
+
+export interface AylikTrendSatiri {
+  ay: string;
+  toplamTutar: number;
+  talepAdedi: number;
+}
+
+export interface SatinAlmaDashboard {
+  donem: DashboardDonem;
+  toplamHarcama: number;
+  bekleyenTutar: number;
+  tamamlananAdet: number;
+  bekleyenAdet: number;
+  reddedilenAdet: number;
+  ortalamaTalepTutari: number;
+  birimMaliyetleri: BirimMaliyetSatiri[];
+  kategoriDagilimi: KategoriDagilimSatiri[];
+  aylikTrend: AylikTrendSatiri[];
 }
 
 export interface SatinAlmaKuyruguFiltresi {
@@ -107,6 +141,17 @@ export interface TopluCopeTasimaSonucu {
   atlananlar: TopluCopeTasimaAtlanan[];
 }
 
+export interface TopluGeriYuklemeAtlanan {
+  id: number;
+  baslik: string | null;
+  neden: string;
+}
+
+export interface TopluGeriYuklemeSonucu {
+  geriYuklenen: number;
+  atlananlar: TopluGeriYuklemeAtlanan[];
+}
+
 export interface TalepFiltresi {
   durum?: string;
   kategori?: string;
@@ -122,8 +167,6 @@ export interface TalepGuncellemeIstegi {
   miktar: number;
   tutarTahmini: number | null;
   aciliyet: string;
-  tedarikciButce: string | null;
-  yorumEksikBilgi: string | null;
 }
 
 export const ACILIYET_KODLARI = ['DUSUK', 'ORTA', 'YUKSEK'] as const;
@@ -189,11 +232,6 @@ export interface TedarikciFiltresi {
   sektor?: string;
   arama?: string;
   aktif?: boolean;
-}
-
-export interface AmirOnayIstegi {
-  onay: boolean;
-  gerekce: string;
 }
 
 export interface AmirFormKararIstegi {
@@ -275,6 +313,7 @@ export function tarihBicimle(iso: string | null | undefined, dil: string | undef
   return new Intl.DateTimeFormat(dilKodu(dil), {
     dateStyle: 'medium',
     timeStyle: 'short',
+    timeZone: 'Europe/Istanbul',
   }).format(tarih);
 }
 

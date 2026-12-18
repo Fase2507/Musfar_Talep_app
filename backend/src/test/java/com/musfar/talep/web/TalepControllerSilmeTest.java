@@ -3,7 +3,9 @@ package com.musfar.talep.web;
 import com.musfar.talep.domain.Kullanici;
 import com.musfar.talep.domain.Rol;
 import com.musfar.talep.service.OturumFiltresi;
+import com.musfar.talep.service.TalepCopKutusuServisi;
 import com.musfar.talep.service.TalepService;
+import com.musfar.talep.service.TedarikciSurecServisi;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,6 +26,12 @@ class TalepControllerSilmeTest {
     @Mock
     private TalepService talepServisi;
 
+    @Mock
+    private TedarikciSurecServisi tedarikciSurecServisi;
+
+    @Mock
+    private TalepCopKutusuServisi copKutusuServisi;
+
     private MockMvc mockMvc;
 
     private Kullanici kullanici(long id) {
@@ -40,7 +48,8 @@ class TalepControllerSilmeTest {
         ResourceBundleMessageSource mesajlar = new ResourceBundleMessageSource();
         mesajlar.setBasename("messages");
         mesajlar.setDefaultEncoding("UTF-8");
-        mockMvc = MockMvcBuilders.standaloneSetup(new TalepController(talepServisi))
+        mockMvc = MockMvcBuilders.standaloneSetup(
+                        new TalepController(talepServisi, tedarikciSurecServisi, copKutusuServisi))
                 .setControllerAdvice(new ApiHataYakalayici(mesajlar))
                 .build();
     }
@@ -50,7 +59,7 @@ class TalepControllerSilmeTest {
         mockMvc.perform(delete("/api/talepler/7"))
                 .andExpect(status().isUnauthorized());
 
-        verifyNoInteractions(talepServisi);
+        verifyNoInteractions(copKutusuServisi);
     }
 
     @Test
@@ -58,7 +67,7 @@ class TalepControllerSilmeTest {
         mockMvc.perform(delete("/api/talepler/7").header("Authorization", "Bearer gecersiz"))
                 .andExpect(status().isUnauthorized());
 
-        verifyNoInteractions(talepServisi);
+        verifyNoInteractions(copKutusuServisi);
     }
 
     @Test
@@ -66,6 +75,6 @@ class TalepControllerSilmeTest {
         mockMvc.perform(delete("/api/talepler/7").requestAttr(OturumFiltresi.KULLANICI_ATTR, kullanici(1L)))
                 .andExpect(status().isNoContent());
 
-        verify(talepServisi).sil(7L, 1L);
+        verify(copKutusuServisi).sil(7L, 1L);
     }
 }

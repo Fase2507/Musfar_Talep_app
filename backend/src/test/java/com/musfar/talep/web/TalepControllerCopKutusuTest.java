@@ -5,7 +5,9 @@ import com.musfar.talep.domain.Rol;
 import com.musfar.talep.dto.CopKutusuTalebi;
 import com.musfar.talep.dto.TalepYaniti;
 import com.musfar.talep.service.OturumFiltresi;
+import com.musfar.talep.service.TalepCopKutusuServisi;
 import com.musfar.talep.service.TalepService;
+import com.musfar.talep.service.TedarikciSurecServisi;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,6 +38,12 @@ class TalepControllerCopKutusuTest {
     @Mock
     private TalepService talepServisi;
 
+    @Mock
+    private TedarikciSurecServisi tedarikciSurecServisi;
+
+    @Mock
+    private TalepCopKutusuServisi copKutusuServisi;
+
     private MockMvc mockMvc;
 
     private Kullanici kullanici(long id) {
@@ -52,7 +60,8 @@ class TalepControllerCopKutusuTest {
         ResourceBundleMessageSource mesajlar = new ResourceBundleMessageSource();
         mesajlar.setBasename("messages");
         mesajlar.setDefaultEncoding("UTF-8");
-        mockMvc = MockMvcBuilders.standaloneSetup(new TalepController(talepServisi))
+        mockMvc = MockMvcBuilders.standaloneSetup(
+                        new TalepController(talepServisi, tedarikciSurecServisi, copKutusuServisi))
                 .setControllerAdvice(new ApiHataYakalayici(mesajlar))
                 .build();
     }
@@ -63,7 +72,7 @@ class TalepControllerCopKutusuTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.hataKodu").value("talep.copKutusuGiris"));
 
-        verifyNoInteractions(talepServisi);
+        verifyNoInteractions(copKutusuServisi);
     }
 
     @Test
@@ -72,12 +81,12 @@ class TalepControllerCopKutusuTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.hataKodu").value("talep.copKutusuGiris"));
 
-        verifyNoInteractions(talepServisi);
+        verifyNoInteractions(copKutusuServisi);
     }
 
     @Test
     void copKutusuSabitYoluDetayaDusmez() throws Exception {
-        when(talepServisi.copKutusu(8L, "kalem")).thenReturn(List.of(new CopKutusuTalebi(
+        when(copKutusuServisi.copKutusu(8L, "kalem")).thenReturn(List.of(new CopKutusuTalebi(
                 11L,
                 "Kalem talebi",
                 "Kalem ihtiyacı",
@@ -101,8 +110,8 @@ class TalepControllerCopKutusuTest {
                 .andExpect(jsonPath("$[0].id").value(11))
                 .andExpect(jsonPath("$[0].silenAd").value("Selin Koç"));
 
-        verify(talepServisi).copKutusu(8L, "kalem");
-        verify(talepServisi, never()).detay(any());
+        verify(copKutusuServisi).copKutusu(8L, "kalem");
+        verify(talepServisi, never()).detay(any(), any());
     }
 
     @Test
@@ -111,19 +120,19 @@ class TalepControllerCopKutusuTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.hataKodu").value("talep.geriYuklemeGiris"));
 
-        verifyNoInteractions(talepServisi);
+        verifyNoInteractions(copKutusuServisi);
     }
 
     @Test
     void geriYuklemeGecerliBaslikla200Doner() throws Exception {
-        when(talepServisi.geriYukle(7L, 1L)).thenReturn(new TalepYaniti(
+        when(copKutusuServisi.geriYukle(7L, 1L)).thenReturn(new TalepYaniti(
                 7L, "Kalem talebi", "Kalem ihtiyacı", "KIRTASIYE", "Kırtasiye",
                 "YENI", "Yeni", 1L, "Elif Yılmaz", "İdari İşler", null,
                 null, null, LocalDateTime.now(), LocalDateTime.now(),
                 null, null, null, null, null,
                 false, false, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, false, null,
-                null, null, null, null, null, null, null, null,
+                null, null, false, null,
+                null, null, null, null, null, null, null,
                 null, null, null, null, null
         ));
 
@@ -131,7 +140,7 @@ class TalepControllerCopKutusuTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(7));
 
-        verify(talepServisi).geriYukle(7L, 1L);
+        verify(copKutusuServisi).geriYukle(7L, 1L);
     }
 
     @Test
@@ -140,7 +149,7 @@ class TalepControllerCopKutusuTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.hataKodu").value("talep.kaliciSilmeGiris"));
 
-        verifyNoInteractions(talepServisi);
+        verifyNoInteractions(copKutusuServisi);
     }
 
     @Test
@@ -148,6 +157,6 @@ class TalepControllerCopKutusuTest {
         mockMvc.perform(delete("/api/talepler/7/kalici").requestAttr(OturumFiltresi.KULLANICI_ATTR, kullanici(8L)))
                 .andExpect(status().isNoContent());
 
-        verify(talepServisi).kaliciSil(7L, 8L);
+        verify(copKutusuServisi).kaliciSil(7L, 8L);
     }
 }

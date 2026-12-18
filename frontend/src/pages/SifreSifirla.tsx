@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { sifreSifirlaDogrula } from '../api';
+import { AuthMarka } from '../components/AuthMarka';
 import { hataMetni } from '../hata';
 
 export function SifreSifirla() {
@@ -36,6 +37,7 @@ export function SifreSifirla() {
   return (
     <div className="kapsayici giris-sayfasi kayit-sayfasi">
       <section className="giris-karti">
+        <AuthMarka />
         <h1>{t('sifre.sifirla')}</h1>
         <form onSubmit={gonder} className="form">
           <label className="alan">

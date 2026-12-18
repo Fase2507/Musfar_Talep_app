@@ -16,6 +16,8 @@ import com.musfar.talep.dto.SifreSifirlaIstegi;
 import com.musfar.talep.repo.DogrulamaKoduRepository;
 import com.musfar.talep.repo.KullaniciRepository;
 import com.musfar.talep.repo.OturumRepository;
+import com.musfar.talep.repo.TalepRepository;
+import com.musfar.talep.repo.TalepTedarikciFormuRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
@@ -46,14 +48,20 @@ public class KimlikService {
     private final KullaniciRepository kullanicilar;
     private final OturumRepository oturumlar;
     private final DogrulamaKoduRepository kodlar;
+    private final TalepRepository talepler;
+    private final TalepTedarikciFormuRepository tedarikciFormlari;
     private final MessageSource mesajlar;
     private final MailGonderici mail;
 
     public KimlikService(KullaniciRepository kullanicilar, OturumRepository oturumlar,
-                         DogrulamaKoduRepository kodlar, MessageSource mesajlar, MailGonderici mail) {
+                         DogrulamaKoduRepository kodlar, TalepRepository talepler,
+                         TalepTedarikciFormuRepository tedarikciFormlari,
+                         MessageSource mesajlar, MailGonderici mail) {
         this.kullanicilar = kullanicilar;
         this.oturumlar = oturumlar;
         this.kodlar = kodlar;
+        this.talepler = talepler;
+        this.tedarikciFormlari = tedarikciFormlari;
         this.mesajlar = mesajlar;
         this.mail = mail;
     }
@@ -455,6 +463,24 @@ public class KimlikService {
         Kullanici u = bul(id);
         kodUretVeGonder(u.getEmail(), "SIFRE_SIFIRLAMA", u.getId(), ip);
         AUDIT.info("ts={} event=SIFRE_SIFIRLAMA_ISTENDI kullaniciId={} aktorId={}", Instant.now(), u.getId(), aktor.getId());
+    }
+
+    @Transactional
+    public void adminSil(Long id, Kullanici aktor) {
+        Kullanici u = bul(id);
+        if (u.getId().equals(aktor.getId())) {
+            throw new ApiException(HttpStatus.CONFLICT, "auth.kendiniSilme");
+        }
+        if (u.getRol() == Rol.ADMIN && u.isAktif() && kullanicilar.countByRolAndAktifTrue(Rol.ADMIN) <= 1) {
+            throw new ApiException(HttpStatus.CONFLICT, "auth.sonAdmin");
+        }
+        if (talepler.existsByTalepEdenId(u.getId()) || tedarikciFormlari.existsByYukleyenId(u.getId())) {
+            throw new ApiException(HttpStatus.CONFLICT, "auth.kullaniciBagliKayitVar");
+        }
+        oturumlar.deleteByKullaniciId(u.getId());
+        kodlar.deleteByKullaniciId(u.getId());
+        kullanicilar.delete(u);
+        AUDIT.info("ts={} event=KULLANICI_SILINDI kullaniciId={} aktorId={}", Instant.now(), u.getId(), aktor.getId());
     }
 
     @Transactional

@@ -2,17 +2,19 @@ package com.musfar.talep.service;
 
 import com.musfar.talep.domain.Durum;
 import com.musfar.talep.domain.Kategori;
+import com.musfar.talep.domain.Kullanici;
+import com.musfar.talep.domain.Rol;
 import com.musfar.talep.domain.Talep;
 import com.musfar.talep.dto.TalepYaniti;
 import com.musfar.talep.repo.TalepRepository;
 import com.musfar.talep.repo.TalepTedarikciFormuRepository;
 import com.musfar.talep.repo.TalepTedarikciRepository;
 import com.musfar.talep.repo.TedarikciRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
@@ -56,19 +58,23 @@ class TalepServiceAramaTest {
     @Mock
     private MailGonderici mailGonderici;
 
-    @Mock
-    private TedarikciFormuPdfServisi formPdfServisi;
-
-    @InjectMocks
     private TalepService servis;
+
+    @BeforeEach
+    void kur() {
+        TalepYetkiYardimcisi yardimci = new TalepYetkiYardimcisi(talepler, mesajlar);
+        TalepMapper mapper = new TalepMapper(tedarikciler, talepTedarikciler, tedarikciFormlari, yardimci);
+        servis = new TalepService(talepler, kimlikServisi, dosyaDeposu, olayYayinlayici, yardimci, mapper);
+    }
 
     @ParameterizedTest
     @ValueSource(strings = {"İdari", "idari", "IŞIK", "ışık"})
     void aramaMetniVeritabaninaHamIletilir(String arama) {
         Talep talep = talep(1L, "İdari işler için IŞIK kontrolü");
+        when(kimlikServisi.bul(8L)).thenReturn(kullanici(8L, Rol.ADMIN));
         when(talepler.ara(null, null, arama, null, null)).thenReturn(List.of(talep));
 
-        List<TalepYaniti> sonuc = servis.listele(null, null, arama, null, null);
+        List<TalepYaniti> sonuc = servis.listele(8L, null, null, arama, null, null);
 
         assertThat(sonuc).hasSize(1);
         verify(talepler).ara(null, null, arama, null, null);
@@ -89,6 +95,13 @@ class TalepServiceAramaTest {
                 null,
                 "ışık");
         verify(talepler, never()).findBySilindiFalse(any());
+    }
+
+    private Kullanici kullanici(Long id, Rol rol) {
+        Kullanici kullanici = new Kullanici();
+        kullanici.setId(id);
+        kullanici.setRol(rol);
+        return kullanici;
     }
 
     private Talep talep(Long id, String baslik) {
