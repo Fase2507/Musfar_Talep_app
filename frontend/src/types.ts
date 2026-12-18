@@ -1,5 +1,3 @@
-export const VARSAYILAN_SATIN_ALMA_ESIGI = 7500;
-
 export type Rol = 'CALISAN' | 'BIRIM_AMIRI' | 'SATIN_ALMA' | 'ADMIN';
 
 export interface Kullanici {

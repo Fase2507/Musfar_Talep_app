@@ -143,6 +143,15 @@ public interface TalepRepository extends JpaRepository<Talep, Long> {
                                   @Param("satinAlmaFormuDurumuHaric") SatinAlmaFormuDurumu satinAlmaFormuDurumuHaric);
 
     @Query("""
+            select count(t)
+            from Talep t
+            where t.silindi = false
+              and t.durum = :onaylandi
+              and t.satinAlindiMi = false
+            """)
+    long kuyrukBekleyenTalepSayisi(@Param("onaylandi") Durum onaylandi);
+
+    @Query("""
             select t.durum, t.satinAlindiMi, count(t),
                    coalesce(sum(coalesce(t.teklifFiyati, 0) * coalesce(t.miktar, 1)), 0)
             from Talep t

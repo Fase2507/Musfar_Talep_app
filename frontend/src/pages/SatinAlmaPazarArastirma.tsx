@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useState } from 'react';
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { useKimlik } from '../auth';
@@ -13,6 +13,7 @@ import {
 } from '../api';
 import { TedarikciSecimModal } from '../components/TedarikciSecimModal';
 import { TedarikciFormGonderimModal } from '../components/TedarikciFormGonderimModal';
+import { Sayfalama } from '../components/Sayfalama';
 import { hataMetni } from '../hata';
 import { talepDegisimiBildir, useTalepDegisimSayaci } from '../talepDegisimleri';
 import { tarihBicimle, tutarBicimle } from '../types';
@@ -25,7 +26,7 @@ interface TeklifFormu {
 }
 
 const BOS_TEKLIF: TeklifFormu = { fiyat: '', teslimSuresi: '', not: '' };
-const SAYFA_BOYUTU = 30;
+const SAYFA_BOYUTU = 20;
 
 function teklifFormlariOlustur(secimler: TedarikciSecim[]): Record<number, TeklifFormu> {
   return Object.fromEntries(
@@ -190,7 +191,7 @@ export function SatinAlmaPazarArastirma() {
   const [birimSecim, setBirimSecim] = useState('');
   const [arama, setArama] = useState('');
   const [siralama, setSiralama] = useState<SiralamaKodu>('varsayilan');
-  const [gorunenSayi, setGorunenSayi] = useState(SAYFA_BOYUTU);
+  const [sayfa, setSayfa] = useState(1);
   const [talepler, setTalepler] = useState<Talep[]>([]);
   const [bildirim, setBildirim] = useState<string | null>(null);
 
@@ -200,7 +201,7 @@ export function SatinAlmaPazarArastirma() {
   const [yoneticiGonderimTalebi, setYoneticiGonderimTalebi] = useState<Talep | null>(null);
   const [tedarikciAdlari, setTedarikciAdlari] = useState<Record<number, string>>({});
   const [tedarikciEnDusukFiyatlari, setTedarikciEnDusukFiyatlari] = useState<Record<number, number | null>>({});
-  const [tedarikciYuklenen, setTedarikciYuklenen] = useState<Set<number>>(new Set());
+  const tedarikciYuklenenRef = useRef<Set<number>>(new Set());
   const [formGonderimTalep, setFormGonderimTalep] = useState<Talep | null>(null);
 
   const [teklifTalep, setTeklifTalep] = useState<Talep | null>(null);
@@ -225,9 +226,10 @@ export function SatinAlmaPazarArastirma() {
         ? liste.filter((t) => t.birim === kullanici?.birim)
         : liste;
       setTalepler(filtreli);
+      setYukleniyor(false);
 
       const bekleyen = filtreli.filter(
-        (t) => !tedarikciYuklenen.has(t.id)
+        (t) => !tedarikciYuklenenRef.current.has(t.id)
           && ((t.satinAlmaFormuDurumu != null && t.satinAlmaFormuDurumu !== 'BEKLIYOR')
             || t.durum === 'TESLIM_EDILDI'
             || t.durum === 'SATIN_ALINDI'
@@ -236,27 +238,25 @@ export function SatinAlmaPazarArastirma() {
             || (t.miktar != null && t.miktar > 0)),
       );
       if (bekleyen.length > 0) {
-        const adlar = { ...tedarikciAdlari };
-        const fiyatlar = { ...tedarikciEnDusukFiyatlari };
-        const yeniler = new Set(tedarikciYuklenen);
+        const adlar: Record<number, string> = {};
+        const fiyatlar: Record<number, number | null> = {};
         await Promise.all(
           bekleyen.map(async (talep) => {
             try {
               const secimler = await talepTedarikcileri(talep.id);
               adlar[talep.id] = secimler.map((s) => s.ad).join(', ');
               fiyatlar[talep.id] = enDusukTeklif(secimler);
-              yeniler.add(talep.id);
+              tedarikciYuklenenRef.current.add(talep.id);
             } catch {
               if (talep.tedarikciListesi && talep.tedarikciListesi.trim()) {
                 adlar[talep.id] = talep.tedarikciListesi.trim();
               }
-              fiyatlar[talep.id] = fiyatlar[talep.id] ?? null;
+              fiyatlar[talep.id] = null;
             }
           }),
         );
-        setTedarikciAdlari(adlar);
-        setTedarikciEnDusukFiyatlari(fiyatlar);
-        setTedarikciYuklenen(yeniler);
+        setTedarikciAdlari((onceki) => ({ ...onceki, ...adlar }));
+        setTedarikciEnDusukFiyatlari((onceki) => ({ ...onceki, ...fiyatlar }));
       }
     } catch (e) {
       if (e instanceof ApiHatasi && e.durumKodu === 401) {
@@ -266,7 +266,7 @@ export function SatinAlmaPazarArastirma() {
     } finally {
       setYukleniyor(false);
     }
-  }, [birimSecim, arama, yetkili, birimAmiri, kullanici?.birim, tedarikciYuklenen]);
+  }, [birimSecim, arama, yetkili, birimAmiri, kullanici?.birim]);
 
   useEffect(() => {
     const oturumSonaErdiDinle = () => {
@@ -420,10 +420,22 @@ export function SatinAlmaPazarArastirma() {
   }, [talepler, asamaMap, asamaSecim, sekme, siralama]);
 
   useEffect(() => {
-    setGorunenSayi(SAYFA_BOYUTU);
+    setSayfa(1);
   }, [sekme, asamaSecim, birimSecim, arama, siralama]);
 
-  const gorunenTalepler = siraliTalepler.slice(0, gorunenSayi);
+  const toplamSayfa = Math.max(1, Math.ceil(siraliTalepler.length / SAYFA_BOYUTU));
+  const gecerliSayfa = Math.min(sayfa, toplamSayfa);
+
+  useEffect(() => {
+    if (sayfa > toplamSayfa) {
+      setSayfa(toplamSayfa);
+    }
+  }, [sayfa, toplamSayfa]);
+
+  const gorunenTalepler = siraliTalepler.slice(
+    (gecerliSayfa - 1) * SAYFA_BOYUTU,
+    gecerliSayfa * SAYFA_BOYUTU,
+  );
   const birimler = [...new Set(talepler.map((talep) => talep.birim))].sort();
 
   const baslatPazarArastirmasi = (talep: Talep) => {
@@ -519,11 +531,7 @@ export function SatinAlmaPazarArastirma() {
         ...mevcut,
         [talepId]: enDusukTeklif(guncel),
       }));
-      setTedarikciYuklenen((mevcut) => {
-        const sonraki = new Set(mevcut);
-        sonraki.delete(talepId);
-        return sonraki;
-      });
+      tedarikciYuklenenRef.current.delete(talepId);
       setBildirim(t('satinAlmaPazarArastirma.teklifKaydedildi'));
       talepDegisimiBildir('teklif', [talepId]);
       yukle();
@@ -821,7 +829,7 @@ export function SatinAlmaPazarArastirma() {
                       {t(`aciliyet.${talep.aciliyet}`, { defaultValue: talep.aciliyet })}
                     </span>
                   ) : (
-                    <span className="soluk">{t('satinAlmaPazarArastirma.aciliyetYok')}</span>
+                    <span className="soluk aciliyet-yok">{t('satinAlmaPazarArastirma.aciliyetYok')}</span>
                   )}
                   {gun != null && asama.kod !== 'TAMAMLANDI' && asama.kod !== 'REDDEDILDI' && (
                     <span className="soluk bekleme-metin">
@@ -1026,17 +1034,12 @@ export function SatinAlmaPazarArastirma() {
         </table>
       </div>
 
-      {gorunenTalepler.length < siraliTalepler.length && (
-        <div style={{ display: 'flex', justifyContent: 'center', marginTop: '1rem' }}>
-          <button
-            type="button"
-            className="dugme ikincil"
-            onClick={() => setGorunenSayi((onceki) => onceki + SAYFA_BOYUTU)}
-          >
-            {t('liste.dahaFazlaGoster', { gorunen: gorunenTalepler.length, toplam: siraliTalepler.length })}
-          </button>
-        </div>
-      )}
+      <Sayfalama
+        sayfa={gecerliSayfa}
+        toplamKayit={siraliTalepler.length}
+        sayfaBoyutu={SAYFA_BOYUTU}
+        onSayfaDegis={setSayfa}
+      />
 
       {secimTalepId != null && (
         <TedarikciSecimModal

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import {
@@ -11,10 +11,13 @@ import {
 } from '../api';
 import { useKimlik } from '../auth';
 import { DurumEtiketi } from '../components/DurumEtiketi';
+import { Sayfalama } from '../components/Sayfalama';
 import { hataMetni } from '../hata';
 import { useTalepDegisimSayaci } from '../talepDegisimleri';
 import { aciliyetSinifi, tarihBicimle, tutarBicimle } from '../types';
 import type { CopKutusuTalebi, TopluGeriYuklemeAtlanan } from '../types';
+
+const SAYFA_BOYUTU = 20;
 
 type IslemTuru = 'geriYukle' | 'kaliciSil';
 
@@ -45,6 +48,7 @@ export function CopKutusu() {
   const [atlananlar, setAtlananlar] = useState<TopluGeriYuklemeAtlanan[]>([]);
   const [seciliIds, setSeciliIds] = useState<Set<number>>(new Set());
   const [topluIslem, setTopluIslem] = useState<'secili' | 'hepsi' | 'geriYukle' | null>(null);
+  const [sayfa, setSayfa] = useState(1);
   const dialogRef = useRef<HTMLDivElement>(null);
   const calisiyorRef = useRef(false);
 
@@ -82,6 +86,46 @@ export function CopKutusu() {
     };
   }, [arama, kullanici, degisimSayaci]);
 
+  useEffect(() => {
+    setSayfa(1);
+  }, [arama]);
+
+  const toplamSayfa = Math.max(1, Math.ceil(liste.length / SAYFA_BOYUTU));
+  const gecerliSayfa = Math.min(sayfa, toplamSayfa);
+
+  useEffect(() => {
+    if (sayfa > toplamSayfa) {
+      setSayfa(toplamSayfa);
+    }
+  }, [sayfa, toplamSayfa]);
+
+  useEffect(() => {
+    const mevcutIds = new Set(liste.map((t) => t.id));
+    setSeciliIds((onceki) => {
+      if (onceki.size === 0) {
+        return onceki;
+      }
+      let degisti = false;
+      const yeni = new Set<number>();
+      onceki.forEach((id) => {
+        if (mevcutIds.has(id)) {
+          yeni.add(id);
+        } else {
+          degisti = true;
+        }
+      });
+      return degisti ? yeni : onceki;
+    });
+  }, [liste]);
+
+  const gorunenListe = useMemo(() => {
+    const bas = (gecerliSayfa - 1) * SAYFA_BOYUTU;
+    return liste.slice(bas, bas + SAYFA_BOYUTU);
+  }, [liste, gecerliSayfa]);
+
+  const sayfaTumSecili =
+    gorunenListe.length > 0 && gorunenListe.every((t) => seciliIds.has(t.id));
+
   const islemKapat = useCallback(() => {
     if (!calisiyorRef.current) {
       setIslem(null);
@@ -98,12 +142,16 @@ export function CopKutusu() {
   }, []);
 
   const tumunuSec = useCallback(() => {
-    if (seciliIds.size === liste.length && liste.length > 0) {
-      setSeciliIds(new Set());
-    } else {
-      setSeciliIds(new Set(liste.map((t) => t.id)));
-    }
-  }, [liste, seciliIds.size]);
+    setSeciliIds((onceki) => {
+      const yeni = new Set(onceki);
+      if (sayfaTumSecili) {
+        gorunenListe.forEach((t) => yeni.delete(t.id));
+      } else {
+        gorunenListe.forEach((t) => yeni.add(t.id));
+      }
+      return yeni;
+    });
+  }, [gorunenListe, sayfaTumSecili]);
 
   async function topluOnayla() {
     if (calisiyor || !topluIslem) return;
@@ -241,7 +289,7 @@ export function CopKutusu() {
           <label className="secim-etiketi">
             <input
               type="checkbox"
-              checked={seciliIds.size === liste.length && liste.length > 0}
+              checked={sayfaTumSecili}
               onChange={tumunuSec}
               aria-label={t('copKutusu.tumunuSec')}
             />
@@ -327,7 +375,7 @@ export function CopKutusu() {
       )}
 
       <div className="cop-liste">
-        {liste.map((talep) => (
+        {gorunenListe.map((talep) => (
           <article key={talep.id} className={`cop-kart ${aciliyetSinifi(talep.aciliyet)}`}>
             <label className="cop-secim">
               <input
@@ -419,6 +467,13 @@ export function CopKutusu() {
           </article>
         ))}
       </div>
+
+      <Sayfalama
+        sayfa={gecerliSayfa}
+        toplamKayit={liste.length}
+        sayfaBoyutu={SAYFA_BOYUTU}
+        onSayfaDegis={setSayfa}
+      />
 
       {islem && (
         <div className="silme-dialog-arka" role="presentation" onClick={islemKapat}>

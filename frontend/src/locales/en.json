@@ -208,9 +208,6 @@
     "boyutHata": "Photo can be at most 5 MB.",
     "turHata": "Only JPEG, PNG or WEBP images can be uploaded."
   },
-  "ayar": {
-    "degerGecersiz": "Please enter a threshold greater than zero with at most two decimals."
-  },
   "aciliyet": {
     "DUSUK": "Low",
     "ORTA": "Medium",
@@ -376,13 +373,7 @@
     "pasiflestirildi": "User deactivated.",
     "aktiflestirildi": "User activated.",
     "sifreSifirlaGonderildi": "Password reset email sent.",
-    "sifreSifirlaCalisiyor": "Sending email...",
-    "esikBaslik": "Purchase price threshold",
-    "esikAciklama": "Configured price threshold for purchase operations. Current value: {{esik}}.",
-    "esikEtiket": "Threshold amount (TRY)",
-    "esikKaydet": "Save threshold",
-    "esikKaydediliyor": "Saving...",
-    "esikGuncellendi": "Second approval threshold updated."
+    "sifreSifirlaCalisiyor": "Sending email..."
   },
   "talep": {
     "olusturmaGiris": "You must sign in to create a request.",
@@ -801,7 +792,15 @@
     "fkfSofIndir": "Download FKF-SOF",
     "fkfSofIndiriliyor": "Downloading...",
     "fkfSofIndirildi": "FKF-SOF downloaded.",
-    "fkfSofIndirmeHatasi": "The FKF-SOF could not be downloaded. Please try again."
+    "fkfSofIndirmeHatasi": "The FKF-SOF could not be downloaded. Please try again.",
+    "sekmeOnayBekleyenler": "Pending Approval",
+    "sekmeYazismaSurecinde": "In Correspondence",
+    "sekmeOnaylananlar": "Approved",
+    "sekmeReddedilenler": "Rejected",
+    "sekmeTumu": "All",
+    "formBekliyorRozet": "{{sayi}} pending",
+    "sekmeBos": "No requests in this tab",
+    "sekmeBosMetin": "No requests match the selected tab or search filter."
   },
   "dashboard": {
     "baslik": "Purchasing & Cost Dashboard",
@@ -826,5 +825,12 @@
     "talepSayisi": "{{sayi}} requests",
     "veriYok": "No realized purchasing data found for the selected period.",
     "toplam": "Total"
+  },
+  "sayfalama": {
+    "etiket": "Pagination",
+    "onceki": "Previous",
+    "sonraki": "Next",
+    "sayfa": "Page {{numara}}",
+    "bilgi": "Page {{sayfa}} / {{toplamSayfa}} ({{baslangic}}–{{bitis}} / {{toplam}})"
   }
 }

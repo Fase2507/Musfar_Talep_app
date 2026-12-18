@@ -92,11 +92,7 @@ public class TalepService {
                     birim, List.of(Durum.YENI, Durum.ONAY_BEKLIYOR)));
         }
         if (kullanici.getRol() == Rol.SATIN_ALMA) {
-            return new RozetYaniti(talepler.kuyrukBekleyenFormSayisi(
-                    AmirFormDurumu.BEKLIYOR,
-                    List.of(Durum.ONAYLANDI, Durum.SATIN_ALINDI, Durum.TESLIM_EDILDI),
-                    Durum.ONAYLANDI,
-                    null));
+            return new RozetYaniti(talepler.kuyrukBekleyenTalepSayisi(Durum.ONAYLANDI));
         }
         if (kullanici.getRol() == Rol.ADMIN) {
             return new RozetYaniti(talepler.kuyrukBekleyenFormSayisi(

@@ -11,10 +11,13 @@ import {
 } from '../api';
 import { DurumEtiketi } from '../components/DurumEtiketi';
 import { OnayPenceresi } from '../components/OnayPenceresi';
+import { Sayfalama } from '../components/Sayfalama';
 import { hataMetni } from '../hata';
 import { useTalepDegisimSayaci } from '../talepDegisimleri';
 import { aciliyetSinifi, tarihBicimle, tutarBicimle } from '../types';
 import type { SatinAlmaOzet, Talep } from '../types';
+
+const SAYFA_BOYUTU = 20;
 
 export function SatinAlmaKuyrugu() {
   const { t, i18n } = useTranslation();
@@ -38,6 +41,7 @@ export function SatinAlmaKuyrugu() {
     talep: Talep;
   } | null>(null);
   const [islemde, setIslemde] = useState(false);
+  const [sayfa, setSayfa] = useState(1);
 
   const yukle = useCallback(async () => {
     if (!yetkili) {
@@ -89,11 +93,9 @@ export function SatinAlmaKuyrugu() {
     ozetYukle();
   }, [kullanici, ozetYukle, degisimSayaci]);
 
-  if (!kullanici || !yetkili) {
-    return null;
-  }
-
-  const birimler = [...new Set(talepler.map((talep) => talep.birim))].sort();
+  useEffect(() => {
+    setSayfa(1);
+  }, [durum, birimSecim, arama]);
 
   const aciliyetOnceligi = (aciliyet: string | undefined) => {
     if (aciliyet === 'YUKSEK') return 3;
@@ -108,6 +110,26 @@ export function SatinAlmaKuyrugu() {
       return ((b.sira ?? 0) - (a.sira ?? 0)) || b.id - a.id;
     });
   }, [talepler]);
+
+  const toplamSayfa = Math.max(1, Math.ceil(siraliTalepler.length / SAYFA_BOYUTU));
+  const gecerliSayfa = Math.min(sayfa, toplamSayfa);
+
+  useEffect(() => {
+    if (sayfa > toplamSayfa) {
+      setSayfa(toplamSayfa);
+    }
+  }, [sayfa, toplamSayfa]);
+
+  const gorunenTalepler = useMemo(() => {
+    const bas = (gecerliSayfa - 1) * SAYFA_BOYUTU;
+    return siraliTalepler.slice(bas, bas + SAYFA_BOYUTU);
+  }, [siraliTalepler, gecerliSayfa]);
+
+  if (!kullanici || !yetkili) {
+    return null;
+  }
+
+  const birimler = [...new Set(talepler.map((talep) => talep.birim))].sort();
 
   const kuyrukDurumu = (talep: Talep): string =>
     talep.durum === 'ONAYLANDI' && !talep.satinAlindiMi ? 'BEKLIYOR' : talep.durum;
@@ -286,7 +308,7 @@ export function SatinAlmaKuyrugu() {
             </tr>
           </thead>
           <tbody>
-            {siraliTalepler.map((talep) => (
+            {gorunenTalepler.map((talep) => (
               <tr key={talep.id} className={aciliyetSinifi(talep.aciliyet)}>
                 <td>
                   <input
@@ -340,6 +362,13 @@ export function SatinAlmaKuyrugu() {
           </tbody>
         </table>
       </div>
+
+      <Sayfalama
+        sayfa={gecerliSayfa}
+        toplamKayit={siraliTalepler.length}
+        sayfaBoyutu={SAYFA_BOYUTU}
+        onSayfaDegis={setSayfa}
+      />
 
       <div className="form-alt">
         <button

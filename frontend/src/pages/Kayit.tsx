@@ -65,7 +65,9 @@ export function Kayit() {
             {yukleniyor ? t('kayit.yukleniyor') : t('kayit.gonder')}
           </button>
         </form>
-        <p><Link to="/giris">{t('giris.formBaslik')}</Link></p>
+        <p className="giris-baglantilari">
+          <Link to="/giris">{t('giris.formBaslik')}</Link>
+        </p>
       </section>
     </div>
   );

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { sifreSifirlaIstek } from '../api';
 import { AuthMarka } from '../components/AuthMarka';
 import { hataMetni } from '../hata';
@@ -44,6 +44,9 @@ export function SifremiUnuttum() {
             {yukleniyor ? t('sifre.yukleniyor') : t('sifre.gonder')}
           </button>
         </form>
+        <p className="giris-baglantilari">
+          <Link to="/giris">{t('giris.formBaslik')}</Link>
+        </p>
       </section>
     </div>
   );

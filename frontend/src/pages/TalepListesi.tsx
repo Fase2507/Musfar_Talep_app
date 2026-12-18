@@ -318,6 +318,7 @@ export function TalepListesi() {
         </select>
         {kapsamSecilebilir ? (
           <select
+            className="kapsam-secim"
             value={kapsam}
             onChange={(e) => setKapsam(e.target.value as Kapsam)}
             aria-label={t('liste.gorunumAria')}
@@ -326,7 +327,7 @@ export function TalepListesi() {
             <option value="tumu">{t('liste.tumTalepler')}</option>
           </select>
         ) : (
-          <select value="varsayilan" onChange={() => undefined} aria-label={t('liste.gorunumAria')}>
+          <select className="kapsam-secim" value="varsayilan" onChange={() => undefined} aria-label={t('liste.gorunumAria')}>
             <option value="varsayilan">{varsayilanKapsamEtiketi}</option>
           </select>
         )}

@@ -212,9 +212,6 @@
     "boyutHata": "Fotoğraf en fazla 5 MB olabilir.",
     "turHata": "Sadece JPEG, PNG veya WEBP görsel yükleyebilirsiniz."
   },
-  "ayar": {
-    "degerGecersiz": "Lütfen sıfırdan büyük, en fazla iki ondalık basamaklı bir eşik giriniz."
-  },
   "aciliyet": {
     "DUSUK": "Düşük",
     "ORTA": "Orta",
@@ -380,13 +377,7 @@
     "pasiflestirildi": "Kullanıcı pasifleştirildi.",
     "aktiflestirildi": "Kullanıcı aktifleştirildi.",
     "sifreSifirlaGonderildi": "Şifre sıfırlama e-postası gönderildi.",
-    "sifreSifirlaCalisiyor": "E-posta gönderiliyor…",
-    "esikBaslik": "Satın alma fiyat eşiği",
-    "esikAciklama": "Satın alma işlemleri için belirlenen fiyat eşiği. Geçerli değer: {{esik}}.",
-    "esikEtiket": "Eşik tutarı (TL)",
-    "esikKaydet": "Eşiği kaydet",
-    "esikKaydediliyor": "Kaydediliyor…",
-    "esikGuncellendi": "Fiyat eşiği güncellendi."
+    "sifreSifirlaCalisiyor": "E-posta gönderiliyor…"
   },
   "talep": {
     "olusturmaGiris": "Talep açmak için giriş yapmalısınız.",
@@ -817,7 +808,15 @@
     "fkfSofIndir": "FKF-SOF İndir",
     "fkfSofIndiriliyor": "İndiriliyor...",
     "fkfSofIndirildi": "FKF-SOF indirildi.",
-    "fkfSofIndirmeHatasi": "FKF-SOF indirilemedi. Lütfen tekrar deneyin."
+    "fkfSofIndirmeHatasi": "FKF-SOF indirilemedi. Lütfen tekrar deneyin.",
+    "sekmeOnayBekleyenler": "Onay Bekleyenler",
+    "sekmeYazismaSurecinde": "Yazışma Sürecinde",
+    "sekmeOnaylananlar": "Onaylananlar",
+    "sekmeReddedilenler": "Reddedilenler",
+    "sekmeTumu": "Tümü",
+    "formBekliyorRozet": "{{sayi}} form bekliyor",
+    "sekmeBos": "Bu sekmede talep yok",
+    "sekmeBosMetin": "Seçili filtre veya arama kriterine uyan talep bulunamadı."
   },
   "dashboard": {
     "baslik": "Satın Alma ve Maliyet Dashboard'u",
@@ -842,5 +841,12 @@
     "talepSayisi": "{{sayi}} talep",
     "veriYok": "Seçilen dönemde gerçekleşen satın alma verisi bulunmuyor.",
     "toplam": "Toplam"
+  },
+  "sayfalama": {
+    "etiket": "Sayfalama",
+    "onceki": "Önceki",
+    "sonraki": "Sonraki",
+    "sayfa": "Sayfa {{numara}}",
+    "bilgi": "Sayfa {{sayfa}} / {{toplamSayfa}} ({{baslangic}}–{{bitis}} / {{toplam}})"
   }
 }
