@@ -13,4 +13,6 @@ public interface OturumRepository extends JpaRepository<Oturum, Long> {
     int deleteBySonKullanmaBefore(java.time.Instant cutoff);
 
     int deleteByIptalTrueAndSonKullanmaBefore(java.time.Instant cutoff);
+
+    void deleteByKullaniciId(Long kullaniciId);
 }

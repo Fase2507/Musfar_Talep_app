@@ -12,4 +12,5 @@ public interface DogrulamaKoduRepository extends JpaRepository<DogrulamaKodu, Lo
     Optional<DogrulamaKodu> findTopByEmailAndTurAndKullanildiFalseOrderByOlusturulmaDesc(String email, String tur);
     void deleteBySonKullanmaBefore(Instant zaman);
     void deleteByKullanildiTrueAndSonKullanmaBefore(Instant zaman);
+    void deleteByKullaniciId(Long kullaniciId);
 }

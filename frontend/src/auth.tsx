@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { cikisYap as apiCikisYap, girisYap as apiGirisYap } from './api';
+import { gorselOnbellegiTemizle } from './components/TokyleGorsel';
 import type { Kullanici } from './types';
 
 const KULLANICI_ANAHTARI = 'musfar.kullanici';
@@ -49,6 +50,7 @@ export function KimlikSaglayici({ children }: { children: ReactNode }) {
   const oturumuTemizle = useCallback(() => {
     localStorage.removeItem(KULLANICI_ANAHTARI);
     localStorage.removeItem(TOKEN_ANAHTARI);
+    gorselOnbellegiTemizle();
     setKullanici(null);
     setToken(null);
   }, []);

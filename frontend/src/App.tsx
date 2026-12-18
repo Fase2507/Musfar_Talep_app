@@ -2,10 +2,11 @@
 import { useEffect, useState } from 'react';
 import { BrowserRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { KimlikSaglayici, useKimlik } from './auth';
-import { kuyrukListele, satinAlmaEsigiGetir, talepleriGetir } from './api';
+import { rozetSayisiGetir } from './api';
 import { useTalepDegisimSayaci } from './talepDegisimleri';
 import { DilSecici } from './components/DilSecici';
 import { CopKutusu } from './pages/CopKutusu';
+import { Dashboard } from './pages/Dashboard';
 import { FormOnayYazismalar } from './pages/FormOnayYazismalar';
 import { Giris } from './pages/Giris';
 import { Kayit } from './pages/Kayit';
@@ -33,25 +34,12 @@ function UstBar() {
     let iptal = false;
     const yukle = async () => {
       try {
-        if (kullanici.rol === 'BIRIM_AMIRI') {
-          const liste = await talepleriGetir({ birim: kullanici.birim });
-          const sayi = liste.filter(
-            (t) => t.durum === 'YENI' || t.durum === 'ONAY_BEKLIYOR',
-          ).length;
-          if (!iptal) setBadge(sayi);
-        } else if (kullanici.rol === 'ADMIN') {
-          const esikSonuc = await satinAlmaEsigiGetir();
-          const liste = await talepleriGetir({ durum: 'ONAYLANDI' });
-          const sayi = liste.filter(
-            (t) => (t.tutarTahmini ?? 0) >= esikSonuc.deger && t.onay2Id === null,
-          ).length;
-          if (!iptal) setBadge(sayi);
-        } else if (kullanici.rol === 'SATIN_ALMA') {
-          const liste = await kuyrukListele({});
-          const sayi = liste.reduce(
-            (toplam, t) => toplam + (t.bekleyenFormSayisi ?? 0),
-            0,
-          );
+        if (
+          kullanici.rol === 'BIRIM_AMIRI'
+          || kullanici.rol === 'SATIN_ALMA'
+          || kullanici.rol === 'ADMIN'
+        ) {
+          const { sayi } = await rozetSayisiGetir();
           if (!iptal) setBadge(sayi);
         } else {
           if (!iptal) setBadge(0);
@@ -85,31 +73,34 @@ function UstBar() {
             {kullanici.rol === 'BIRIM_AMIRI' && badge > 0 && (
               <span className="menu-rozet">{badge} {t('menu.kararBekliyor')}</span>
             )}
-            {kullanici.rol === 'ADMIN' && badge > 0 && (
-              <span className="menu-rozet">{badge} {t('menu.ikinciOnayBekliyor')}</span>
-            )}
           </NavLink>
           <NavLink to="/yeni">{t('menu.yeniTalep')}</NavLink>
           <NavLink to="/cop-kutusu">{t('menu.copKutusu')}</NavLink>
-          {(kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA') && (
+          {kullanici.rol === 'SATIN_ALMA' && (
             <NavLink to="/satin-alma/kuyruk" end>
               {t('menu.satinAlmaKuyrugu')}
               {badge > 0 && (
                 <span className="menu-rozet">
-                  {badge} {kullanici.rol === 'SATIN_ALMA'
-                    ? t('satinAlma.bekleyen')
-                    : t('menu.ikinciOnayBekliyor')}
+                  {badge} {t('satinAlma.bekleyen')}
                 </span>
               )}
             </NavLink>
           )}
-          {(kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA') && (
+          {kullanici.rol === 'SATIN_ALMA' && (
             <NavLink to="/satin-alma/pazar-arastirma">{t('menu.satinAlmaPazarArastirma')}</NavLink>
           )}
           {(kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA') && (
             <NavLink to="/form-onaylar">
               {t('menu.formOnayYazismalar')}
+              {kullanici.rol === 'ADMIN' && badge > 0 && (
+                <span className="menu-rozet">
+                  {badge} {t('satinAlma.bekleyen')}
+                </span>
+              )}
             </NavLink>
+          )}
+          {(kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA') && (
+            <NavLink to="/dashboard">{t('menu.dashboard')}</NavLink>
           )}
           {(kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA') && (
             <NavLink to="/tedarikciler">{t('menu.tedarikciler')}</NavLink>
@@ -164,7 +155,7 @@ function Rotalar() {
           <Route
             path="/satin-alma/kuyruk"
             element={
-              kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA'
+              kullanici.rol === 'SATIN_ALMA'
                 ? <SatinAlmaKuyrugu />
                 : <div className="uyari uyari-hata">{t('talep.kuyrukYetkisiz')}</div>
             }
@@ -172,9 +163,17 @@ function Rotalar() {
           <Route
             path="/satin-alma/pazar-arastirma"
             element={
-              kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA'
+              kullanici.rol === 'SATIN_ALMA'
                 ? <SatinAlmaPazarArastirma />
                 : <div className="uyari uyari-hata">{t('satinAlmaPazarArastirma.yetkisiz')}</div>
+            }
+          />
+          <Route
+            path="/dashboard"
+            element={
+              kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA'
+                ? <Dashboard />
+                : <div className="uyari uyari-hata">{t('dashboard.yetkisiz')}</div>
             }
           />
           <Route

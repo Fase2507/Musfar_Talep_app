@@ -6,22 +6,26 @@ import com.musfar.talep.domain.Durum;
 import com.musfar.talep.domain.Kategori;
 import com.musfar.talep.domain.Kullanici;
 import com.musfar.talep.dto.AmirFormKararIstegi;
-import com.musfar.talep.dto.AmirOnayIstegi;
 import com.musfar.talep.dto.CopKutusuTalebi;
 import com.musfar.talep.dto.OnayIstegi;
 import com.musfar.talep.dto.PazarArastirmaIstegi;
 import com.musfar.talep.dto.RedIstegi;
+import com.musfar.talep.dto.RozetYaniti;
 import com.musfar.talep.dto.TalepGuncellemeIstegi;
 import com.musfar.talep.dto.TalepTopluCopeTasimaSonucu;
+import com.musfar.talep.dto.TalepTopluGeriYuklemeSonucu;
 import com.musfar.talep.dto.TalepTedarikciFormuDto;
 import com.musfar.talep.dto.TalepYaniti;
 import com.musfar.talep.dto.TedarikciFormGonderimDto;
 import com.musfar.talep.dto.TedarikciFormYazismaDto;
 import com.musfar.talep.dto.TeklifIstegi;
 import com.musfar.talep.service.OturumFiltresi;
+import com.musfar.talep.service.TalepCopKutusuServisi;
 import com.musfar.talep.service.TalepService;
+import com.musfar.talep.service.TedarikciSurecServisi;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -41,15 +45,22 @@ import org.springframework.web.multipart.MultipartFile;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 @RestController
 @RequestMapping("/api/talepler")
 public class TalepController {
 
     private final TalepService talepServisi;
+    private final TedarikciSurecServisi tedarikciSurecServisi;
+    private final TalepCopKutusuServisi copKutusuServisi;
 
-    public TalepController(TalepService talepServisi) {
+    public TalepController(TalepService talepServisi,
+                           TedarikciSurecServisi tedarikciSurecServisi,
+                           TalepCopKutusuServisi copKutusuServisi) {
         this.talepServisi = talepServisi;
+        this.tedarikciSurecServisi = tedarikciSurecServisi;
+        this.copKutusuServisi = copKutusuServisi;
     }
 
     private long kullaniciId(HttpServletRequest request, String hataKodu) {
@@ -69,6 +80,12 @@ public class TalepController {
         return talepServisi.listele(kullaniciId, durum, kategori, arama, birim, talepEdenId);
     }
 
+    @GetMapping("/rozet")
+    public RozetYaniti rozet(HttpServletRequest request) {
+        long kullaniciId = kullaniciId(request, "talep.listeleGiris");
+        return talepServisi.rozetSayisi(kullaniciId);
+    }
+
     @GetMapping("/{id}")
     public TalepYaniti detay(@PathVariable Long id, HttpServletRequest request) {
         long kullaniciId = kullaniciId(request, "talep.detayGiris");
@@ -79,20 +96,28 @@ public class TalepController {
     public List<CopKutusuTalebi> copKutusu(HttpServletRequest request,
                                            @RequestParam(required = false) String arama) {
         long id = kullaniciId(request, "talep.copKutusuGiris");
-        return talepServisi.copKutusu(id, arama);
+        return copKutusuServisi.copKutusu(id, arama);
     }
 
     @PostMapping("/{id}/geri-yukle")
     public TalepYaniti geriYukle(@PathVariable Long id, HttpServletRequest request) {
         long kullaniciId = kullaniciId(request, "talep.geriYuklemeGiris");
-        return talepServisi.geriYukle(id, kullaniciId);
+        return copKutusuServisi.geriYukle(id, kullaniciId);
+    }
+
+    @PostMapping("/cop-kutusu/toplu-geri-yukle")
+    public TalepTopluGeriYuklemeSonucu topluGeriYukle(HttpServletRequest request,
+                                                      @RequestBody(required = false) Long[] talepIdleri) {
+        long kullaniciId = kullaniciId(request, "talep.geriYuklemeGiris");
+        List<Long> idler = talepIdleri == null ? List.of() : List.of(talepIdleri);
+        return copKutusuServisi.topluGeriYukle(idler, kullaniciId);
     }
 
     @DeleteMapping("/{id}/kalici")
     @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
     public void kaliciSil(@PathVariable Long id, HttpServletRequest request) {
         long kullaniciId = kullaniciId(request, "talep.kaliciSilmeGiris");
-        talepServisi.kaliciSil(id, kullaniciId);
+        copKutusuServisi.kaliciSil(id, kullaniciId);
     }
 
     @DeleteMapping("/cop-kutusu/toplu-silme")
@@ -101,7 +126,7 @@ public class TalepController {
                                   @RequestBody(required = false) Long[] talepIdleri) {
         long kullaniciId = kullaniciId(request, "talep.kaliciSilmeGiris");
         List<Long> idler = talepIdleri == null ? List.of() : List.of(talepIdleri);
-        talepServisi.copKutusuTopluSil(idler, kullaniciId);
+        copKutusuServisi.copKutusuTopluSil(idler, kullaniciId);
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -113,8 +138,6 @@ public class TalepController {
                                @RequestParam(required = false) BigDecimal tutarTahmini,
                                @RequestParam(required = false) Integer miktar,
                                @RequestParam(required = false) String aciliyet,
-                               @RequestParam(required = false) String tedarikciButce,
-                               @RequestParam(required = false) String yorumEksikBilgi,
                                @RequestParam(required = false) MultipartFile foto) {
         long kullaniciId = kullaniciId(request, "talep.olusturmaGiris");
 
@@ -132,7 +155,7 @@ public class TalepController {
         }
 
         return talepServisi.olustur(kullaniciId, baslik, aciklama, kategori, tutarTahmini,
-                miktarDegeri, aciliyetDegeri, tedarikciButce, yorumEksikBilgi, foto);
+                miktarDegeri, aciliyetDegeri, foto);
     }
 
     @PutMapping("/{id}")
@@ -148,13 +171,6 @@ public class TalepController {
                               @RequestBody(required = false) OnayIstegi istek) {
         long kullaniciId = kullaniciId(request, "talep.kararGiris");
         return talepServisi.onayla(id, kullaniciId, istek == null ? null : istek.not());
-    }
-
-    @PostMapping("/{id}/ikinci-onay")
-    public TalepYaniti ikinciOnay(@PathVariable Long id, HttpServletRequest request,
-                                  @RequestBody(required = false) OnayIstegi istek) {
-        long kullaniciId = kullaniciId(request, "talep.ikinciOnayGiris");
-        return talepServisi.ikinciOnayVer(id, kullaniciId, istek == null ? null : istek.not());
     }
 
     @PostMapping("/{id}/reddet")
@@ -181,6 +197,7 @@ public class TalepController {
         long kullaniciId = kullaniciId(request, "talep.fotoGiris");
         TalepService.FotoCevabi cevap = talepServisi.foto(id, kullaniciId);
         return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(3600, TimeUnit.SECONDS).cachePrivate())
                 .contentType(MediaType.parseMediaType(cevap.icerikTuru()))
                 .body(cevap.kaynak());
     }
@@ -189,7 +206,7 @@ public class TalepController {
     @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
     public void sil(@PathVariable Long id, HttpServletRequest request) {
         long kullaniciId = kullaniciId(request, "talep.silmeGiris");
-        talepServisi.sil(id, kullaniciId);
+        copKutusuServisi.sil(id, kullaniciId);
     }
 
     @PostMapping("/toplu-cope-tasima")
@@ -197,41 +214,34 @@ public class TalepController {
                                                        @RequestBody(required = false) Long[] talepIdleri) {
         long kullaniciId = kullaniciId(request, "talep.silmeGiris");
         List<Long> idler = talepIdleri == null ? List.of() : List.of(talepIdleri);
-        return talepServisi.topluCopeTasima(idler, kullaniciId);
+        return copKutusuServisi.topluCopeTasima(idler, kullaniciId);
     }
 
     @PostMapping("/{id}/pazar-arastirma-baslat")
     public TalepYaniti pazarArastirmaBaslat(@PathVariable Long id, HttpServletRequest request,
                                             @RequestBody(required = false) PazarArastirmaIstegi istek) {
         long kullaniciId = kullaniciId(request, "talep.pazarArastirmaGiris");
-        return talepServisi.pazarArastirmaBaslat(id, kullaniciId, istek);
+        return tedarikciSurecServisi.pazarArastirmaBaslat(id, kullaniciId, istek);
     }
 
     @PostMapping("/{id}/teklif-kaydet")
     public TalepYaniti teklifKaydet(@PathVariable Long id, HttpServletRequest request,
                                     @RequestBody TeklifIstegi istek) {
         long kullaniciId = kullaniciId(request, "talep.teklifKaydetGiris");
-        return talepServisi.teklifKaydet(id, kullaniciId, istek);
+        return tedarikciSurecServisi.teklifKaydet(id, kullaniciId, istek);
     }
 
     @PostMapping("/{id}/satinalma-formu-olustur")
     public TalepYaniti satinalmaFormuOlustur(@PathVariable Long id, HttpServletRequest request) {
         long kullaniciId = kullaniciId(request, "talep.formOlusturmaGiris");
-        return talepServisi.satinalmaFormuOlustur(id, kullaniciId);
-    }
-
-    @PostMapping("/{id}/amir-onay")
-    public TalepYaniti amirOnay(@PathVariable Long id, HttpServletRequest request,
-                                @RequestBody AmirOnayIstegi istek) {
-        long kullaniciId = kullaniciId(request, "talep.amirOnayGiris");
-        return talepServisi.amirOnay(id, kullaniciId, istek);
+        return tedarikciSurecServisi.satinalmaFormuOlustur(id, kullaniciId);
     }
 
     @GetMapping("/{id}/fkf-sof-indir")
     public ResponseEntity<Resource> fkfSofIndir(@PathVariable Long id,
                                                 HttpServletRequest request) {
         long kullaniciId = kullaniciId(request, "talep.formIndirmeGiris");
-        Resource kaynak = talepServisi.fkfSofIndir(id, kullaniciId);
+        Resource kaynak = tedarikciSurecServisi.fkfSofIndir(id, kullaniciId);
         String dosyaAdi = "musfar-" + id + "-fkf-sof.xlsx";
         return ResponseEntity.ok()
                 .contentType(new MediaType("application", "vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
@@ -247,7 +257,7 @@ public class TalepController {
                                                                @RequestParam(value = "denemeKimligi", required = false) String denemeKimligi,
                                                                @RequestParam(value = "dosya", required = false) MultipartFile dosya) {
         long kullaniciId = kullaniciId(request, "talep.formGonderimGiris");
-        TedarikciFormGonderimDto sonuc = talepServisi.satinalmaFormuGonder(id, kullaniciId, tedarikciId,
+        TedarikciFormGonderimDto sonuc = tedarikciSurecServisi.satinalmaFormuGonder(id, kullaniciId, tedarikciId,
                 disTanim, denemeKimligi, dosya);
         return List.of(sonuc);
     }
@@ -259,13 +269,13 @@ public class TalepController {
                                                       @RequestParam("dosya") MultipartFile dosya,
                                                       @RequestParam(value = "not", required = false) String not) {
         long kullaniciId = kullaniciId(request, "talep.formYuklemeGiris");
-        return talepServisi.tedarikciFormuYukle(id, kullaniciId, tedarikciId, dosya, not);
+        return tedarikciSurecServisi.tedarikciFormuYukle(id, kullaniciId, tedarikciId, dosya, not);
     }
 
     @GetMapping("/{id}/tedarikci-formlari")
     public List<TedarikciFormYazismaDto> tedarikciFormlari(@PathVariable Long id, HttpServletRequest request) {
         long kullaniciId = kullaniciId(request, "talep.yazismaGiris");
-        return talepServisi.tedarikciFormlari(id, kullaniciId);
+        return tedarikciSurecServisi.tedarikciFormlari(id, kullaniciId);
     }
 
     @PostMapping("/{id}/tedarikci-formu/{kayitId}/amir-karar")
@@ -274,7 +284,7 @@ public class TalepController {
                                                           HttpServletRequest request,
                                                           @RequestBody AmirFormKararIstegi istek) {
         long kullaniciId = kullaniciId(request, "talep.amirKararGiris");
-        return talepServisi.tedarikciFormuAmirKarar(id, kayitId, kullaniciId, istek);
+        return tedarikciSurecServisi.tedarikciFormuAmirKarar(id, kayitId, kullaniciId, istek);
     }
 
     @GetMapping("/{id}/tedarikci-formu/{kayitId}/dosya")
@@ -282,7 +292,7 @@ public class TalepController {
                                                         @PathVariable Long kayitId,
                                                         HttpServletRequest request) {
         long kullaniciId = kullaniciId(request, "talep.yazismaGiris");
-        TalepService.FormDosyaCevabi cevap = talepServisi.tedarikciFormuDosya(id, kayitId, kullaniciId);
+        TedarikciSurecServisi.FormDosyaCevabi cevap = tedarikciSurecServisi.tedarikciFormuDosya(id, kayitId, kullaniciId);
         String guvenliAd = cevap.dosyaAdi() != null ? cevap.dosyaAdi() : "tedarikci-formu.pdf";
         String contentDisposition = "attachment; filename*=UTF-8''"
                 + java.net.URLEncoder.encode(guvenliAd, StandardCharsets.UTF_8).replace("+", "%20");

@@ -12,6 +12,11 @@ import java.util.List;
 
 public interface TalepTedarikciFormuRepository extends JpaRepository<TalepTedarikciFormu, Long> {
 
+    interface BekleyenFormSayisi {
+        Long getTalepId();
+        Long getSayi();
+    }
+
     interface KararFormuOzeti {
         Long getTalepId();
         AmirFormDurumu getAmirDurumu();
@@ -22,17 +27,23 @@ public interface TalepTedarikciFormuRepository extends JpaRepository<TalepTedari
 
     List<TalepTedarikciFormu> findByTalepTedarikciIdOrderByYuklenmeTarihiDesc(Long talepTedarikciId);
 
+    boolean existsByYukleyenId(Long yukleyenId);
+
     @Query("SELECT f FROM TalepTedarikciFormu f WHERE f.talepTedarikciId IN "
             + "(SELECT tt.id FROM TalepTedarikci tt WHERE tt.talepId = :talepId) "
             + "ORDER BY f.yuklenmeTarihi DESC")
     List<TalepTedarikciFormu> talebeGoreListele(@Param("talepId") Long talepId);
 
-    @Query("SELECT COUNT(f) FROM TalepTedarikciFormu f WHERE f.amirDurumu = :durum AND f.talepTedarikciId IN "
-            + "(SELECT tt.id FROM TalepTedarikci tt WHERE tt.talepId = :talepId)")
-    long countByTalepIdAndAmirDurumu(@Param("talepId") Long talepId, @Param("durum") AmirFormDurumu durum);
+    @Query("SELECT tt.talepId AS talepId, COUNT(f) AS sayi FROM TalepTedarikciFormu f "
+            + "JOIN TalepTedarikci tt ON f.talepTedarikciId = tt.id "
+            + "JOIN Talep t ON tt.talepId = t.id "
+            + "WHERE t.silindi = false AND tt.talepId IN :talepIds AND f.amirDurumu = :durum GROUP BY tt.talepId")
+    List<BekleyenFormSayisi> bekleyenFormSayilari(@Param("talepIds") Collection<Long> talepIds,
+                                                  @Param("durum") AmirFormDurumu durum);
 
     @Query("SELECT f FROM TalepTedarikciFormu f WHERE f.talepTedarikciId IN "
-            + "(SELECT tt.id FROM TalepTedarikci tt WHERE tt.talepId = :talepId) "
+            + "(SELECT tt.id FROM TalepTedarikci tt JOIN Talep t ON tt.talepId = t.id "
+            + "WHERE t.silindi = false AND tt.talepId = :talepId) "
             + "AND f.amirKararTarihi IS NOT NULL ORDER BY f.amirKararTarihi DESC")
     List<TalepTedarikciFormu> kararVerilenler(@Param("talepId") Long talepId);
 
@@ -40,7 +51,8 @@ public interface TalepTedarikciFormuRepository extends JpaRepository<TalepTedari
             + "f.amirKararTarihi AS amirKararTarihi, f.amirNotu AS amirNotu, "
             + "f.amirKararVerenAd AS amirKararVerenAd "
             + "FROM TalepTedarikciFormu f JOIN TalepTedarikci tt ON f.talepTedarikciId = tt.id "
-            + "WHERE tt.talepId IN :talepIds AND f.amirKararTarihi IS NOT NULL "
+            + "JOIN Talep t ON tt.talepId = t.id "
+            + "WHERE t.silindi = false AND tt.talepId IN :talepIds AND f.amirKararTarihi IS NOT NULL "
             + "ORDER BY f.amirKararTarihi DESC")
     List<KararFormuOzeti> kararOzetleri(@Param("talepIds") Collection<Long> talepIds);
 }

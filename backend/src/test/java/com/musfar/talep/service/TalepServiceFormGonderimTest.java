@@ -75,7 +75,9 @@ class TalepServiceFormGonderimTest {
     @Mock
     private JavaMailSender mailSender;
 
-    private TalepService talepServisi;
+    private TedarikciSurecServisi talepServisi;
+    private TalepYetkiYardimcisi yardimci;
+    private TalepMapper mapper;
 
     private Kullanici satinAlma;
     private Talep talep;
@@ -93,9 +95,11 @@ class TalepServiceFormGonderimTest {
         lenient().when(formKayitlari.saveAndFlush(any(TalepTedarikciFormu.class)))
                 .thenAnswer(cagri -> cagri.getArgument(0));
         MailGonderici mail = new MailGonderici(mailSender, mesajlar, "form@musfar.local", true);
-        talepServisi = new TalepService(talepler, kimlikServisi, dosyaDeposu, olayYayinlayici,
+        yardimci = new TalepYetkiYardimcisi(talepler, mesajlar);
+        mapper = new TalepMapper(tedarikciler, talepTedarikciler, formKayitlari, yardimci);
+        talepServisi = new TedarikciSurecServisi(talepler, kimlikServisi, dosyaDeposu, olayYayinlayici,
                 mesajlar, tedarikciler, talepTedarikciler, formKayitlari, mail,
-                mock(AyarlarService.class));
+                mock(FkfSofServisi.class), yardimci, mapper);
 
         satinAlma = kullanici(6L, Rol.SATIN_ALMA, "Zeynep Kaya", "Satın Alma");
         talep = new Talep();
@@ -165,9 +169,9 @@ class TalepServiceFormGonderimTest {
     @Test
     void mailKapaliykenGonderimSimulasyonOlarakIsaretlenir() {
         MailGonderici kapaliMail = new MailGonderici(mailSender, mesajlar, "form@musfar.local", false);
-        TalepService servisKapali = new TalepService(talepler, kimlikServisi, dosyaDeposu, olayYayinlayici,
+        TedarikciSurecServisi servisKapali = new TedarikciSurecServisi(talepler, kimlikServisi, dosyaDeposu, olayYayinlayici,
                 mesajlar, tedarikciler, talepTedarikciler, formKayitlari, kapaliMail,
-                mock(AyarlarService.class));
+                mock(FkfSofServisi.class), yardimci, mapper);
         when(kimlikServisi.bul(6L)).thenReturn(satinAlma);
         when(talepler.findByIdAndSilindiFalse(1L)).thenReturn(Optional.of(talep));
         when(tedarikciler.findById(10L)).thenReturn(Optional.of(tedarikci1));

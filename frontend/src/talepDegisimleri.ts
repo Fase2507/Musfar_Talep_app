@@ -4,7 +4,6 @@ export type TalepDegisimTuru =
   | 'silme'
   | 'geriYukleme'
   | 'onay'
-  | 'ikinciOnay'
   | 'red'
   | 'formKarari'
   | 'teklif';

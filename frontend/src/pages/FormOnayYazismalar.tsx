@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useKimlik } from '../auth';
 import {
+  fkfSofIndir,
   kuyrukListele,
   satinAlmaEsigiGetir,
   satinAlmaEsigiGuncelle,
@@ -37,6 +38,7 @@ export function FormOnayYazismalar() {
   const [yazismalar, setYazismalar] = useState<TedarikciFormYazisma[]>([]);
   const [yukleniyor, setYukleniyor] = useState(true);
   const [islemde, setIslemde] = useState(false);
+  const [fkfIndiriliyor, setFkfIndiriliyor] = useState(false);
   const [hata, setHata] = useState<unknown>(null);
   const [bildirim, setBildirim] = useState<string | null>(null);
   const [kararDialog, setKararDialog] = useState<{
@@ -200,6 +202,27 @@ export function FormOnayYazismalar() {
     }
   };
 
+  const fkfSofIndirIslem = async () => {
+    if (!seciliTalep) {
+      return;
+    }
+    setHata(null);
+    setBildirim(null);
+    setFkfIndiriliyor(true);
+    try {
+      await fkfSofIndir(seciliTalep.id);
+      setBildirim(t('formOnay.fkfSofIndirildi'));
+    } catch (e) {
+      if (e && typeof e === 'object' && 'kod' in e) {
+        setHata(e);
+      } else {
+        setHata('formOnay.fkfSofIndirmeHatasi');
+      }
+    } finally {
+      setFkfIndiriliyor(false);
+    }
+  };
+
   async function esikKaydet(olay: FormEvent) {
     olay.preventDefault();
     const deger = Number(esikDeger);
@@ -310,6 +333,14 @@ export function FormOnayYazismalar() {
               <> • {t('formOnay.bekleyenFormSayisi', { sayi: bekleyenFormSayisi })}</>
             )}
           </span>
+          <button
+            type="button"
+            className="dugme kucuk ikincil"
+            onClick={() => void fkfSofIndirIslem()}
+            disabled={fkfIndiriliyor}
+          >
+            {fkfIndiriliyor ? t('formOnay.fkfSofIndiriliyor') : t('formOnay.fkfSofIndir')}
+          </button>
         </div>
       )}
 

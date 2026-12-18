@@ -5,7 +5,6 @@ import { useKimlik } from '../auth';
 import {
   kuyrukListele,
   kuyrukSirala,
-  satinAlmaEsigiGetir,
   satinAlmaOzet,
   satinAl,
   teslimEt,
@@ -13,12 +12,14 @@ import {
 import { DurumEtiketi } from '../components/DurumEtiketi';
 import { OnayPenceresi } from '../components/OnayPenceresi';
 import { hataMetni } from '../hata';
-import { aciliyetSinifi, tarihBicimle, tutarBicimle, VARSAYILAN_SATIN_ALMA_ESIGI } from '../types';
+import { useTalepDegisimSayaci } from '../talepDegisimleri';
+import { aciliyetSinifi, tarihBicimle, tutarBicimle } from '../types';
 import type { SatinAlmaOzet, Talep } from '../types';
 
 export function SatinAlmaKuyrugu() {
   const { t, i18n } = useTranslation();
   const { kullanici } = useKimlik();
+  const degisimSayaci = useTalepDegisimSayaci();
   const dil = i18n.resolvedLanguage ?? i18n.language;
   const yetkili = kullanici?.rol === 'ADMIN' || kullanici?.rol === 'SATIN_ALMA';
 
@@ -32,18 +33,11 @@ export function SatinAlmaKuyrugu() {
   const [girdiSiralar, setGirdiSiralar] = useState<Map<number, number>>(new Map());
   const [kaydediliyor, setKaydediliyor] = useState(false);
   const [bildirim, setBildirim] = useState<string | null>(null);
-  const [esik, setEsik] = useState(VARSAYILAN_SATIN_ALMA_ESIGI);
   const [islemPenceresi, setIslemPenceresi] = useState<{
     tur: 'satinAl' | 'teslimEt';
     talep: Talep;
   } | null>(null);
   const [islemde, setIslemde] = useState(false);
-
-  useEffect(() => {
-    satinAlmaEsigiGetir()
-      .then((sonuc) => setEsik(sonuc.deger))
-      .catch(() => setEsik(VARSAYILAN_SATIN_ALMA_ESIGI));
-  }, []);
 
   const yukle = useCallback(async () => {
     if (!yetkili) {
@@ -86,14 +80,14 @@ export function SatinAlmaKuyrugu() {
       return;
     }
     yukle();
-  }, [kullanici, yukle]);
+  }, [kullanici, yukle, degisimSayaci]);
 
   useEffect(() => {
     if (!kullanici) {
       return;
     }
     ozetYukle();
-  }, [kullanici, ozetYukle]);
+  }, [kullanici, ozetYukle, degisimSayaci]);
 
   if (!kullanici || !yetkili) {
     return null;
@@ -127,12 +121,6 @@ export function SatinAlmaKuyrugu() {
       return `${t('satinAlma.satinAlan')} ${talep.satinAlanAd ?? bos}`;
     }
     const birOnay = `${t('satinAlma.birOnay')} ${talep.kararVerenAd ?? bos}`;
-    if (talep.onay2Id != null) {
-      return `${birOnay} \u2022 ${t('satinAlma.ikinciOnayVar')} ${talep.onay2Ad ?? bos} (${tarihBicimle(talep.onay2Tarihi, dil) ?? bos})`;
-    }
-    if ((talep.tutarTahmini ?? 0) >= esik) {
-      return `${birOnay} \u2022 ${t('satinAlma.ikinciOnayBekleniyor')}`;
-    }
     return `${birOnay} \u2022 ${t('satinAlma.onayTamam')}`;
   };
 

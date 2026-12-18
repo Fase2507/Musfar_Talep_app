@@ -4,7 +4,9 @@ import com.musfar.talep.domain.Kullanici;
 import com.musfar.talep.domain.Rol;
 import com.musfar.talep.dto.TalepYaniti;
 import com.musfar.talep.service.OturumFiltresi;
+import com.musfar.talep.service.TalepCopKutusuServisi;
 import com.musfar.talep.service.TalepService;
+import com.musfar.talep.service.TedarikciSurecServisi;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -35,6 +37,12 @@ class TalepControllerOlusturTest {
     @Mock
     private TalepService talepServisi;
 
+    @Mock
+    private TedarikciSurecServisi tedarikciSurecServisi;
+
+    @Mock
+    private TalepCopKutusuServisi copKutusuServisi;
+
     private MockMvc mockMvc;
 
     private Kullanici kullanici(long id) {
@@ -51,7 +59,8 @@ class TalepControllerOlusturTest {
         ResourceBundleMessageSource mesajlar = new ResourceBundleMessageSource();
         mesajlar.setBasename("messages");
         mesajlar.setDefaultEncoding("UTF-8");
-        mockMvc = MockMvcBuilders.standaloneSetup(new TalepController(talepServisi))
+        mockMvc = MockMvcBuilders.standaloneSetup(
+                        new TalepController(talepServisi, tedarikciSurecServisi, copKutusuServisi))
                 .setControllerAdvice(new ApiHataYakalayici(mesajlar))
                 .build();
     }
@@ -108,7 +117,7 @@ class TalepControllerOlusturTest {
     @Test
     void gecerliIstekte201VeYeniAlanlarDoner() throws Exception {
         when(talepServisi.olustur(any(), any(), any(), any(), any(),
-                any(), any(), any(), any(), any()))
+                any(), any(), any()))
                 .thenReturn(yeniTalepYaniti(1L, 2, "ORTA", false, null));
 
         mockMvc.perform(multipart("/api/talepler")
@@ -126,13 +135,13 @@ class TalepControllerOlusturTest {
                 .andExpect(jsonPath("$.mukerrerTalep").value(false));
 
         verify(talepServisi).olustur(any(), any(), any(), any(), any(),
-                any(), any(), any(), any(), any());
+                any(), any(), any());
     }
 
     @Test
     void mukerrerIstekteMukerrerTalepTrueDoner() throws Exception {
         when(talepServisi.olustur(any(), any(), any(), any(), any(),
-                any(), any(), any(), any(), any()))
+                any(), any(), any()))
                 .thenReturn(yeniTalepYaniti(2L, 1, "ORTA", true, "talep.mukerrerUyarisi"));
 
         mockMvc.perform(multipart("/api/talepler")
@@ -156,8 +165,8 @@ class TalepControllerOlusturTest {
                 null, null, LocalDateTime.now(), LocalDateTime.now(),
                 null, null, null, null, null,
                 false, false, null, null, null, null, null, null, null, null, null, null,
-                miktar, aciliyet, null, null, mukerrerTalep, hataKodu,
-                null, null, null, null, null, null, null, null,
+                miktar, aciliyet, mukerrerTalep, hataKodu,
+                null, null, null, null, null, null, null,
                 null, null, null, null, null
         );
     }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { sifreSifirlaIstek } from '../api';
+import { AuthMarka } from '../components/AuthMarka';
 import { hataMetni } from '../hata';
 
 export function SifremiUnuttum() {
@@ -30,6 +31,7 @@ export function SifremiUnuttum() {
   return (
     <div className="kapsayici giris-sayfasi kayit-sayfasi">
       <section className="giris-karti">
+        <AuthMarka />
         <h1>{t('sifre.unuttum')}</h1>
         <form onSubmit={gonder} className="form">
           <label className="alan">

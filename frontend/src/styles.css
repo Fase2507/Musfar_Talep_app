@@ -1395,6 +1395,10 @@ input[type='file'] {
   justify-content: center;
 }
 
+.auth-marka-satir {
+  margin-bottom: 16px;
+}
+
 .giris-baglantilari {
   margin-top: 12px;
   font-size: 14px;
@@ -2188,6 +2192,175 @@ input[type='file'] {
 
   .teklif-tablo .dugme {
     width: 100%;
+  }
+}
+
+/* Dashboard */
+
+.dashboard-baslik {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.donem-secici {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dashboard-izgara {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.dashboard-kart h2 {
+  margin: 0 0 14px;
+  font-size: 16px;
+}
+
+.dashboard-kart-genis {
+  grid-column: 1 / -1;
+}
+
+.birim-grafik {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.birim-satir {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.birim-satir-ust {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.birim-deger {
+  font-weight: 600;
+  color: var(--ana);
+  white-space: nowrap;
+}
+
+.birim-yuzde {
+  font-weight: 500;
+  color: var(--soluk);
+  font-size: 13px;
+}
+
+.birim-cubuk-zemin {
+  height: 12px;
+  border-radius: 999px;
+  background: #eef1f4;
+  overflow: hidden;
+}
+
+.birim-cubuk-dolgu {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--ana), #1f6a96);
+  transition: width 0.25s ease;
+}
+
+.kategori-grafik-kapsayici {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.halka-svg {
+  width: 150px;
+  height: 150px;
+  flex: 0 0 auto;
+}
+
+.halka-etiket {
+  font-size: 11px;
+  fill: var(--soluk);
+}
+
+.halka-deger {
+  font-size: 15px;
+  font-weight: 700;
+  fill: var(--ana);
+}
+
+.kategori-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1 1 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kategori-oge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.kategori-nokta {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.kategori-ad {
+  flex: 1 1 auto;
+}
+
+.kategori-tutar {
+  font-weight: 600;
+  color: var(--ana);
+  white-space: nowrap;
+}
+
+.trend-grafik-kapsayici {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.trend-svg {
+  width: 100%;
+  min-width: 320px;
+  height: auto;
+  display: block;
+}
+
+.trend-deger {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--ana);
+}
+
+.trend-ay {
+  font-size: 11px;
+  fill: var(--soluk);
+}
+
+@media (max-width: 768px) {
+  .dashboard-izgara {
+    grid-template-columns: 1fr;
+  }
+
+  .birim-satir-ust {
+    flex-direction: column;
+    gap: 2px;
   }
 }
 

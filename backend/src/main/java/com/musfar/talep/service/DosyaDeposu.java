@@ -164,7 +164,7 @@ public class DosyaDeposu {
         return kaynagiOku(ad, "[a-f0-9]{32}\\.(pdf)");
     }
 
-    public KayitliDosya formKaydet(MultipartFile dosya) {
+    public void xlsxDogrula(MultipartFile dosya) {
         if (dosya == null || dosya.isEmpty()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "talep.formDosyaBos");
         }
@@ -182,6 +182,10 @@ public class DosyaDeposu {
         } catch (IOException e) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "talep.formDosyaTuru");
         }
+    }
+
+    public KayitliDosya formKaydet(MultipartFile dosya) {
+        xlsxDogrula(dosya);
         String yeniAd = UUID.randomUUID().toString().replace("-", "") + ".xlsx";
         if (r2Deposu == null) {
             yerelYaz(dosya, yeniAd);

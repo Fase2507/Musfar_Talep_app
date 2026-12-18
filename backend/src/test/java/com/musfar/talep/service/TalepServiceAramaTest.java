@@ -10,11 +10,11 @@ import com.musfar.talep.repo.TalepRepository;
 import com.musfar.talep.repo.TalepTedarikciFormuRepository;
 import com.musfar.talep.repo.TalepTedarikciRepository;
 import com.musfar.talep.repo.TedarikciRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
@@ -58,8 +58,14 @@ class TalepServiceAramaTest {
     @Mock
     private MailGonderici mailGonderici;
 
-    @InjectMocks
     private TalepService servis;
+
+    @BeforeEach
+    void kur() {
+        TalepYetkiYardimcisi yardimci = new TalepYetkiYardimcisi(talepler, mesajlar);
+        TalepMapper mapper = new TalepMapper(tedarikciler, talepTedarikciler, tedarikciFormlari, yardimci);
+        servis = new TalepService(talepler, kimlikServisi, dosyaDeposu, olayYayinlayici, yardimci, mapper);
+    }
 
     @ParameterizedTest
     @ValueSource(strings = {"İdari", "idari", "IŞIK", "ışık"})

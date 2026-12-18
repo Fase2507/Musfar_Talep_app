@@ -17,7 +17,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
@@ -69,16 +68,18 @@ class TalepServiceSatinAlmaTest {
     @Mock
     private MailGonderici mailGonderici;
 
-    @InjectMocks
     private TalepService servis;
 
     @BeforeEach
     void kur() {
+        TalepYetkiYardimcisi yardimci = new TalepYetkiYardimcisi(talepler, mesajlar);
+        TalepMapper mapper = new TalepMapper(tedarikciler, talepTedarikciler, tedarikciFormlari, yardimci);
+        servis = new TalepService(talepler, kimlikServisi, dosyaDeposu, olayYayinlayici, yardimci, mapper);
         lenient().when(ayarlarServisi.satinAlmaEsigi()).thenReturn(new BigDecimal("5000"));
         lenient().when(tedarikciFormlari.talebeGoreListele(any())).thenReturn(List.of());
         lenient().when(tedarikciFormlari.kararVerilenler(any())).thenReturn(List.of());
         lenient().when(tedarikciFormlari.kararOzetleri(any())).thenReturn(List.of());
-        lenient().when(tedarikciFormlari.countByTalepIdAndAmirDurumu(any(), any())).thenReturn(0L);
+        lenient().when(tedarikciFormlari.bekleyenFormSayilari(any(), any())).thenReturn(List.of());
         lenient().when(talepTedarikciler.findByTalepIdOrderByTeklifIstemeTarihiDesc(any())).thenReturn(List.of());
         lenient().when(talepler.saveAndFlush(any(Talep.class))).thenAnswer(cagri -> cagri.getArgument(0));
     }
@@ -104,16 +105,17 @@ class TalepServiceSatinAlmaTest {
     }
 
     @Test
-    void ustEsikTalebiIkinciOnayYoksakReddedilir() {
+    void ustEsikTalebiIkinciOnayOlmadanSatinalinir() {
         Kullanici satinAlma = kullanici(6L, "Zeynep Kaya", Rol.SATIN_ALMA, "Satın Alma");
         Talep talep = talep(11L, Durum.ONAYLANDI, "İdari İşler", new BigDecimal("9500.00"));
         when(kimlikServisi.bul(6L)).thenReturn(satinAlma);
         when(talepler.findByIdAndSilindiFalse(11L)).thenReturn(Optional.of(talep));
+        when(talepler.saveAndFlush(any(Talep.class))).thenAnswer(cagri -> cagri.getArgument(0));
 
-        ApiException hata = assertThrows(ApiException.class, () -> servis.satinAl(11L, 6L));
+        TalepYaniti yanit = servis.satinAl(11L, 6L);
 
-        assertThat(hata.getDurum()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(hata.getHataKodu()).isEqualTo("talep.ikinciOnayGerekli");
+        assertThat(yanit.durum()).isEqualTo(Durum.SATIN_ALINDI.name());
+        assertThat(yanit.satinAlindiMi()).isTrue();
     }
 
     @Test
@@ -195,20 +197,17 @@ class TalepServiceSatinAlmaTest {
     }
 
     @Test
-    void onayladanFarkliKisiIkinciOnayVerir() {
-        Kullanici amir = kullanici(5L, "Murat Demir", Rol.BIRIM_AMIRI, "İdari İşler");
+    void onaylanmisTalebeFarkliKisiTekrarOnayVeremez() {
         Kullanici diger = kullanici(8L, "Selin Koç", Rol.ADMIN, "Yönetim");
         Talep talep = talep(18L, Durum.ONAYLANDI, "İdari İşler", new BigDecimal("9500.00"));
         talep.setKararVerenId(5L);
         when(kimlikServisi.bul(8L)).thenReturn(diger);
         when(talepler.findByIdAndSilindiFalse(18L)).thenReturn(Optional.of(talep));
-        when(talepler.saveAndFlush(any(Talep.class))).thenAnswer(cagri -> cagri.getArgument(0));
 
-        TalepYaniti yanit = servis.onayla(18L, 8L, null);
+        ApiException hata = assertThrows(ApiException.class, () -> servis.onayla(18L, 8L, null));
 
-        assertThat(yanit.durum()).isEqualTo(Durum.ONAYLANDI.name());
-        assertThat(talep.getOnay2Id()).isEqualTo(8L);
-        assertThat(talep.getOnay2Tarihi()).isNotNull();
+        assertThat(hata.getDurum()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(hata.getHataKodu()).isEqualTo("talep.durumUygunDegil");
     }
 
     @Test
@@ -222,6 +221,7 @@ class TalepServiceSatinAlmaTest {
         ApiException hata = assertThrows(ApiException.class, () -> servis.onayla(19L, 5L, null));
 
         assertThat(hata.getDurum()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(hata.getHataKodu()).isEqualTo("talep.durumUygunDegil");
     }
 
     @Test

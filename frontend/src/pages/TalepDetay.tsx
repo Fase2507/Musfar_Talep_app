@@ -3,8 +3,6 @@ import type { ChangeEvent, FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
-  satinAlmaEsigiGetir,
-  talebiIkinciOnayla,
   talebiOnayla,
   talebiReddet,
   talebiSil,
@@ -22,7 +20,6 @@ import {
   KATEGORI_KODLARI,
   tarihBicimle,
   tutarBicimle,
-  VARSAYILAN_SATIN_ALMA_ESIGI,
 } from '../types';
 import type { Talep, TalepGuncellemeIstegi } from '../types';
 
@@ -39,14 +36,12 @@ export function TalepDetay() {
   const [yuklemeHatasi, setYuklemeHatasi] = useState<unknown>(null);
   const [onayNotu, setOnayNotu] = useState('');
   const [redGerekcesi, setRedGerekcesi] = useState('');
-  const [ikinciOnayNotu, setIkinciOnayNotu] = useState('');
   const [islemde, setIslemde] = useState(false);
   const [islemHatasi, setIslemHatasi] = useState<unknown>(null);
   const [basariKodu, setBasariKodu] = useState<string | null>(null);
   const [silmeOnayi, setSilmeOnayi] = useState(false);
   const [siliniyor, setSiliniyor] = useState(false);
-  const [kararPenceresi, setKararPenceresi] = useState<'onay' | 'red' | 'ikinciOnay' | null>(null);
-  const [esik, setEsik] = useState(VARSAYILAN_SATIN_ALMA_ESIGI);
+  const [kararPenceresi, setKararPenceresi] = useState<'onay' | 'red' | null>(null);
   const [duzenlemeAcik, setDuzenlemeAcik] = useState(false);
   const [duzenleniyor, setDuzenleniyor] = useState(false);
   const [duzenlemeFoto, setDuzenlemeFoto] = useState<File | null>(null);
@@ -55,12 +50,6 @@ export function TalepDetay() {
   const [fotoHatasi, setFotoHatasi] = useState<string | null>(null);
 
   const bildirim = konum.state as { basari?: string; mukerrer?: boolean } | null;
-
-  useEffect(() => {
-    satinAlmaEsigiGetir()
-      .then((sonuc) => setEsik(sonuc.deger))
-      .catch(() => setEsik(VARSAYILAN_SATIN_ALMA_ESIGI));
-  }, []);
 
   useEffect(() => {
     let iptal = false;
@@ -161,39 +150,6 @@ export function TalepDetay() {
       setTalep(guncel);
       setRedGerekcesi('');
       setBasariKodu('detay.reddedildi');
-    } catch (e) {
-      setIslemHatasi(e);
-    } finally {
-      setKararPenceresi(null);
-      setIslemde(false);
-    }
-  }
-
-  function ikinciOnayIste() {
-    if (!talep || !kullanici || islemde) {
-      return;
-    }
-    if (ikinciOnayNotu.trim().length > 500) {
-      setIslemHatasi('detay.hataOnayNotuUzun');
-      return;
-    }
-    setIslemHatasi(null);
-    setBasariKodu(null);
-    setKararPenceresi('ikinciOnay');
-  }
-
-  async function ikinciOnay() {
-    if (!talep || !kullanici || islemde || kararPenceresi !== 'ikinciOnay') {
-      return;
-    }
-    setIslemde(true);
-    setIslemHatasi(null);
-    setBasariKodu(null);
-    try {
-      const guncel = await talebiIkinciOnayla(talep.id, ikinciOnayNotu.trim());
-      setTalep(guncel);
-      setIkinciOnayNotu('');
-      setBasariKodu('detay.ikinciOnayVerildi');
     } catch (e) {
       setIslemHatasi(e);
     } finally {
@@ -328,18 +284,10 @@ export function TalepDetay() {
     (talep.durum === 'YENI' || talep.durum === 'ONAY_BEKLIYOR') &&
     (kullanici.rol === 'ADMIN' ||
       (kullanici.rol === 'BIRIM_AMIRI' && kullanici.birim === talep.birim));
-  const ikinciOnayVerilebilir =
-    kullanici !== null &&
-    kullanici.rol === 'ADMIN' &&
-    talep.durum === 'ONAYLANDI' &&
-    !talep.satinAlindiMi &&
-    talep.onay2Id === null &&
-    (talep.tutarTahmini ?? 0) >= esik;
   const duzenlenebilir =
     kullanici !== null &&
     talep.talepEdenId === kullanici.id &&
     talep.durum === 'YENI';
-  const kararHedefi = kararVerilebilir ? 'karar-paneli' : 'ikinci-onay-paneli';
   const kararBilgisiVar = talep.kararVerenAd !== null || talep.kararTarihi !== null;
   const yoneticiOnayTarihi = talep.etkinAmirOnayTarihi ?? talep.amirOnayTarihi;
   const yoneticiOnayNotu = talep.etkinAmirOnayNotu ?? talep.amirOnayNotu;
@@ -385,11 +333,11 @@ export function TalepDetay() {
           </p>
         </div>
         <div className="detay-aksiyonlar">
-          {(kararVerilebilir || ikinciOnayVerilebilir) && (
+          {kararVerilebilir && (
             <button
               type="button"
               className="dugme ikincil"
-              onClick={() => document.getElementById(kararHedefi)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              onClick={() => document.getElementById('karar-paneli')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
             >
               {t('detay.kararaGit')}
             </button>
@@ -641,27 +589,6 @@ export function TalepDetay() {
         </section>
       )}
 
-      {ikinciOnayVerilebilir && (
-        <section className="detay-kart" id="ikinci-onay-paneli">
-          <h2>{t('detay.ikinciOnayBaslik')}</h2>
-          <p className="soluk">{t('detay.ikinciOnayAciklama', { esik: tutarBicimle(esik, dil) ?? '' })}</p>
-          <div className="karar-blok">
-            <label className="alan">
-              <span>{t('detay.ikinciOnayNotuEtiket')}</span>
-              <textarea
-                value={ikinciOnayNotu}
-                maxLength={500}
-                onChange={(e) => setIkinciOnayNotu(e.target.value)}
-                placeholder={t('detay.ikinciOnayNotuPlaceholder')}
-              />
-            </label>
-            <button type="button" className="dugme" disabled={islemde} onClick={ikinciOnayIste}>
-              {islemde ? t('detay.isleniyor') : t('detay.ikinciOnayButon')}
-            </button>
-          </div>
-        </section>
-      )}
-
       {duzenlemeAcik && (
         <div
           className="silme-dialog-arka"
@@ -798,9 +725,7 @@ export function TalepDetay() {
           baslik={
             kararPenceresi === 'red'
               ? t('detay.redOnayBaslik')
-              : kararPenceresi === 'ikinciOnay'
-                ? t('detay.ikinciOnayOnayBaslik')
-                : t('detay.onayOnayBaslik')
+              : t('detay.onayOnayBaslik')
           }
           talepBasligi={talep.baslik}
           tutar={tutarBicimle(talep.tutarTahmini, dil) ?? t('genel.bosDeger')}
@@ -813,9 +738,7 @@ export function TalepDetay() {
           onayEtiket={
             kararPenceresi === 'red'
               ? t('detay.reddet')
-              : kararPenceresi === 'ikinciOnay'
-                ? t('detay.ikinciOnayButon')
-                : t('detay.onayla')
+              : t('detay.onayla')
           }
           tehlike={kararPenceresi === 'red'}
           isleniyor={islemde}
@@ -823,9 +746,7 @@ export function TalepDetay() {
           onOnayla={
             kararPenceresi === 'red'
               ? reddet
-              : kararPenceresi === 'ikinciOnay'
-                ? ikinciOnay
-                : onayla
+              : onayla
           }
         />
       )}

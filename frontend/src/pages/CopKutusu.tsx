@@ -7,12 +7,14 @@ import {
   talebiKaliciSil,
   talepleriKaliciSil,
   talepleriHepsiniKaliciSil,
+  talepleriTopluGeriYukle,
 } from '../api';
 import { useKimlik } from '../auth';
 import { DurumEtiketi } from '../components/DurumEtiketi';
 import { hataMetni } from '../hata';
+import { useTalepDegisimSayaci } from '../talepDegisimleri';
 import { aciliyetSinifi, tarihBicimle, tutarBicimle } from '../types';
-import type { CopKutusuTalebi } from '../types';
+import type { CopKutusuTalebi, TopluGeriYuklemeAtlanan } from '../types';
 
 type IslemTuru = 'geriYukle' | 'kaliciSil';
 
@@ -29,6 +31,7 @@ interface SatirHatasi {
 export function CopKutusu() {
   const { t, i18n } = useTranslation();
   const { kullanici } = useKimlik();
+  const degisimSayaci = useTalepDegisimSayaci();
   const dil = i18n.resolvedLanguage ?? i18n.language;
   const [liste, setListe] = useState<CopKutusuTalebi[]>([]);
   const [arama, setArama] = useState('');
@@ -39,8 +42,9 @@ export function CopKutusu() {
   const [satirHatasi, setSatirHatasi] = useState<SatirHatasi | null>(null);
   const [basariKodu, setBasariKodu] = useState<string | null>(null);
   const [basariSayisi, setBasariSayisi] = useState<number | null>(null);
+  const [atlananlar, setAtlananlar] = useState<TopluGeriYuklemeAtlanan[]>([]);
   const [seciliIds, setSeciliIds] = useState<Set<number>>(new Set());
-  const [topluIslem, setTopluIslem] = useState<'secili' | 'hepsi' | null>(null);
+  const [topluIslem, setTopluIslem] = useState<'secili' | 'hepsi' | 'geriYukle' | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const calisiyorRef = useRef(false);
 
@@ -76,7 +80,7 @@ export function CopKutusu() {
       iptal = true;
       clearTimeout(zamanlayici);
     };
-  }, [arama, kullanici]);
+  }, [arama, kullanici, degisimSayaci]);
 
   const islemKapat = useCallback(() => {
     if (!calisiyorRef.current) {
@@ -102,22 +106,40 @@ export function CopKutusu() {
   }, [liste, seciliIds.size]);
 
   async function topluOnayla() {
-    if (calisiyor) return;
+    if (calisiyor || !topluIslem) return;
     setCalisiyor(true);
+    setHata(null);
+    setBasariKodu(null);
+    setAtlananlar([]);
     try {
-      if (topluIslem === 'hepsi') {
+      if (topluIslem === 'geriYukle') {
+        const hedefler = [...seciliIds];
+        const sonuc = await talepleriTopluGeriYukle(hedefler);
+        const atlananIds = new Set(sonuc.atlananlar.map((a) => a.id));
+        setListe((mevcut) => mevcut.filter((t) => !seciliIds.has(t.id) || atlananIds.has(t.id)));
+        setSeciliIds(new Set());
+        setTopluIslem(null);
+        if (sonuc.geriYuklenen > 0) {
+          setBasariKodu('copKutusu.seciliGeriYuklendi');
+          setBasariSayisi(sonuc.geriYuklenen);
+        }
+        setAtlananlar(sonuc.atlananlar);
+      } else if (topluIslem === 'hepsi') {
         await talepleriHepsiniKaliciSil();
         setBasariKodu('copKutusu.hepsiSilindi');
         setBasariSayisi(null);
+        setListe([]);
+        setSeciliIds(new Set());
+        setTopluIslem(null);
       } else {
         const adet = seciliIds.size;
         await talepleriKaliciSil([...seciliIds]);
         setBasariKodu('copKutusu.seciliSilindi');
         setBasariSayisi(adet);
+        setListe((mevcut) => mevcut.filter((t) => !seciliIds.has(t.id)));
+        setSeciliIds(new Set());
+        setTopluIslem(null);
       }
-      setListe((mevcut) => mevcut.filter((t) => !seciliIds.has(t.id)));
-      setSeciliIds(new Set());
-      setTopluIslem(null);
     } catch (e) {
       setHata(e);
     } finally {
@@ -214,7 +236,7 @@ export function CopKutusu() {
         </Link>
       </div>
 
-      {admin && liste.length > 0 && (
+      {liste.length > 0 && (
         <div className="cop-islem-cubugu">
           <label className="secim-etiketi">
             <input
@@ -228,24 +250,35 @@ export function CopKutusu() {
           <span className="secim-sayisi">
             {t('copKutusu.seciliSayi', { count: seciliIds.size })}
           </span>
-          {/* Seçili ve Hepsini Sil butonları: yan yana, bağımsız ayrı bloklar */}
           <div className="cop-secilen-buton-bloklari">
             <button
               type="button"
-              className={`dugme ${seciliIds.size > 0 ? 'tehlike' : ''}`}
+              className="dugme"
               disabled={calisiyor || seciliIds.size === 0}
-              onClick={() => setTopluIslem('secili')}
+              onClick={() => setTopluIslem('geriYukle')}
             >
-              {t('copKutusu.seciliOlanlariSil')}
+              {t('copKutusu.secilenleriGeriYukle')}
             </button>
-            <button
-              type="button"
-              className="dugme tehlikeli"
-              disabled={calisiyor || seciliIds.size === 0}
-              onClick={() => setTopluIslem('hepsi')}
-            >
-              {t('copKutusu.hepsiniSil')}
-            </button>
+            {admin && (
+              <>
+                <button
+                  type="button"
+                  className={`dugme ${seciliIds.size > 0 ? 'tehlike' : ''}`}
+                  disabled={calisiyor || seciliIds.size === 0}
+                  onClick={() => setTopluIslem('secili')}
+                >
+                  {t('copKutusu.seciliOlanlariSil')}
+                </button>
+                <button
+                  type="button"
+                  className="dugme tehlikeli"
+                  disabled={calisiyor || seciliIds.size === 0}
+                  onClick={() => setTopluIslem('hepsi')}
+                >
+                  {t('copKutusu.hepsiniSil')}
+                </button>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -273,6 +306,19 @@ export function CopKutusu() {
 
       {hata !== null && <div className="uyari uyari-hata">{hataMetni(hata, t)}</div>}
 
+      {atlananlar.length > 0 && (
+        <div className="uyari uyari-hata">
+          <p>{t('copKutusu.topluGeriYukleAtlanan', { count: atlananlar.length })}</p>
+          <ul>
+            {atlananlar.map((a) => (
+              <li key={a.id}>
+                #{a.id} {a.baslik ? `(${a.baslik}) ` : ''}— {a.neden}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {!yukleniyor && hata === null && liste.length === 0 && (
         <div className="bos-durum">
           <h2>{t('copKutusu.bosBaslik')}</h2>
@@ -283,16 +329,14 @@ export function CopKutusu() {
       <div className="cop-liste">
         {liste.map((talep) => (
           <article key={talep.id} className={`cop-kart ${aciliyetSinifi(talep.aciliyet)}`}>
-            {admin && (
-              <label className="cop-secim">
-                <input
-                  type="checkbox"
-                  checked={seciliIds.has(talep.id)}
-                  onChange={() => toggleSecili(talep.id)}
-                  aria-label={t('copKutusu.talebiSec', { baslik: talep.baslik })}
-                />
-              </label>
-            )}
+            <label className="cop-secim">
+              <input
+                type="checkbox"
+                checked={seciliIds.has(talep.id)}
+                onChange={() => toggleSecili(talep.id)}
+                aria-label={t('copKutusu.talebiSec', { baslik: talep.baslik })}
+              />
+            </label>
             <div className="cop-ust">
               <div className="rozet-satiri">
                 <span className={`kategori-etiketi kategori-${talep.kategori.toLowerCase()}`}>
@@ -443,12 +487,18 @@ export function CopKutusu() {
             onClick={(e) => e.stopPropagation()}
           >
             <h2 id="cop-toplu-dialog-baslik">
-              {topluIslem === 'secili'
+              {topluIslem === 'geriYukle'
+                ? t('copKutusu.topluGeriYukleDialogBaslik')
+                : topluIslem === 'secili'
                 ? t('copKutusu.topluSeciliDialogBaslik')
                 : t('copKutusu.topluHepsiDialogBaslik')}
             </h2>
             <p id="cop-toplu-dialog-metin">
-              {topluIslem === 'secili'
+              {topluIslem === 'geriYukle'
+                ? t('copKutusu.topluGeriYukleDialogMetin', {
+                    count: seciliIds.size,
+                  })
+                : topluIslem === 'secili'
                 ? t('copKutusu.topluSeciliDialogMetin', {
                     count: seciliIds.size,
                   })
@@ -468,12 +518,16 @@ export function CopKutusu() {
               </button>
               <button
                 type="button"
-                className="dugme tehlikeli"
-                disabled={calisiyor || (topluIslem === 'secili' && seciliIds.size === 0)}
+                className={topluIslem === 'geriYukle' ? 'dugme' : 'dugme tehlikeli'}
+                disabled={calisiyor || ((topluIslem === 'secili' || topluIslem === 'geriYukle') && seciliIds.size === 0)}
                 onClick={topluOnayla}
               >
                 {calisiyor
-                  ? t('copKutusu.siliniyor')
+                  ? topluIslem === 'geriYukle'
+                    ? t('copKutusu.geriYukleniyor')
+                    : t('copKutusu.siliniyor')
+                  : topluIslem === 'geriYukle'
+                  ? t('copKutusu.topluGeriYukleOnay')
                   : topluIslem === 'secili'
                   ? t('copKutusu.topluSeciliOnay')
                   : t('copKutusu.topluHepsiOnay')}

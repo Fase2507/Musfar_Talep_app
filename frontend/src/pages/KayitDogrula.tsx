@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { kayitDogrula, kayitKodYenile } from '../api';
 import { useKimlik } from '../auth';
+import { AuthMarka } from '../components/AuthMarka';
 import { hataMetni } from '../hata';
 
 export function KayitDogrula() {
@@ -50,6 +51,7 @@ export function KayitDogrula() {
   return (
     <div className="kapsayici giris-sayfasi kayit-sayfasi">
       <section className="giris-karti">
+        <AuthMarka />
         <h1>{t('kayit.dogrula')}</h1>
         <p className="soluk">{t('kayit.kodIpucu')}</p>
         <form onSubmit={gonder} className="form">

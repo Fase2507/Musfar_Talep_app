@@ -3,22 +3,20 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { useKimlik } from '../auth';
 import {
-  amirOnay,
   ApiHatasi,
   fkfSofIndir,
   kuyrukListele,
   pazarArastirmaBaslat,
   satinalmaFormuOlustur,
   talepTedarikcileri,
-  tedarikciFormlariGetir,
   teklifKaydet,
 } from '../api';
 import { TedarikciSecimModal } from '../components/TedarikciSecimModal';
 import { TedarikciFormGonderimModal } from '../components/TedarikciFormGonderimModal';
 import { hataMetni } from '../hata';
-import { talepDegisimiBildir } from '../talepDegisimleri';
+import { talepDegisimiBildir, useTalepDegisimSayaci } from '../talepDegisimleri';
 import { tarihBicimle, tutarBicimle } from '../types';
-import type { Talep, TedarikciFormYazisma, TedarikciSecim } from '../types';
+import type { Talep, TedarikciSecim } from '../types';
 
 interface TeklifFormu {
   fiyat: string;
@@ -27,6 +25,7 @@ interface TeklifFormu {
 }
 
 const BOS_TEKLIF: TeklifFormu = { fiyat: '', teslimSuresi: '', not: '' };
+const SAYFA_BOYUTU = 30;
 
 function teklifFormlariOlustur(secimler: TedarikciSecim[]): Record<number, TeklifFormu> {
   return Object.fromEntries(
@@ -174,6 +173,7 @@ function hesaplananTutar(talep: Talep, enDusukFiyat: number | null | undefined):
 export function SatinAlmaPazarArastirma() {
   const { t, i18n } = useTranslation();
   const { kullanici } = useKimlik();
+  const degisimSayaci = useTalepDegisimSayaci();
   const navigate = useNavigate();
   const dil = i18n.resolvedLanguage ?? i18n.language;
 
@@ -190,13 +190,11 @@ export function SatinAlmaPazarArastirma() {
   const [birimSecim, setBirimSecim] = useState('');
   const [arama, setArama] = useState('');
   const [siralama, setSiralama] = useState<SiralamaKodu>('varsayilan');
+  const [gorunenSayi, setGorunenSayi] = useState(SAYFA_BOYUTU);
   const [talepler, setTalepler] = useState<Talep[]>([]);
   const [bildirim, setBildirim] = useState<string | null>(null);
 
   const [islemde, setIslemde] = useState<number | null>(null);
-  const [onayDialog, setOnayDialog] = useState<{ talep: Talep; onay: boolean } | null>(null);
-  const [onayYazismalar, setOnayYazismalar] = useState<TedarikciFormYazisma[]>([]);
-  const [onayGerekce, setOnayGerekce] = useState('');
 
   const [secimTalepId, setSecimTalepId] = useState<number | null>(null);
   const [yoneticiGonderimTalebi, setYoneticiGonderimTalebi] = useState<Talep | null>(null);
@@ -308,7 +306,7 @@ export function SatinAlmaPazarArastirma() {
       return;
     }
     yukle();
-  }, [kullanici, yukle]);
+  }, [kullanici, yukle, degisimSayaci]);
 
   const asamaMap = useMemo(() => {
     const map = new Map<number, AsamaBilgisi>();
@@ -421,6 +419,11 @@ export function SatinAlmaPazarArastirma() {
     });
   }, [talepler, asamaMap, asamaSecim, sekme, siralama]);
 
+  useEffect(() => {
+    setGorunenSayi(SAYFA_BOYUTU);
+  }, [sekme, asamaSecim, birimSecim, arama, siralama]);
+
+  const gorunenTalepler = siraliTalepler.slice(0, gorunenSayi);
   const birimler = [...new Set(talepler.map((talep) => talep.birim))].sort();
 
   const baslatPazarArastirmasi = (talep: Talep) => {
@@ -547,52 +550,6 @@ export function SatinAlmaPazarArastirma() {
     }
   };
 
-  const onayIste = (talep: Talep, onay: boolean) => {
-    setOnayDialog({ talep, onay });
-    setOnayGerekce('');
-    setOnayYazismalar([]);
-    tedarikciFormlariGetir(talep.id)
-      .then((y) => setOnayYazismalar(y))
-      .catch(() => setOnayYazismalar([]));
-  };
-
-  const amirOnayIslem = async () => {
-    if (!onayDialog) {
-      return;
-    }
-    if (!onayDialog.onay && onayGerekce.trim().length < 5) {
-      setHata(t('satinAlmaPazarArastirma.hataGerekceKisa'));
-      return;
-    }
-    setIslemde(onayDialog.talep.id);
-    setHata(null);
-    try {
-      await amirOnay(onayDialog.talep.id, {
-        onay: onayDialog.onay,
-        gerekce: onayGerekce.trim(),
-      });
-      setBildirim(
-        onayDialog.onay
-          ? t('satinAlmaPazarArastirma.amirOnaylandi')
-          : t('satinAlmaPazarArastirma.amirReddedildi'),
-      );
-      setOnayDialog(null);
-      setTalepler((mevcut) =>
-        mevcut.map((t) =>
-          t.id === onayDialog.talep.id
-            ? { ...t, satinAlmaFormuDurumu: onayDialog.onay ? 'ONAYLANDI' : 'REDDEDILDI' }
-            : t,
-        ),
-      );
-      yukle();
-    } catch (e) {
-      setOnayDialog(null);
-      setHata(e);
-    } finally {
-      setIslemde(null);
-    }
-  };
-
   const fkfSofIndirIslem = async (talep: Talep) => {
     setHata(null);
     setBildirim(null);
@@ -658,8 +615,6 @@ export function SatinAlmaPazarArastirma() {
           || d === 'AMIR_ONAYI_BEKLIYOR'
           || d === 'ONAYLANDI'
           || d === 'REDDEDILDI';
-      case 'amir':
-        return d === 'AMIR_ONAYI_BEKLIYOR';
       default:
         return false;
     }
@@ -826,7 +781,7 @@ export function SatinAlmaPazarArastirma() {
             </tr>
           </thead>
           <tbody>
-            {siraliTalepler.map((talep) => {
+            {gorunenTalepler.map((talep) => {
               const asama = asamaMap.get(talep.id) ?? asamaBul(talep);
               const adlar = tedarikciAdListesi(talep);
               const anaTur = anaIslemTuru(talep);
@@ -846,8 +801,6 @@ export function SatinAlmaPazarArastirma() {
                 anaTur !== 'baslat' && eylemGorunur(talep, 'baslat') && yetkili;
               const yoneticiMenuGoster =
                 anaTur !== 'yonetici' && eylemGorunur(talep, 'form') && yetkili;
-              const amirMenuGoster =
-                eylemGorunur(talep, 'amir') && kullanici?.rol === 'ADMIN';
               const fkfSofMenuGoster = !bitenSatir && yetkili;
               const kuyrugaGitMenuGoster = asama.kod === 'SATIN_ALINACAK' && yetkili;
               const menuVarMi =
@@ -855,7 +808,6 @@ export function SatinAlmaPazarArastirma() {
                 || teklifMenuGoster
                 || formMenuGoster
                 || yoneticiMenuGoster
-                || amirMenuGoster
                 || fkfSofMenuGoster
                 || kuyrugaGitMenuGoster;
               return (
@@ -1025,20 +977,6 @@ export function SatinAlmaPazarArastirma() {
                                 {t('satinAlmaPazarArastirma.anaYoneticiyeGonder')}
                               </button>
                             )}
-                            {amirMenuGoster && (
-                              <button
-                                type="button"
-                                role="menuitem"
-                                className="pazar-menu-oge"
-                                onClick={() => {
-                                  setAcikMenuId(null);
-                                  onayIste(talep, true);
-                                }}
-                                disabled={yukleniyor || islemde !== null}
-                              >
-                                {t('satinAlmaPazarArastirma.amirOnay')}
-                              </button>
-                            )}
                             {fkfSofMenuGoster && (
                               <button
                                 type="button"
@@ -1087,6 +1025,18 @@ export function SatinAlmaPazarArastirma() {
           </tbody>
         </table>
       </div>
+
+      {gorunenTalepler.length < siraliTalepler.length && (
+        <div style={{ display: 'flex', justifyContent: 'center', marginTop: '1rem' }}>
+          <button
+            type="button"
+            className="dugme ikincil"
+            onClick={() => setGorunenSayi((onceki) => onceki + SAYFA_BOYUTU)}
+          >
+            {t('liste.dahaFazlaGoster', { gorunen: gorunenTalepler.length, toplam: siraliTalepler.length })}
+          </button>
+        </div>
+      )}
 
       {secimTalepId != null && (
         <TedarikciSecimModal
@@ -1236,74 +1186,6 @@ export function SatinAlmaPazarArastirma() {
                 disabled={teklifKaydedilen !== null}
               >
                 {t('satinAlmaPazarArastirma.teklifKapat')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {onayDialog != null && (
-        <div className="silme-dialog-arka" onClick={() => setOnayDialog(null)}>
-          <div className="silme-dialog" onClick={(e) => e.stopPropagation()}>
-            <h2>
-              {onayDialog.onay
-                ? t('satinAlmaPazarArastirma.onayOnay')
-                : t('satinAlmaPazarArastirma.onayRed')}
-            </h2>
-            <div className="uyari uyari-bilgi karar-baglam">
-              <strong>{t('satinAlmaPazarArastirma.kararBaglam')}</strong>
-              <span>{onayDialog.talep.baslik}</span>
-              <span>
-                {t('satinAlmaPazarArastirma.tabloTutar')}: {tutarBicimle(hesaplananTutar(onayDialog.talep, tedarikciEnDusukFiyatlari[onayDialog.talep.id]), dil) ?? t('genel.bosDeger')}
-                {onayDialog.talep.miktar != null && (
-                  <>{' • '}{t('satinAlmaPazarArastirma.adetKisa', { miktar: onayDialog.talep.miktar })}</>
-                )}
-              </span>
-              <span>
-                {t('satinAlmaPazarArastirma.tabloTedarikciler')}: {
-                  onayYazismalar.length > 0
-                    ? onayYazismalar.map((y) => y.tedarikciAdi).join(', ')
-                    : (tedarikciAdlari[onayDialog.talep.id] ?? t('genel.bosDeger'))
-                }
-              </span>
-              {onayYazismalar.some((y) => y.formlar.length > 0) && (
-                <span>
-                  {t('satinAlmaPazarArastirma.gelenFormlar')}: {
-                    onayYazismalar
-                      .flatMap((y) => (y.formlar[0] ? [`${y.tedarikciAdi}: ${y.formlar[0].dosyaAdi ?? t('formGonderim.dosya')}`] : []))
-                      .join(' • ') || t('formOnay.formYok')
-                  }
-                </span>
-              )}
-            </div>
-            {!onayDialog.onay && (
-              <div className="form">
-                <div className="alan">
-                  <span>{t('detay.redGerekcesiEtiket')}</span>
-                  <textarea
-                    value={onayGerekce}
-                    onChange={(e) => setOnayGerekce(e.target.value)}
-                    placeholder={t('detay.redGerekcesiPlaceholder')}
-                  />
-                </div>
-              </div>
-            )}
-            <div className="form-alt" style={{ marginTop: 12 }}>
-              <button
-                type="button"
-                className="dugme ikincil"
-                onClick={() => setOnayDialog(null)}
-                disabled={islemde === onayDialog.talep.id}
-              >
-                {t('detay.vazgec')}
-              </button>
-              <button
-                type="button"
-                className={`dugme ${onayDialog.onay ? '' : 'tehlike'}`}
-                onClick={amirOnayIslem}
-                disabled={islemde === onayDialog.talep.id}
-              >
-                {islemde === onayDialog.talep.id ? t('satinAlmaPazarArastirma.isleniyor') : onayDialog.onay ? t('detay.onayla') : t('detay.reddet')}
               </button>
             </div>
           </div>

@@ -12,6 +12,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -90,6 +91,13 @@ public class AdminKullaniciController {
         Kullanici aktor = aktor(request);
         String ip = request.getRemoteAddr();
         kimlikServisi.adminSifreSifirla(id, aktor, ip);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> sil(@PathVariable Long id, HttpServletRequest request) {
+        Kullanici aktor = aktor(request);
+        kimlikServisi.adminSil(id, aktor);
         return ResponseEntity.noContent().build();
     }
 }
