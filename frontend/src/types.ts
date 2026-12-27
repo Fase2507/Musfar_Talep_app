@@ -279,6 +279,16 @@ export interface TedarikciFormYazisma {
   formlar: TalepTedarikciFormu[];
 }
 
+export interface FkfSofBelgeDurumu {
+  durum: 'YOK' | 'YONETICIDE' | 'ONAYLANDI';
+  gonderilenDosyaAdi: string | null;
+  gonderenAd: string | null;
+  gonderimTarihi: string | null;
+  onayliDosyaAdi: string | null;
+  onaylayanAd: string | null;
+  onayTarihi: string | null;
+}
+
 export const SATIN_ALMA_FORMU_DURUM_KODLARI = [
   'BEKLIYOR',
   'TEKLIF_GONDERILDI',

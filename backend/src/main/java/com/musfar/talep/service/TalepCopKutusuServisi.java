@@ -8,12 +8,14 @@ import com.musfar.talep.domain.Durum;
 import com.musfar.talep.domain.Kullanici;
 import com.musfar.talep.domain.Rol;
 import com.musfar.talep.domain.Talep;
+import com.musfar.talep.domain.TalepFkfSofBelgesi;
 import com.musfar.talep.domain.TalepTedarikci;
 import com.musfar.talep.domain.TalepTedarikciFormu;
 import com.musfar.talep.dto.CopKutusuTalebi;
 import com.musfar.talep.dto.TalepTopluCopeTasimaSonucu;
 import com.musfar.talep.dto.TalepTopluGeriYuklemeSonucu;
 import com.musfar.talep.dto.TalepYaniti;
+import com.musfar.talep.repo.TalepFkfSofBelgesiRepository;
 import com.musfar.talep.repo.TalepRepository;
 import com.musfar.talep.repo.TalepTedarikciFormuRepository;
 import com.musfar.talep.repo.TalepTedarikciRepository;
@@ -37,6 +39,7 @@ public class TalepCopKutusuServisi {
     private final ApplicationEventPublisher olayYayinlayici;
     private final TalepTedarikciRepository talepTedarikciler;
     private final TalepTedarikciFormuRepository tedarikciFormlari;
+    private final TalepFkfSofBelgesiRepository fkfSofBelgeleri;
     private final TalepYetkiYardimcisi yardimci;
     private final TalepMapper mapper;
 
@@ -45,6 +48,7 @@ public class TalepCopKutusuServisi {
                                  ApplicationEventPublisher olayYayinlayici,
                                  TalepTedarikciRepository talepTedarikciler,
                                  TalepTedarikciFormuRepository tedarikciFormlari,
+                                 TalepFkfSofBelgesiRepository fkfSofBelgeleri,
                                  TalepYetkiYardimcisi yardimci,
                                  TalepMapper mapper) {
         this.talepler = talepler;
@@ -52,6 +56,7 @@ public class TalepCopKutusuServisi {
         this.olayYayinlayici = olayYayinlayici;
         this.talepTedarikciler = talepTedarikciler;
         this.tedarikciFormlari = tedarikciFormlari;
+        this.fkfSofBelgeleri = fkfSofBelgeleri;
         this.yardimci = yardimci;
         this.mapper = mapper;
     }
@@ -191,6 +196,16 @@ public class TalepCopKutusuServisi {
     }
 
     private void kaliciSilHazirla(Talep talep, Kullanici kullanici) {
+        fkfSofBelgeleri.findByTalepId(talep.getId()).ifPresent(belge -> {
+            if (belge.getGonderilenDosyaYolu() != null && !belge.getGonderilenDosyaYolu().isBlank()) {
+                olayYayinlayici.publishEvent(new TalepDosyaSilmeOlayi(belge.getGonderilenDosyaYolu()));
+            }
+            if (belge.getOnayliDosyaYolu() != null && !belge.getOnayliDosyaYolu().isBlank()) {
+                olayYayinlayici.publishEvent(new TalepDosyaSilmeOlayi(belge.getOnayliDosyaYolu()));
+            }
+            fkfSofBelgeleri.delete(belge);
+            fkfSofBelgeleri.flush();
+        });
         List<TalepTedarikciFormu> formlar = tedarikciFormlari.talebeGoreListele(talep.getId());
         for (TalepTedarikciFormu form : formlar) {
             String dosyaYolu = form.getDosyaYolu();

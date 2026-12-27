@@ -8,6 +8,7 @@ import {
   talebiSil,
   talepGetir,
   talepGuncelle,
+  talepPdfIndir,
 } from '../api';
 import { useKimlik } from '../auth';
 import { fotoyuHazirla, mobilMi } from '../camera';
@@ -48,6 +49,7 @@ export function TalepDetay() {
   const [fotoOnayUrl, setFotoOnayUrl] = useState<string | null>(null);
   const [fotoKaldir, setFotoKaldir] = useState(false);
   const [fotoHatasi, setFotoHatasi] = useState<string | null>(null);
+  const [pdfIndiriliyor, setPdfIndiriliyor] = useState(false);
 
   const bildirim = konum.state as { basari?: string; mukerrer?: boolean } | null;
 
@@ -155,6 +157,22 @@ export function TalepDetay() {
     } finally {
       setKararPenceresi(null);
       setIslemde(false);
+    }
+  }
+
+  async function pdfIndir() {
+    if (!talep || pdfIndiriliyor) {
+      return;
+    }
+    setPdfIndiriliyor(true);
+    setIslemHatasi(null);
+    setBasariKodu(null);
+    try {
+      await talepPdfIndir(talep.id);
+    } catch (e) {
+      setIslemHatasi(e ?? 'detay.pdfIndirmeHatasi');
+    } finally {
+      setPdfIndiriliyor(false);
     }
   }
 
@@ -333,6 +351,14 @@ export function TalepDetay() {
           </p>
         </div>
         <div className="detay-aksiyonlar">
+          <button
+            type="button"
+            className="dugme ikincil"
+            disabled={pdfIndiriliyor}
+            onClick={pdfIndir}
+          >
+            {pdfIndiriliyor ? t('detay.pdfIndiriliyor') : t('detay.pdfIndir')}
+          </button>
           {kararVerilebilir && (
             <button
               type="button"

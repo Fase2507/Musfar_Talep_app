@@ -6,7 +6,8 @@ export type TalepDegisimTuru =
   | 'onay'
   | 'red'
   | 'formKarari'
-  | 'teklif';
+  | 'teklif'
+  | 'fkfSof';
 
 export interface TalepDegisimi {
   tur: TalepDegisimTuru;

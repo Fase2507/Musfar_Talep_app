@@ -199,6 +199,61 @@ public class DosyaDeposu {
         return new KayitliDosya(yeniAd, dosya.getOriginalFilename());
     }
 
+    public KayitliDosya belgeKaydet(MultipartFile dosya) {
+        if (dosya == null || dosya.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "talep.formDosyaBos");
+        }
+        if (dosya.getSize() > 5L * 1024 * 1024) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "dosya.boyut");
+        }
+        String orijinalAd = dosya.getOriginalFilename();
+        if (orijinalAd == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "talep.fkfSofDosyaTuru");
+        }
+        String kucukAd = orijinalAd.toLowerCase(Locale.ROOT);
+        String uzanti;
+        String icerikTuru;
+        if (kucukAd.endsWith(".xlsx")) {
+            uzanti = "xlsx";
+            icerikTuru = XLSX_ICERIK_TURU;
+            if (!baslikUyuyorMu(dosya, new byte[]{'P', 'K'})) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "talep.fkfSofDosyaTuru");
+            }
+        } else if (kucukAd.endsWith(".pdf")) {
+            uzanti = "pdf";
+            icerikTuru = "application/pdf";
+            if (!baslikUyuyorMu(dosya, new byte[]{'%', 'P', 'D', 'F'})) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "talep.fkfSofDosyaTuru");
+            }
+        } else {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "talep.fkfSofDosyaTuru");
+        }
+        String yeniAd = UUID.randomUUID().toString().replace("-", "") + "." + uzanti;
+        if (r2Deposu == null) {
+            yerelYaz(dosya, yeniAd);
+        } else {
+            byte[] icerik = okuBytes(dosya);
+            r2yeYaz(yeniAd, icerik, icerikTuru);
+            if (yerelFallbackYaz) {
+                yerelYaz(icerik, yeniAd);
+            }
+        }
+        return new KayitliDosya(yeniAd, orijinalAd);
+    }
+
+    private boolean baslikUyuyorMu(MultipartFile dosya, byte[] beklenen) {
+        try (InputStream girdi = dosya.getInputStream()) {
+            for (byte b : beklenen) {
+                if (girdi.read() != (b & 0xFF)) {
+                    return false;
+                }
+            }
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     public Resource formYukle(String ad) {
         return kaynagiOku(ad, "[a-f0-9]{32}\\.(jpg|png|webp|pdf|xlsx)");
     }

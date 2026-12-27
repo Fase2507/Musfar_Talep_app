@@ -6,6 +6,7 @@ import com.musfar.talep.domain.Kategori;
 import com.musfar.talep.domain.Kullanici;
 import com.musfar.talep.domain.Rol;
 import com.musfar.talep.domain.Talep;
+import com.musfar.talep.repo.TalepFkfSofBelgesiRepository;
 import com.musfar.talep.repo.TalepRepository;
 import com.musfar.talep.repo.TalepTedarikciFormuRepository;
 import com.musfar.talep.repo.TalepTedarikciRepository;
@@ -57,6 +58,9 @@ class TalepServiceSilmeTest {
     private TalepTedarikciFormuRepository tedarikciFormlari;
 
     @Mock
+    private TalepFkfSofBelgesiRepository fkfSofBelgeleri;
+
+    @Mock
     private MailGonderici mailGonderici;
 
     @Mock
@@ -69,8 +73,9 @@ class TalepServiceSilmeTest {
         TalepYetkiYardimcisi yardimci = new TalepYetkiYardimcisi(talepler, mesajlar);
         TalepMapper mapper = new TalepMapper(tedarikciler, talepTedarikciler, tedarikciFormlari, yardimci);
         servis = new TalepCopKutusuServisi(
-                talepler, kimlikServisi, olayYayinlayici, talepTedarikciler, tedarikciFormlari, yardimci, mapper);
+                talepler, kimlikServisi, olayYayinlayici, talepTedarikciler, tedarikciFormlari, fkfSofBelgeleri, yardimci, mapper);
         lenient().when(tedarikciFormlari.talebeGoreListele(any())).thenReturn(List.of());
+        lenient().when(fkfSofBelgeleri.findByTalepId(any())).thenReturn(Optional.empty());
         lenient().when(tedarikciFormlari.kararVerilenler(any())).thenReturn(List.of());
         lenient().when(tedarikciFormlari.kararOzetleri(any())).thenReturn(List.of());
         lenient().when(tedarikciFormlari.bekleyenFormSayilari(any(), any())).thenReturn(List.of());

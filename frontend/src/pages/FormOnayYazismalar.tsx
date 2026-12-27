@@ -3,7 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useKimlik } from '../auth';
 import {
+  fkfSofDurumuGetir,
+  fkfSofGonder,
   fkfSofIndir,
+  fkfSofSatinAlmaDosyaIndir,
+  fkfSofYoneticiDosyaIndir,
+  fkfSofYoneticiYukle,
   kuyrukListele,
   talepGetir,
   tedarikciFormlariGetir,
@@ -14,7 +19,12 @@ import { DurumEtiketi } from '../components/DurumEtiketi';
 import { hataMetni } from '../hata';
 import { talepDegisimiBildir, useTalepDegisimSayaci } from '../talepDegisimleri';
 import { tarihBicimle, tutarBicimle } from '../types';
-import type { Talep, TalepTedarikciFormu, TedarikciFormYazisma } from '../types';
+import type {
+  FkfSofBelgeDurumu,
+  Talep,
+  TalepTedarikciFormu,
+  TedarikciFormYazisma,
+} from '../types';
 
 type FormOnaySekme = 'ONAY_BEKLEYEN' | 'YAZISMA' | 'ONAYLANDI' | 'REDDEDILDI' | 'TUMU';
 
@@ -70,13 +80,23 @@ export function FormOnayYazismalar() {
   const yetkiliRol =
     kullanici?.rol === 'ADMIN' || kullanici?.rol === 'SATIN_ALMA';
   const amirYetkisi = kullanici?.rol === 'ADMIN';
+  const satinAlmaYetkisi = kullanici?.rol === 'SATIN_ALMA';
 
   const [talepler, setTalepler] = useState<Talep[]>([]);
   const [aktifSekme, setAktifSekme] = useState<FormOnaySekme>('ONAY_BEKLEYEN');
   const aktifSekmeRef = useRef<FormOnaySekme>(aktifSekme);
   aktifSekmeRef.current = aktifSekme;
   const [seciliTalepId, setSeciliTalepId] = useState<number | null>(null);
+  const seciliTalepIdRef = useRef<number | null>(seciliTalepId);
+  seciliTalepIdRef.current = seciliTalepId;
   const [yazismalar, setYazismalar] = useState<TedarikciFormYazisma[]>([]);
+  const [fkfSofDurumu, setFkfSofDurumu] = useState<FkfSofBelgeDurumu | null>(null);
+  const [satinAlmaDosya, setSatinAlmaDosya] = useState<File | null>(null);
+  const [yoneticiDosya, setYoneticiDosya] = useState<File | null>(null);
+  const [fkfYukleniyor, setFkfYukleniyor] = useState(false);
+  const [fkfDosyaIndiriliyor, setFkfDosyaIndiriliyor] = useState<'satinAlma' | 'yonetici' | null>(null);
+  const satinAlmaInputRef = useRef<HTMLInputElement | null>(null);
+  const yoneticiInputRef = useRef<HTMLInputElement | null>(null);
   const [listeYukleniyor, setListeYukleniyor] = useState(true);
   const [detayYukleniyor, setDetayYukleniyor] = useState(false);
   const [islemde, setIslemde] = useState(false);
@@ -149,24 +169,49 @@ export function FormOnayYazismalar() {
   const yazismalariYukle = useCallback(async (talepId: number | null) => {
     if (talepId == null) {
       setYazismalar([]);
+      setFkfSofDurumu(null);
       return;
     }
     setDetayYukleniyor(true);
     setHata(null);
     try {
-      setYazismalar(await tedarikciFormlariGetir(talepId));
+      const [formListesi, fkfDurum] = await Promise.all([
+        tedarikciFormlariGetir(talepId),
+        fkfSofDurumuGetir(talepId),
+      ]);
+      if (seciliTalepIdRef.current !== talepId) {
+        return;
+      }
+      setYazismalar(formListesi);
+      setFkfSofDurumu(fkfDurum);
     } catch (e) {
-      setHata(e);
+      if (seciliTalepIdRef.current === talepId) {
+        setHata(e);
+      }
     } finally {
-      setDetayYukleniyor(false);
+      if (seciliTalepIdRef.current === talepId) {
+        setDetayYukleniyor(false);
+      }
     }
   }, []);
+
+  useEffect(() => {
+    setSatinAlmaDosya(null);
+    setYoneticiDosya(null);
+    if (satinAlmaInputRef.current) {
+      satinAlmaInputRef.current.value = '';
+    }
+    if (yoneticiInputRef.current) {
+      yoneticiInputRef.current.value = '';
+    }
+  }, [seciliTalepId]);
 
   useEffect(() => {
     if (seciliTalepId != null) {
       yazismalariYukle(seciliTalepId);
     } else {
       setYazismalar([]);
+      setFkfSofDurumu(null);
     }
   }, [seciliTalepId, yazismalariYukle, degisimSayaci]);
 
@@ -263,6 +308,7 @@ export function FormOnayYazismalar() {
         setSeciliTalepId(sonrakiId);
         if (sonrakiId == null) {
           setYazismalar([]);
+          setFkfSofDurumu(null);
         }
       } else {
         await yazismalariYukle(seciliTalepId);
@@ -306,6 +352,102 @@ export function FormOnayYazismalar() {
       }
     } finally {
       setFkfIndiriliyor(false);
+    }
+  };
+
+  const belgeDogrula = (dosya: File | null): string | null => {
+    if (!dosya) {
+      return 'formOnay.fkfSofDosyaSeciniz';
+    }
+    const ad = dosya.name.toLowerCase();
+    if (!ad.endsWith('.xlsx') && !ad.endsWith('.pdf')) {
+      return 'formOnay.fkfSofDosyaTuruHata';
+    }
+    if (dosya.size > 5 * 1024 * 1024) {
+      return 'formOnay.fkfSofDosyaBoyutHata';
+    }
+    return null;
+  };
+
+  const fkfSofGonderIslem = async () => {
+    if (!seciliTalep) {
+      return;
+    }
+    const dogrulamaHatasi = belgeDogrula(satinAlmaDosya);
+    if (dogrulamaHatasi) {
+      setHata(dogrulamaHatasi);
+      return;
+    }
+    if (fkfSofDurumu?.durum === 'ONAYLANDI' && !window.confirm(t('formOnay.fkfSofSifirlamaOnay'))) {
+      return;
+    }
+    setHata(null);
+    setBildirim(null);
+    setFkfYukleniyor(true);
+    try {
+      const guncel = await fkfSofGonder(seciliTalep.id, satinAlmaDosya!);
+      setFkfSofDurumu(guncel);
+      setSatinAlmaDosya(null);
+      if (satinAlmaInputRef.current) {
+        satinAlmaInputRef.current.value = '';
+      }
+      setBildirim(t('formOnay.fkfSofGonderildi'));
+      talepDegisimiBildir('fkfSof', [seciliTalep.id]);
+    } catch (e) {
+      setHata(e);
+    } finally {
+      setFkfYukleniyor(false);
+    }
+  };
+
+  const fkfSofYoneticiYukleIslem = async () => {
+    if (!seciliTalep) {
+      return;
+    }
+    const dogrulamaHatasi = belgeDogrula(yoneticiDosya);
+    if (dogrulamaHatasi) {
+      setHata(dogrulamaHatasi);
+      return;
+    }
+    setHata(null);
+    setBildirim(null);
+    setFkfYukleniyor(true);
+    try {
+      const guncel = await fkfSofYoneticiYukle(seciliTalep.id, yoneticiDosya!);
+      setFkfSofDurumu(guncel);
+      setYoneticiDosya(null);
+      if (yoneticiInputRef.current) {
+        yoneticiInputRef.current.value = '';
+      }
+      setBildirim(t('formOnay.fkfSofOnayliYuklendi'));
+      talepDegisimiBildir('fkfSof', [seciliTalep.id]);
+    } catch (e) {
+      setHata(e);
+    } finally {
+      setFkfYukleniyor(false);
+    }
+  };
+
+  const fkfSofBelgeIndirIslem = async (tip: 'satinAlma' | 'yonetici') => {
+    if (!seciliTalep || !fkfSofDurumu) {
+      return;
+    }
+    setHata(null);
+    setFkfDosyaIndiriliyor(tip);
+    try {
+      if (tip === 'satinAlma') {
+        await fkfSofSatinAlmaDosyaIndir(seciliTalep.id, fkfSofDurumu.gonderilenDosyaAdi);
+      } else {
+        await fkfSofYoneticiDosyaIndir(seciliTalep.id, fkfSofDurumu.onayliDosyaAdi);
+      }
+    } catch (e) {
+      if (e && typeof e === 'object' && 'kod' in e) {
+        setHata(e);
+      } else {
+        setHata('formOnay.fkfSofIndirmeHatasi');
+      }
+    } finally {
+      setFkfDosyaIndiriliyor(null);
     }
   };
 
@@ -427,15 +569,193 @@ export function FormOnayYazismalar() {
                       <> • {t('formOnay.bekleyenFormSayisi', { sayi: bekleyenFormSayisi })}</>
                     )}
                   </span>
-                  <button
-                    type="button"
-                    className="dugme kucuk ikincil"
-                    onClick={() => void fkfSofIndirIslem()}
-                    disabled={fkfIndiriliyor}
-                  >
-                    {fkfIndiriliyor ? t('formOnay.fkfSofIndiriliyor') : t('formOnay.fkfSofIndir')}
-                  </button>
                 </div>
+
+                {!detayYukleniyor && fkfSofDurumu && (
+                  <section className="fkf-sof-kart" aria-label={t('formOnay.fkfSofBaslik')}>
+                    <div className="fkf-sof-kart-baslik">
+                      <div>
+                        <h2>{t('formOnay.fkfSofBaslik')}</h2>
+                        <p className="soluk">{t('formOnay.fkfSofAltBaslik')}</p>
+                      </div>
+                      <span
+                        className={`fkf-sof-rozet${fkfSofDurumu.durum === 'ONAYLANDI' ? ' onaylandi' : fkfSofDurumu.durum === 'YONETICIDE' ? ' yoneticide' : ''}`}
+                      >
+                        {fkfSofDurumu.durum === 'ONAYLANDI'
+                          ? t('formOnay.fkfSofDurumOnaylandi')
+                          : fkfSofDurumu.durum === 'YONETICIDE'
+                            ? t('formOnay.fkfSofDurumYoneticide')
+                            : t('formOnay.fkfSofDurumYok')}
+                      </span>
+                    </div>
+
+                    <div className="fkf-sof-adimlar">
+                      <div className={`fkf-sof-adim${fkfSofDurumu.gonderilenDosyaAdi ? ' tamam' : ''}`}>
+                        <div className="fkf-sof-adim-ust">
+                          <strong>{t('formOnay.fkfSofAdim1Baslik')}</strong>
+                          {satinAlmaYetkisi && (
+                            <button
+                              type="button"
+                              className="baglanti fkf-sof-sablon-baglanti"
+                              onClick={() => void fkfSofIndirIslem()}
+                              disabled={fkfIndiriliyor}
+                            >
+                              {fkfIndiriliyor ? t('formOnay.fkfSofIndiriliyor') : t('formOnay.fkfSofSablonIndir')}
+                            </button>
+                          )}
+                        </div>
+
+                        {fkfSofDurumu.gonderilenDosyaAdi ? (
+                          <div className="fkf-sof-dosya-kutu">
+                            <span className="fkf-sof-dosya-adi">{fkfSofDurumu.gonderilenDosyaAdi}</span>
+                            <span className="soluk fkf-sof-dosya-meta">
+                              {fkfSofDurumu.gonderenAd ? t('formOnay.fkfSofGonderenBilgi', { ad: fkfSofDurumu.gonderenAd }) : ''}
+                              {fkfSofDurumu.gonderenAd && fkfSofDurumu.gonderimTarihi ? ' • ' : ''}
+                              {tarihBicimle(fkfSofDurumu.gonderimTarihi, dil) ?? ''}
+                            </span>
+                            <div className="fkf-sof-aksiyonlar">
+                              <button
+                                type="button"
+                                className={amirYetkisi ? 'dugme kucuk' : 'dugme kucuk ikincil'}
+                                onClick={() => void fkfSofBelgeIndirIslem('satinAlma')}
+                                disabled={fkfDosyaIndiriliyor === 'satinAlma'}
+                              >
+                                {fkfDosyaIndiriliyor === 'satinAlma'
+                                  ? t('formOnay.fkfSofIndiriliyor')
+                                  : amirYetkisi
+                                    ? t('formOnay.fkfSofYoneticiIndirDugme')
+                                    : t('formOnay.fkfSofIndirDugme')}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          amirYetkisi && (
+                            <p className="soluk fkf-sof-durum-metin">{t('formOnay.fkfSofYoneticiBekliyor')}</p>
+                          )
+                        )}
+
+                        {satinAlmaYetkisi && (
+                          <div className="fkf-sof-yukleme">
+                            <input
+                              ref={satinAlmaInputRef}
+                              type="file"
+                              accept=".xlsx,.pdf"
+                              className="fkf-sof-dosya-input"
+                              aria-label={t('formOnay.fkfSofDosyaSec')}
+                              onChange={(e) => setSatinAlmaDosya(e.target.files?.[0] ?? null)}
+                              disabled={fkfYukleniyor}
+                            />
+                            {satinAlmaDosya && (
+                              <span className="soluk fkf-sof-dosya-meta">
+                                {t('formOnay.fkfSofSeciliDosya', { ad: satinAlmaDosya.name })}
+                              </span>
+                            )}
+                            {fkfSofDurumu.durum === 'ONAYLANDI' && (
+                              <p className="fkf-sof-uyari">{t('formOnay.fkfSofSifirlamaUyari')}</p>
+                            )}
+                            <div className="fkf-sof-aksiyonlar">
+                              <button
+                                type="button"
+                                className="dugme kucuk"
+                                onClick={() => void fkfSofGonderIslem()}
+                                disabled={fkfYukleniyor || !satinAlmaDosya}
+                              >
+                                {fkfYukleniyor
+                                  ? t('formOnay.fkfSofYukleniyor')
+                                  : fkfSofDurumu.gonderilenDosyaAdi
+                                    ? t('formOnay.fkfSofYenisiniGonder')
+                                    : t('formOnay.fkfSofGonderDugme')}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className={`fkf-sof-adim${fkfSofDurumu.onayliDosyaAdi ? ' tamam' : fkfSofDurumu.durum === 'YONETICIDE' ? ' bekliyor' : ''}`}>
+                        <div className="fkf-sof-adim-ust">
+                          <strong>{t('formOnay.fkfSofAdim2Baslik')}</strong>
+                          {fkfSofDurumu.onayliDosyaAdi && (
+                            <span className="fkf-sof-rozet onaylandi">
+                              {amirYetkisi
+                                ? t('formOnay.fkfSofOnayliYuklendiRozet')
+                                : t('formOnay.fkfSofOnayliHazirRozet')}
+                            </span>
+                          )}
+                        </div>
+
+                        {fkfSofDurumu.onayliDosyaAdi ? (
+                          <div className="fkf-sof-dosya-kutu">
+                            <span className="fkf-sof-dosya-adi">{fkfSofDurumu.onayliDosyaAdi}</span>
+                            <span className="soluk fkf-sof-dosya-meta">
+                              {fkfSofDurumu.onaylayanAd ? t('formOnay.fkfSofOnaylayanBilgi', { ad: fkfSofDurumu.onaylayanAd }) : ''}
+                              {fkfSofDurumu.onaylayanAd && fkfSofDurumu.onayTarihi ? ' • ' : ''}
+                              {tarihBicimle(fkfSofDurumu.onayTarihi, dil) ?? ''}
+                            </span>
+                            <div className="fkf-sof-aksiyonlar">
+                              <button
+                                type="button"
+                                className={satinAlmaYetkisi ? 'dugme kucuk' : 'dugme kucuk ikincil'}
+                                onClick={() => void fkfSofBelgeIndirIslem('yonetici')}
+                                disabled={fkfDosyaIndiriliyor === 'yonetici'}
+                              >
+                                {fkfDosyaIndiriliyor === 'yonetici'
+                                  ? t('formOnay.fkfSofIndiriliyor')
+                                  : satinAlmaYetkisi
+                                    ? t('formOnay.fkfSofOnayliIndirDugme')
+                                    : t('formOnay.fkfSofIndirDugme')}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          satinAlmaYetkisi && (
+                            <p className="soluk fkf-sof-durum-metin">
+                              {fkfSofDurumu.durum === 'YONETICIDE'
+                                ? t('formOnay.fkfSofAdim2YoneticiBekleniyor')
+                                : t('formOnay.fkfSofAdim2SatinAlmaOnce')}
+                            </p>
+                          )
+                        )}
+
+                        {amirYetkisi && (
+                          fkfSofDurumu.gonderilenDosyaAdi ? (
+                            <div className="fkf-sof-yukleme">
+                              <input
+                                ref={yoneticiInputRef}
+                                type="file"
+                                accept=".xlsx,.pdf"
+                                className="fkf-sof-dosya-input"
+                                aria-label={t('formOnay.fkfSofDosyaSec')}
+                                onChange={(e) => setYoneticiDosya(e.target.files?.[0] ?? null)}
+                                disabled={fkfYukleniyor}
+                              />
+                              {yoneticiDosya && (
+                                <span className="soluk fkf-sof-dosya-meta">
+                                  {t('formOnay.fkfSofSeciliDosya', { ad: yoneticiDosya.name })}
+                                </span>
+                              )}
+                              <div className="fkf-sof-aksiyonlar">
+                                <button
+                                  type="button"
+                                  className="dugme kucuk"
+                                  onClick={() => void fkfSofYoneticiYukleIslem()}
+                                  disabled={fkfYukleniyor || !yoneticiDosya}
+                                >
+                                  {fkfYukleniyor
+                                    ? t('formOnay.fkfSofYukleniyor')
+                                    : fkfSofDurumu.onayliDosyaAdi
+                                      ? t('formOnay.fkfSofGuncelleDugme')
+                                      : t('formOnay.fkfSofOnayliYukleDugme')}
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <p className="soluk fkf-sof-durum-metin">{t('formOnay.fkfSofAdim2OnceGonder')}</p>
+                          )
+                        )}
+                      </div>
+                    </div>
+                  </section>
+                )}
 
                 {detayYukleniyor && <p className="soluk">{t('liste.yukleniyor')}</p>}
 
