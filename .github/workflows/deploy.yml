@@ -63,7 +63,9 @@ jobs:
 
           KEY_FILE="$(mktemp)"
           trap 'rm -f "$KEY_FILE"' EXIT
-          printf '%s\n' "$VPS_SSH_KEY" > "$KEY_FILE"
+          NORMALIZED_SSH_KEY="${VPS_SSH_KEY//$'\r'/}"
+          NORMALIZED_SSH_KEY="${NORMALIZED_SSH_KEY//\\n/$'\n'}"
+          printf '%s\n' "$NORMALIZED_SSH_KEY" > "$KEY_FILE"
           chmod 600 "$KEY_FILE"
 
           ssh -i "$KEY_FILE" \
