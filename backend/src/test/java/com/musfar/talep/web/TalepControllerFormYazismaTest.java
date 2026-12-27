@@ -8,6 +8,7 @@ import com.musfar.talep.domain.Kullanici;
 import com.musfar.talep.domain.Rol;
 import com.musfar.talep.service.OturumFiltresi;
 import com.musfar.talep.service.TalepCopKutusuServisi;
+import com.musfar.talep.service.TalepPdfServisi;
 import com.musfar.talep.service.TalepService;
 import com.musfar.talep.service.TedarikciSurecServisi;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +46,9 @@ class TalepControllerFormYazismaTest {
     @Mock
     private TalepCopKutusuServisi copKutusuServisi;
 
+    @Mock
+    private TalepPdfServisi talepPdfServisi;
+
     private MockMvc mockMvc;
 
     private Kullanici kullanici(Long id, Rol rol) {
@@ -62,7 +66,7 @@ class TalepControllerFormYazismaTest {
         mesajlar.setBasename("messages");
         mesajlar.setDefaultEncoding("UTF-8");
         mockMvc = MockMvcBuilders.standaloneSetup(
-                        new TalepController(talepServisi, tedarikciSurecServisi, copKutusuServisi))
+                        new TalepController(talepServisi, tedarikciSurecServisi, copKutusuServisi, talepPdfServisi))
                 .setControllerAdvice(new ApiHataYakalayici(mesajlar))
                 .build();
     }

@@ -14,6 +14,7 @@ import com.musfar.talep.domain.TalepTedarikciFormu;
 import com.musfar.talep.domain.Tedarikci;
 import com.musfar.talep.dto.AmirFormKararIstegi;
 import com.musfar.talep.dto.TedarikciFormGonderimDto;
+import com.musfar.talep.repo.TalepFkfSofBelgesiRepository;
 import com.musfar.talep.repo.TalepRepository;
 import com.musfar.talep.repo.TalepTedarikciFormuRepository;
 import com.musfar.talep.repo.TalepTedarikciRepository;
@@ -73,6 +74,8 @@ class TalepServiceFormGonderimTest {
     @Mock
     private TalepTedarikciFormuRepository formKayitlari;
     @Mock
+    private TalepFkfSofBelgesiRepository fkfSofBelgeleri;
+    @Mock
     private JavaMailSender mailSender;
 
     private TedarikciSurecServisi talepServisi;
@@ -98,7 +101,7 @@ class TalepServiceFormGonderimTest {
         yardimci = new TalepYetkiYardimcisi(talepler, mesajlar);
         mapper = new TalepMapper(tedarikciler, talepTedarikciler, formKayitlari, yardimci);
         talepServisi = new TedarikciSurecServisi(talepler, kimlikServisi, dosyaDeposu, olayYayinlayici,
-                mesajlar, tedarikciler, talepTedarikciler, formKayitlari, mail,
+                mesajlar, tedarikciler, talepTedarikciler, formKayitlari, fkfSofBelgeleri, mail,
                 mock(FkfSofServisi.class), yardimci, mapper);
 
         satinAlma = kullanici(6L, Rol.SATIN_ALMA, "Zeynep Kaya", "Satın Alma");
@@ -170,7 +173,7 @@ class TalepServiceFormGonderimTest {
     void mailKapaliykenGonderimSimulasyonOlarakIsaretlenir() {
         MailGonderici kapaliMail = new MailGonderici(mailSender, mesajlar, "form@musfar.local", false);
         TedarikciSurecServisi servisKapali = new TedarikciSurecServisi(talepler, kimlikServisi, dosyaDeposu, olayYayinlayici,
-                mesajlar, tedarikciler, talepTedarikciler, formKayitlari, kapaliMail,
+                mesajlar, tedarikciler, talepTedarikciler, formKayitlari, fkfSofBelgeleri, kapaliMail,
                 mock(FkfSofServisi.class), yardimci, mapper);
         when(kimlikServisi.bul(6L)).thenReturn(satinAlma);
         when(talepler.findByIdAndSilindiFalse(1L)).thenReturn(Optional.of(talep));

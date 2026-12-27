@@ -7,6 +7,7 @@ import com.musfar.talep.domain.Kategori;
 import com.musfar.talep.domain.Kullanici;
 import com.musfar.talep.dto.AmirFormKararIstegi;
 import com.musfar.talep.dto.CopKutusuTalebi;
+import com.musfar.talep.dto.FkfSofBelgeDurumuDto;
 import com.musfar.talep.dto.OnayIstegi;
 import com.musfar.talep.dto.PazarArastirmaIstegi;
 import com.musfar.talep.dto.RedIstegi;
@@ -21,6 +22,7 @@ import com.musfar.talep.dto.TedarikciFormYazismaDto;
 import com.musfar.talep.dto.TeklifIstegi;
 import com.musfar.talep.service.OturumFiltresi;
 import com.musfar.talep.service.TalepCopKutusuServisi;
+import com.musfar.talep.service.TalepPdfServisi;
 import com.musfar.talep.service.TalepService;
 import com.musfar.talep.service.TedarikciSurecServisi;
 import jakarta.servlet.http.HttpServletRequest;
@@ -54,13 +56,16 @@ public class TalepController {
     private final TalepService talepServisi;
     private final TedarikciSurecServisi tedarikciSurecServisi;
     private final TalepCopKutusuServisi copKutusuServisi;
+    private final TalepPdfServisi talepPdfServisi;
 
     public TalepController(TalepService talepServisi,
                            TedarikciSurecServisi tedarikciSurecServisi,
-                           TalepCopKutusuServisi copKutusuServisi) {
+                           TalepCopKutusuServisi copKutusuServisi,
+                           TalepPdfServisi talepPdfServisi) {
         this.talepServisi = talepServisi;
         this.tedarikciSurecServisi = tedarikciSurecServisi;
         this.copKutusuServisi = copKutusuServisi;
+        this.talepPdfServisi = talepPdfServisi;
     }
 
     private long kullaniciId(HttpServletRequest request, String hataKodu) {
@@ -192,6 +197,17 @@ public class TalepController {
         return talepServisi.teslimEt(id, kullaniciId);
     }
 
+    @GetMapping("/{id}/pdf")
+    public ResponseEntity<byte[]> pdf(@PathVariable Long id, HttpServletRequest request) {
+        long kullaniciId = kullaniciId(request, "talep.pdfGiris");
+        byte[] icerik = talepPdfServisi.pdfOlustur(id, kullaniciId);
+        String dosyaAdi = "musfar-talep-" + id + ".pdf";
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + dosyaAdi + "\"")
+                .body(icerik);
+    }
+
     @GetMapping("/{id}/foto")
     public ResponseEntity<Resource> foto(@PathVariable Long id, HttpServletRequest request) {
         long kullaniciId = kullaniciId(request, "talep.fotoGiris");
@@ -247,6 +263,54 @@ public class TalepController {
                 .contentType(new MediaType("application", "vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + dosyaAdi + "\"")
                 .body(kaynak);
+    }
+
+    @GetMapping("/{id}/fkf-sof")
+    public FkfSofBelgeDurumuDto fkfSofDurumu(@PathVariable Long id, HttpServletRequest request) {
+        long kullaniciId = kullaniciId(request, "talep.fkfSofGoruntulemeGiris");
+        return tedarikciSurecServisi.fkfSofDurumu(id, kullaniciId);
+    }
+
+    @PostMapping(value = "/{id}/fkf-sof/gonder", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public FkfSofBelgeDurumuDto fkfSofGonder(@PathVariable Long id,
+                                             HttpServletRequest request,
+                                             @RequestParam("dosya") MultipartFile dosya) {
+        long kullaniciId = kullaniciId(request, "talep.fkfSofYuklemeGiris");
+        return tedarikciSurecServisi.fkfSofGonder(id, kullaniciId, dosya);
+    }
+
+    @GetMapping("/{id}/fkf-sof/satin-alma-dosya")
+    public ResponseEntity<Resource> fkfSofSatinAlmaDosya(@PathVariable Long id,
+                                                         HttpServletRequest request) {
+        long kullaniciId = kullaniciId(request, "talep.fkfSofIndirmeGiris");
+        TedarikciSurecServisi.FormDosyaCevabi cevap = tedarikciSurecServisi.fkfSofSatinAlmaDosya(id, kullaniciId);
+        return belgeYaniti(cevap, "musfar-" + id + "-fkf-sof");
+    }
+
+    @PostMapping(value = "/{id}/fkf-sof/yonetici-yukle", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public FkfSofBelgeDurumuDto fkfSofYoneticiYukle(@PathVariable Long id,
+                                                    HttpServletRequest request,
+                                                    @RequestParam("dosya") MultipartFile dosya) {
+        long kullaniciId = kullaniciId(request, "talep.fkfSofYuklemeGiris");
+        return tedarikciSurecServisi.fkfSofYoneticiYukle(id, kullaniciId, dosya);
+    }
+
+    @GetMapping("/{id}/fkf-sof/yonetici-dosya")
+    public ResponseEntity<Resource> fkfSofYoneticiDosya(@PathVariable Long id,
+                                                        HttpServletRequest request) {
+        long kullaniciId = kullaniciId(request, "talep.fkfSofIndirmeGiris");
+        TedarikciSurecServisi.FormDosyaCevabi cevap = tedarikciSurecServisi.fkfSofYoneticiDosya(id, kullaniciId);
+        return belgeYaniti(cevap, "musfar-" + id + "-fkf-sof-onayli");
+    }
+
+    private ResponseEntity<Resource> belgeYaniti(TedarikciSurecServisi.FormDosyaCevabi cevap, String varsayilanAd) {
+        String guvenliAd = cevap.dosyaAdi() != null && !cevap.dosyaAdi().isBlank() ? cevap.dosyaAdi() : varsayilanAd;
+        String contentDisposition = "attachment; filename*=UTF-8''"
+                + java.net.URLEncoder.encode(guvenliAd, StandardCharsets.UTF_8).replace("+", "%20");
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(cevap.icerikTuru()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, contentDisposition)
+                .body(cevap.kaynak());
     }
 
     @PostMapping(value = "/{id}/satinalma-formu-gonder", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

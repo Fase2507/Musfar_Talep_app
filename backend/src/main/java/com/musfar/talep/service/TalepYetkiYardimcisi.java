@@ -55,6 +55,12 @@ public class TalepYetkiYardimcisi {
         }
     }
 
+    public void yalnizSatinAlmaYetkisi(Kullanici kullanici) {
+        if (kullanici.getRol() != Rol.SATIN_ALMA) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "talep.yetkisiz");
+        }
+    }
+
     public void satinAlmaYetkisi(Kullanici kullanici) {
         if (kullanici.getRol() != Rol.SATIN_ALMA && kullanici.getRol() != Rol.ADMIN) {
             throw new ApiException(HttpStatus.FORBIDDEN, "talep.yetkisiz");

@@ -4,6 +4,7 @@ import type {
   AmirFormKararIstegi,
   CopKutusuTalebi,
   DashboardDonem,
+  FkfSofBelgeDurumu,
   Kullanici,
   PazarArastirmaIstegi,
   SatinAlmaDashboard,
@@ -111,6 +112,14 @@ async function istek<T>(yol: string, secenekler: RequestInit = {}): Promise<T> {
 
 function dosyaAdiAl(yanit: Response, varsayilan: string): string {
   const baslik = yanit.headers.get('Content-Disposition') ?? '';
+  const utf8Eslesme = /filename\*=UTF-8''([^;\s]+)/i.exec(baslik);
+  if (utf8Eslesme?.[1]) {
+    try {
+      return decodeURIComponent(utf8Eslesme[1]);
+    } catch {
+      return varsayilan;
+    }
+  }
   const eslesme = /filename="([^"]+)"/i.exec(baslik);
   return eslesme?.[1] ?? varsayilan;
 }
@@ -219,6 +228,13 @@ export async function talebiReddet(
 
 export function talepGetir(id: number | string): Promise<Talep> {
   return istek<Talep>(`/talepler/${id}`);
+}
+
+export function talepPdfIndir(talepId: number | string): Promise<void> {
+  return belgeIndir(
+    `/api/talepler/${talepId}/pdf`,
+    `musfar-talep-${talepId}.pdf`,
+  );
 }
 
 export async function talebiSil(id: number | string): Promise<void> {
@@ -378,6 +394,70 @@ export async function fkfSofIndir(talepId: number | string): Promise<void> {
   baglanti.click();
   baglanti.remove();
   URL.revokeObjectURL(nesneUrl);
+}
+
+export function fkfSofDurumuGetir(talepId: number | string): Promise<FkfSofBelgeDurumu> {
+  return istek<FkfSofBelgeDurumu>(`/talepler/${talepId}/fkf-sof`);
+}
+
+export function fkfSofGonder(talepId: number | string, dosya: File): Promise<FkfSofBelgeDurumu> {
+  const veri = new FormData();
+  veri.append('dosya', dosya);
+  return istek<FkfSofBelgeDurumu>(`/talepler/${talepId}/fkf-sof/gonder`, {
+    method: 'POST',
+    body: veri,
+  });
+}
+
+export function fkfSofYoneticiYukle(talepId: number | string, dosya: File): Promise<FkfSofBelgeDurumu> {
+  const veri = new FormData();
+  veri.append('dosya', dosya);
+  return istek<FkfSofBelgeDurumu>(`/talepler/${talepId}/fkf-sof/yonetici-yukle`, {
+    method: 'POST',
+    body: veri,
+  });
+}
+
+async function belgeIndir(url: string, varsayilanAd: string): Promise<void> {
+  const yanit = await fetch(url, {
+    headers: {
+      Authorization: `Bearer ${localStorage.getItem('musfar.token') ?? ''}`,
+      'Accept-Language': seciliDil(),
+    },
+  });
+  if (!yanit.ok) {
+    throw await hataBilgisi(yanit);
+  }
+  const blob = await yanit.blob();
+  const dosyaAdi = dosyaAdiAl(yanit, varsayilanAd);
+  const nesneUrl = URL.createObjectURL(blob);
+  const baglanti = document.createElement('a');
+  baglanti.href = nesneUrl;
+  baglanti.download = dosyaAdi;
+  document.body.appendChild(baglanti);
+  baglanti.click();
+  baglanti.remove();
+  URL.revokeObjectURL(nesneUrl);
+}
+
+export function fkfSofSatinAlmaDosyaIndir(
+  talepId: number | string,
+  dosyaAdi?: string | null,
+): Promise<void> {
+  return belgeIndir(
+    `/api/talepler/${talepId}/fkf-sof/satin-alma-dosya`,
+    dosyaAdi || `musfar-${talepId}-fkf-sof.xlsx`,
+  );
+}
+
+export function fkfSofYoneticiDosyaIndir(
+  talepId: number | string,
+  dosyaAdi?: string | null,
+): Promise<void> {
+  return belgeIndir(
+    `/api/talepler/${talepId}/fkf-sof/yonetici-dosya`,
+    dosyaAdi || `musfar-${talepId}-fkf-sof-onayli.xlsx`,
+  );
 }
 
 export function satinalmaFormuGonder(

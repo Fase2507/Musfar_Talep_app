@@ -9,6 +9,7 @@ import com.musfar.talep.repo.KullaniciRepository;
 import com.musfar.talep.repo.OturumRepository;
 import com.musfar.talep.service.OturumFiltresi;
 import com.musfar.talep.service.TalepCopKutusuServisi;
+import com.musfar.talep.service.TalepPdfServisi;
 import com.musfar.talep.service.TalepService;
 import com.musfar.talep.service.TedarikciSurecServisi;
 import org.junit.jupiter.api.Test;
@@ -51,6 +52,9 @@ class ApiHataI18nTest {
 
     @MockBean
     private TalepCopKutusuServisi copKutusuServisi;
+
+    @MockBean
+    private TalepPdfServisi talepPdfServisi;
 
     @MockBean
     private OturumRepository oturumRepository;

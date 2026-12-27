@@ -1,5 +1,6 @@
 package com.musfar.talep.service;
 
+import com.musfar.talep.audit.TalepDosyaSilmeOlayi;
 import com.musfar.talep.audit.TalepOlayTuru;
 import com.musfar.talep.audit.TalepOlayi;
 import com.musfar.talep.common.ApiException;
@@ -8,16 +9,19 @@ import com.musfar.talep.domain.Durum;
 import com.musfar.talep.domain.Kullanici;
 import com.musfar.talep.domain.SatinAlmaFormuDurumu;
 import com.musfar.talep.domain.Talep;
+import com.musfar.talep.domain.TalepFkfSofBelgesi;
 import com.musfar.talep.domain.TalepTedarikci;
 import com.musfar.talep.domain.TalepTedarikciFormu;
 import com.musfar.talep.domain.Tedarikci;
 import com.musfar.talep.dto.AmirFormKararIstegi;
+import com.musfar.talep.dto.FkfSofBelgeDurumuDto;
 import com.musfar.talep.dto.PazarArastirmaIstegi;
 import com.musfar.talep.dto.TalepTedarikciFormuDto;
 import com.musfar.talep.dto.TalepYaniti;
 import com.musfar.talep.dto.TedarikciFormGonderimDto;
 import com.musfar.talep.dto.TedarikciFormYazismaDto;
 import com.musfar.talep.dto.TeklifIstegi;
+import com.musfar.talep.repo.TalepFkfSofBelgesiRepository;
 import com.musfar.talep.repo.TalepRepository;
 import com.musfar.talep.repo.TalepTedarikciFormuRepository;
 import com.musfar.talep.repo.TalepTedarikciRepository;
@@ -59,6 +63,7 @@ public class TedarikciSurecServisi {
     private final TedarikciRepository tedarikciler;
     private final TalepTedarikciRepository talepTedarikciler;
     private final TalepTedarikciFormuRepository tedarikciFormlari;
+    private final TalepFkfSofBelgesiRepository fkfSofBelgeleri;
     private final MailGonderici mailGonderici;
     private final FkfSofServisi fkfSofServisi;
     private final TalepYetkiYardimcisi yardimci;
@@ -72,6 +77,7 @@ public class TedarikciSurecServisi {
                                  TedarikciRepository tedarikciler,
                                  TalepTedarikciRepository talepTedarikciler,
                                  TalepTedarikciFormuRepository tedarikciFormlari,
+                                 TalepFkfSofBelgesiRepository fkfSofBelgeleri,
                                  MailGonderici mailGonderici,
                                  FkfSofServisi fkfSofServisi,
                                  TalepYetkiYardimcisi yardimci,
@@ -84,6 +90,7 @@ public class TedarikciSurecServisi {
         this.tedarikciler = tedarikciler;
         this.talepTedarikciler = talepTedarikciler;
         this.tedarikciFormlari = tedarikciFormlari;
+        this.fkfSofBelgeleri = fkfSofBelgeleri;
         this.mailGonderici = mailGonderici;
         this.fkfSofServisi = fkfSofServisi;
         this.yardimci = yardimci;
@@ -180,9 +187,111 @@ public class TedarikciSurecServisi {
     @Transactional(readOnly = true)
     public Resource fkfSofIndir(Long id, Long kullaniciId) {
         Kullanici kullanici = kimlikServisi.bul(kullaniciId);
-        yardimci.pazarArastirmaYetkisi(kullanici);
+        yardimci.yalnizSatinAlmaYetkisi(kullanici);
         Talep talep = yardimci.bul(id);
         return new ByteArrayResource(fkfSofServisi.olustur(talep));
+    }
+
+    @Transactional(readOnly = true)
+    public FkfSofBelgeDurumuDto fkfSofDurumu(Long id, Long kullaniciId) {
+        Kullanici kullanici = kimlikServisi.bul(kullaniciId);
+        yardimci.pazarArastirmaYetkisi(kullanici);
+        Talep talep = yardimci.bul(id);
+        return fkfSofBelgeleri.findByTalepId(talep.getId())
+                .map(this::fkfSofDto)
+                .orElseGet(() -> new FkfSofBelgeDurumuDto("YOK", null, null, null, null, null, null));
+    }
+
+    @Transactional
+    public FkfSofBelgeDurumuDto fkfSofGonder(Long id, Long kullaniciId, MultipartFile dosya) {
+        Kullanici kullanici = kimlikServisi.bul(kullaniciId);
+        yardimci.yalnizSatinAlmaYetkisi(kullanici);
+        Talep talep = yardimci.bul(id);
+        DosyaDeposu.KayitliDosya kayitli = dosyaDeposu.belgeKaydet(dosya);
+        String temizDosyaAdi = guvenliBelgeAdi(kayitli.orijinalAd(), kayitli.yeniAd());
+        LocalDateTime simdi = LocalDateTime.now();
+        TalepFkfSofBelgesi belge = fkfSofBelgeleri.findByTalepId(talep.getId()).orElseGet(() -> {
+            TalepFkfSofBelgesi yeni = new TalepFkfSofBelgesi();
+            yeni.setTalepId(talep.getId());
+            return yeni;
+        });
+        if (belge.getGonderilenDosyaYolu() != null && !belge.getGonderilenDosyaYolu().isBlank()) {
+            olayYayinlayici.publishEvent(new TalepDosyaSilmeOlayi(belge.getGonderilenDosyaYolu()));
+        }
+        if (belge.getOnayliDosyaYolu() != null && !belge.getOnayliDosyaYolu().isBlank()) {
+            olayYayinlayici.publishEvent(new TalepDosyaSilmeOlayi(belge.getOnayliDosyaYolu()));
+        }
+        belge.setGonderilenDosyaAdi(temizDosyaAdi);
+        belge.setGonderilenDosyaYolu(kayitli.yeniAd());
+        belge.setGonderenId(kullanici.getId());
+        belge.setGonderenAd(kullanici.getAdSoyad());
+        belge.setGonderimTarihi(simdi);
+        belge.setOnayliDosyaAdi(null);
+        belge.setOnayliDosyaYolu(null);
+        belge.setOnaylayanId(null);
+        belge.setOnaylayanAd(null);
+        belge.setOnayTarihi(null);
+        belge.setUpdatedAt(simdi);
+        TalepFkfSofBelgesi kaydedilen = fkfSofBelgeleri.saveAndFlush(belge);
+        olayYayinlayici.publishEvent(TalepOlayi.olustur(TalepOlayTuru.FKF_SOF_GONDERILDI, talep, kullanici,
+                yardimci.kisalt(temizDosyaAdi, 500)));
+        return fkfSofDto(kaydedilen);
+    }
+
+    @Transactional(readOnly = true)
+    public FormDosyaCevabi fkfSofSatinAlmaDosya(Long id, Long kullaniciId) {
+        Kullanici kullanici = kimlikServisi.bul(kullaniciId);
+        yardimci.pazarArastirmaYetkisi(kullanici);
+        Talep talep = yardimci.bul(id);
+        TalepFkfSofBelgesi belge = fkfSofBelgeleri.findByTalepId(talep.getId())
+                .filter(kayit -> kayit.getGonderilenDosyaYolu() != null && !kayit.getGonderilenDosyaYolu().isBlank())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "talep.fkfSofBulunamadi"));
+        Resource kaynak = dosyaDeposu.formYukle(belge.getGonderilenDosyaYolu());
+        String dosyaAdi = belge.getGonderilenDosyaAdi() != null && !belge.getGonderilenDosyaAdi().isBlank()
+                ? belge.getGonderilenDosyaAdi()
+                : "musfar-" + id + "-fkf-sof";
+        return new FormDosyaCevabi(kaynak, dosyaDeposu.icerikTuru(belge.getGonderilenDosyaYolu()), dosyaAdi);
+    }
+
+    @Transactional
+    public FkfSofBelgeDurumuDto fkfSofYoneticiYukle(Long id, Long kullaniciId, MultipartFile dosya) {
+        Kullanici kullanici = kimlikServisi.bul(kullaniciId);
+        Talep talep = yardimci.bul(id);
+        yardimci.amirOnayYetkisi(kullanici, talep);
+        TalepFkfSofBelgesi belge = fkfSofBelgeleri.findByTalepId(talep.getId())
+                .filter(kayit -> kayit.getGonderilenDosyaYolu() != null && !kayit.getGonderilenDosyaYolu().isBlank())
+                .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, "talep.fkfSofGonderilmemis"));
+        DosyaDeposu.KayitliDosya kayitli = dosyaDeposu.belgeKaydet(dosya);
+        String temizDosyaAdi = guvenliBelgeAdi(kayitli.orijinalAd(), kayitli.yeniAd());
+        LocalDateTime simdi = LocalDateTime.now();
+        if (belge.getOnayliDosyaYolu() != null && !belge.getOnayliDosyaYolu().isBlank()) {
+            olayYayinlayici.publishEvent(new TalepDosyaSilmeOlayi(belge.getOnayliDosyaYolu()));
+        }
+        belge.setOnayliDosyaAdi(temizDosyaAdi);
+        belge.setOnayliDosyaYolu(kayitli.yeniAd());
+        belge.setOnaylayanId(kullanici.getId());
+        belge.setOnaylayanAd(kullanici.getAdSoyad());
+        belge.setOnayTarihi(simdi);
+        belge.setUpdatedAt(simdi);
+        TalepFkfSofBelgesi kaydedilen = fkfSofBelgeleri.saveAndFlush(belge);
+        olayYayinlayici.publishEvent(TalepOlayi.olustur(TalepOlayTuru.FKF_SOF_ONAYLI_YUKLENDI, talep, kullanici,
+                yardimci.kisalt(temizDosyaAdi, 500)));
+        return fkfSofDto(kaydedilen);
+    }
+
+    @Transactional(readOnly = true)
+    public FormDosyaCevabi fkfSofYoneticiDosya(Long id, Long kullaniciId) {
+        Kullanici kullanici = kimlikServisi.bul(kullaniciId);
+        yardimci.pazarArastirmaYetkisi(kullanici);
+        Talep talep = yardimci.bul(id);
+        TalepFkfSofBelgesi belge = fkfSofBelgeleri.findByTalepId(talep.getId())
+                .filter(kayit -> kayit.getOnayliDosyaYolu() != null && !kayit.getOnayliDosyaYolu().isBlank())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "talep.fkfSofBulunamadi"));
+        Resource kaynak = dosyaDeposu.formYukle(belge.getOnayliDosyaYolu());
+        String dosyaAdi = belge.getOnayliDosyaAdi() != null && !belge.getOnayliDosyaAdi().isBlank()
+                ? belge.getOnayliDosyaAdi()
+                : "musfar-" + id + "-fkf-sof-onayli";
+        return new FormDosyaCevabi(kaynak, dosyaDeposu.icerikTuru(belge.getOnayliDosyaYolu()), dosyaAdi);
     }
 
     @Transactional
@@ -468,6 +577,47 @@ public class TedarikciSurecServisi {
                 form.getAmirKararTarihi(),
                 form.getAmirKararVerenAd()
         );
+    }
+
+    private FkfSofBelgeDurumuDto fkfSofDto(TalepFkfSofBelgesi belge) {
+        String durum;
+        if (belge.getOnayliDosyaYolu() != null && !belge.getOnayliDosyaYolu().isBlank()) {
+            durum = "ONAYLANDI";
+        } else if (belge.getGonderilenDosyaYolu() != null && !belge.getGonderilenDosyaYolu().isBlank()) {
+            durum = "YONETICIDE";
+        } else {
+            durum = "YOK";
+        }
+        return new FkfSofBelgeDurumuDto(
+                durum,
+                belge.getGonderilenDosyaAdi(),
+                belge.getGonderenAd(),
+                belge.getGonderimTarihi(),
+                belge.getOnayliDosyaAdi(),
+                belge.getOnaylayanAd(),
+                belge.getOnayTarihi()
+        );
+    }
+
+    private String guvenliBelgeAdi(String ad, String yeniAd) {
+        String uzanti = yeniAd != null && yeniAd.contains(".")
+                ? yeniAd.substring(yeniAd.lastIndexOf('.'))
+                : "";
+        String varsayilan = "fkf-sof" + uzanti;
+        if (ad == null || ad.isBlank()) {
+            return varsayilan;
+        }
+        String temiz = ad.trim();
+        int ayrac = Math.max(temiz.lastIndexOf('/'), temiz.lastIndexOf('\\'));
+        if (ayrac >= 0) {
+            temiz = temiz.substring(ayrac + 1);
+        }
+        temiz = temiz.replaceAll("[\\r\\n\\p{Cntrl}]+", "_").trim();
+        if (temiz.isEmpty()) {
+            return varsayilan;
+        }
+        String kisaltilmis = yardimci.kisalt(temiz, 200);
+        return kisaltilmis == null || kisaltilmis.isBlank() ? varsayilan : kisaltilmis;
     }
 
     private TalepTedarikci iliskiBul(Long talepId, Long tedarikciId) {

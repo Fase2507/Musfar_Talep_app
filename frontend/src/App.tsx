@@ -1,10 +1,7 @@
 ﻿import { useTranslation } from 'react-i18next';
-import { useEffect, useState } from 'react';
-import { BrowserRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { KimlikSaglayici, useKimlik } from './auth';
-import { rozetSayisiGetir } from './api';
-import { useTalepDegisimSayaci } from './talepDegisimleri';
-import { DilSecici } from './components/DilSecici';
+import { UstBar } from './components/UstBar';
 import { CopKutusu } from './pages/CopKutusu';
 import { Dashboard } from './pages/Dashboard';
 import { FormOnayYazismalar } from './pages/FormOnayYazismalar';
@@ -20,112 +17,6 @@ import { TalepDetay } from './pages/TalepDetay';
 import { TedarikciYonetimi } from './pages/TedarikciYonetimi';
 import { TalepListesi } from './pages/TalepListesi';
 import { YeniTalep } from './pages/YeniTalep';
-
-function UstBar() {
-  const { t } = useTranslation();
-  const { kullanici, cikisYap } = useKimlik();
-  const [badge, setBadge] = useState<number>(0);
-  const degisimSayaci = useTalepDegisimSayaci();
-
-  useEffect(() => {
-    if (!kullanici) {
-      return;
-    }
-    let iptal = false;
-    const yukle = async () => {
-      try {
-        if (
-          kullanici.rol === 'BIRIM_AMIRI'
-          || kullanici.rol === 'SATIN_ALMA'
-          || kullanici.rol === 'ADMIN'
-        ) {
-          const { sayi } = await rozetSayisiGetir();
-          if (!iptal) setBadge(sayi);
-        } else {
-          if (!iptal) setBadge(0);
-        }
-      } catch {
-        if (!iptal) setBadge(0);
-      }
-    };
-    yukle();
-    const zamanlayici = setInterval(yukle, 30000);
-    return () => {
-      iptal = true;
-      clearInterval(zamanlayici);
-    };
-  }, [kullanici, degisimSayaci]);
-
-  if (!kullanici) {
-    return null;
-  }
-  return (
-    <header className="ustbar">
-      <div className="ustbar-ic">
-        <NavLink to="/" className="marka">
-          <span className="marka-isaret">M</span>
-          <span>Musfar Talep</span>
-        </NavLink>
-
-        <nav className="menu" aria-label={t('menu.anaMenu')}>
-          <NavLink to="/" end>
-            {t('menu.talepler')}
-            {kullanici.rol === 'BIRIM_AMIRI' && badge > 0 && (
-              <span className="menu-rozet">{badge} {t('menu.kararBekliyor')}</span>
-            )}
-          </NavLink>
-          <NavLink to="/yeni">{t('menu.yeniTalep')}</NavLink>
-          <NavLink to="/cop-kutusu">{t('menu.copKutusu')}</NavLink>
-          {kullanici.rol === 'SATIN_ALMA' && (
-            <NavLink to="/satin-alma/kuyruk" end>
-              {t('menu.satinAlmaKuyrugu')}
-              {badge > 0 && (
-                <span className="menu-rozet">
-                  {badge} {t('satinAlma.bekleyen')}
-                </span>
-              )}
-            </NavLink>
-          )}
-          {kullanici.rol === 'SATIN_ALMA' && (
-            <NavLink to="/satin-alma/pazar-arastirma">{t('menu.satinAlmaPazarArastirma')}</NavLink>
-          )}
-          {(kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA') && (
-            <NavLink to="/form-onaylar">
-              {t('menu.formOnayYazismalar')}
-              {kullanici.rol === 'ADMIN' && badge > 0 && (
-                <span className="menu-rozet">
-                  {badge} {t('satinAlma.bekleyen')}
-                </span>
-              )}
-            </NavLink>
-          )}
-          {(kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA') && (
-            <NavLink to="/dashboard">{t('menu.dashboard')}</NavLink>
-          )}
-          {(kullanici.rol === 'ADMIN' || kullanici.rol === 'SATIN_ALMA') && (
-            <NavLink to="/tedarikciler">{t('menu.tedarikciler')}</NavLink>
-          )}
-          {kullanici.rol === 'ADMIN' && (
-            <NavLink to="/yonetim/kullanicilar">{t('menu.kullanicilar')}</NavLink>
-          )}
-        </nav>
-
-        <div className="kullanici-kutu">
-          <div className="kullanici-bilgi">
-            <strong>{kullanici.adSoyad}</strong>
-            <span>
-              {t(`rol.${kullanici.rol}`, { defaultValue: kullanici.rol })} • {kullanici.birim}
-            </span>
-          </div>
-          <DilSecici koyu />
-          <button type="button" className="dugme kucuk ikincil" onClick={cikisYap}>
-            {t('menu.cikis')}
-          </button>
-        </div>
-      </div>
-    </header>
-  );
-}
 
 function Rotalar() {
   const { t } = useTranslation();
